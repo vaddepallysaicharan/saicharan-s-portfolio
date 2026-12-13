@@ -17,6 +17,7 @@ export interface ParticleFormation {
    * - Mind:        [luminance, sizeScale, coreWeight, arcU]
    * - Exploration: [luminance, sizeScale, clusterId, layerDepth]
    * - Connection:  [luminance, sizeScale, revealOrder, flowU]
+   * - Creation:    [luminance, sizeScale, moduleRole, buildOrder]
    */
   readonly meta: Float32Array;
   /**
@@ -47,8 +48,10 @@ export interface SceneFormationsBundle {
   readonly mind: ParticleFormation;
   readonly exploration: ParticleFormation;
   readonly connection: ParticleFormation;
+  readonly creation: ParticleFormation;
   readonly filaments: NeuralFilamentData;
   readonly connectionFilaments: NeuralFilamentData;
+  readonly creationFilaments: NeuralFilamentData;
 }
 
 export type TimelinePhaseId =
@@ -72,7 +75,10 @@ export type TimelinePhaseId =
   | "EXPLORATION_CURIOSITY"
   | "CONNECTION_REALIZATION"
   | "CONNECTION_IDEAS"
-  | "CONNECTION_PURPOSE";
+  | "CONNECTION_PURPOSE"
+  | "CREATION_EXPERIMENTS"
+  | "CREATION_PROJECTS"
+  | "CREATION_LEARN_ITERATE";
 
 export type TextPlacementMode =
   | "centeredIntro"
@@ -80,7 +86,8 @@ export type TextPlacementMode =
   | "portraitSideMinimal"
   | "mindSideMinimal"
   | "explorationSideMinimal"
-  | "connectionSideMinimal";
+  | "connectionSideMinimal"
+  | "creationSideMinimal";
 
 export interface DialogueCue {
   readonly id: string;

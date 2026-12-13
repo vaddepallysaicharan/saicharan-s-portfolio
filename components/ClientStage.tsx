@@ -1,11 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  INTRO_COMPLETION_SEC,
-  SCROLL_START_SEC,
-  TIMELINE_TOTAL_DURATION,
-} from "../lib/cinematicTimeline";
+import { CinematicController } from "../lib/cinematicController";
+import { TIMELINE_TOTAL_DURATION } from "../lib/cinematicTimeline";
 import {
   prefersReducedMotion,
   probeWebGL,
@@ -15,7 +12,6 @@ import type { QualityTier, SceneFormationsBundle } from "../lib/formationTypes";
 import { loadSceneFormations } from "../lib/loadSceneFormations";
 import { buildVoidFormation } from "../lib/voidBuilder";
 import { IntroOverlay } from "./IntroOverlay";
-import { MindTypography } from "./MindTypography";
 import { PortraitScene } from "./PortraitScene";
 import { WebGLFallback } from "./WebGLFallback";
 
@@ -23,15 +19,6 @@ export interface ClientStageProps {
   portraitSrc: string;
   mindRefSrc: string;
   narrationSrc?: string;
-}
-
-function readNormalizedScroll(): number {
-  if (typeof window === "undefined") return 0;
-  const maxScroll = Math.max(
-    1,
-    document.documentElement.scrollHeight - window.innerHeight
-  );
-  return Math.max(0, Math.min(1, window.scrollY / maxScroll));
 }
 
 function readInitialSeekSec(): number | null {
@@ -45,7 +32,7 @@ function readInitialSeekSec(): number | null {
     }
   }
   if (params.get("skipIntro") === "1") {
-    return SCROLL_START_SEC;
+    return Math.max(0, TIMELINE_TOTAL_DURATION - 0.4);
   }
   return null;
 }
@@ -67,15 +54,6 @@ export default function ClientStage({
     if (params.get("fallback") === "canvas2d") return true;
     return !probeWebGL().webgl;
   });
-  const [introCompleted, setIntroCompleted] = useState<boolean>(() => {
-    return initialSeekSec !== null && initialSeekSec >= INTRO_COMPLETION_SEC;
-  });
-  const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(
-    Boolean(narrationSrc)
-  );
-  const [uiTimelineSec, setUiTimelineSec] = useState<number>(
-    () => initialSeekSec ?? 0
-  );
   const [bundle, setBundle] = useState<SceneFormationsBundle | null>(null);
 
   const voidFormation = useMemo(
@@ -83,110 +61,73 @@ export default function ClientStage({
     [tier.particleCount]
   );
 
-  const timelineSharedRef = useRef<number>(initialSeekSec ?? 0);
-  const scrollActiveRef = useRef<boolean>(false);
-  const targetProgressRef = useRef<number>(readNormalizedScroll());
+  const controller = useMemo(
+    () =>
+      new CinematicController(
+        initialSeekSec,
+        prefersReducedMotion(),
+        Boolean(narrationSrc)
+      ),
+    // Single stable controller for this stage lifetime
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
 
-  const handleStartAudio = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = timelineSharedRef.current;
-    audio
-      .play()
-      .then(() => setAudioNeedsGesture(false))
-      .catch(() => setAudioNeedsGesture(false));
-  }, []);
+  const handleAudioAttached = useCallback(() => {
+    controller.attachAudio(audioRef.current, narrationSrc);
+  }, [controller, narrationSrc]);
 
-  const handleSkipIntro = useCallback(() => {
-    if (window.__BTC_TIMELINE__) {
-      window.__BTC_TIMELINE__.skipIntro();
-      return;
-    }
-    timelineSharedRef.current = SCROLL_START_SEC;
-    scrollActiveRef.current = true;
-    setIntroCompleted(true);
-    setUiTimelineSec(SCROLL_START_SEC);
-  }, []);
-
-  const handleIntroComplete = useCallback(() => {
-    setIntroCompleted(true);
+  const handleWebGLFailure = useCallback(() => {
+    setUseFallback(true);
   }, []);
 
   useEffect(() => {
-    if (!narrationSrc) return;
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio
-      .play()
-      .then(() => setAudioNeedsGesture(false))
-      .catch(() => setAudioNeedsGesture(true));
-  }, [narrationSrc]);
+    controller.setBundleReady(Boolean(bundle));
+  }, [bundle, controller]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onMotionChange = () => setReducedMotion(media.matches);
-    media.addEventListener("change", onMotionChange);
-
-    const onScroll = () => {
-      const nextP = readNormalizedScroll();
-      targetProgressRef.current = nextP;
-      if (timelineSharedRef.current >= INTRO_COMPLETION_SEC) {
-        scrollActiveRef.current = true;
-      }
+    const onMotionChange = () => {
+      setReducedMotion(media.matches);
+      controller.setReducedMotion(media.matches);
     };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
+    media.addEventListener("change", onMotionChange);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        handleSkipIntro();
-        return;
-      }
-      if (timelineSharedRef.current < INTRO_COMPLETION_SEC) return;
-
-      const step = window.innerHeight * 0.45;
-      if (e.key === "ArrowDown" || e.key === "PageDown") {
-        e.preventDefault();
-        window.scrollBy({ top: step, behavior: "auto" });
-      } else if (e.key === "ArrowUp" || e.key === "PageUp") {
-        e.preventDefault();
-        window.scrollBy({ top: -step, behavior: "auto" });
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        window.scrollTo({ top: 0, behavior: "auto" });
-      } else if (e.key === "End") {
-        e.preventDefault();
-        window.scrollTo({
-          top: document.documentElement.scrollHeight - window.innerHeight,
-          behavior: "auto",
-        });
+        controller.skipIntro();
+      } else if (e.key === " " || e.key.toLowerCase() === "k") {
+        if ((e.target as HTMLElement | null)?.tagName !== "BUTTON") {
+          e.preventDefault();
+          controller.togglePlay();
+        }
+      } else if (e.key.toLowerCase() === "m") {
+        controller.toggleMute();
       }
     };
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
       media.removeEventListener("change", onMotionChange);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [handleSkipIntro]);
+  }, [controller]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    const controllerAbort = new AbortController();
 
     loadSceneFormations(
       portraitSrc,
       mindRefSrc,
       tier.particleCount,
       tier.filamentBudgetScale,
-      controller.signal
+      controllerAbort.signal
     )
       .then((result) => {
-        if (!controller.signal.aborted) {
+        if (!controllerAbort.signal.aborted) {
           setBundle(result);
         }
       })
@@ -196,19 +137,19 @@ export default function ClientStage({
       });
 
     return () => {
-      controller.abort();
+      controllerAbort.abort();
     };
   }, [portraitSrc, mindRefSrc, tier]);
 
   return (
-    <div className="scroll-runway">
+    <div className="cinematic-shell">
       <main
         className="stage"
         tabIndex={0}
-        aria-label="Beyond the Code: Cinematic Origin and The Mind"
+        aria-label="Beyond the Code: Continuous Cinematic Portfolio Film"
       >
         <p className="sr-only">
-          Continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, and The Mind.
+          Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Exploration, and Connection.
         </p>
         {!useFallback && (
           <PortraitScene
@@ -216,16 +157,9 @@ export default function ClientStage({
             bundle={bundle}
             tier={tier}
             reducedMotion={reducedMotion}
-            introCompleted={introCompleted}
-            timelineSharedRef={timelineSharedRef}
-            scrollActiveRef={scrollActiveRef}
-            targetProgressRef={targetProgressRef}
-            audioRef={audioRef}
-            initialSeekSec={initialSeekSec}
+            controller={controller}
             introOverlayRef={introOverlayRef}
-            onIntroComplete={handleIntroComplete}
-            onTimelineUiTick={setUiTimelineSec}
-            onWebGLFailure={() => setUseFallback(true)}
+            onWebGLFailure={handleWebGLFailure}
           />
         )}
         {useFallback && (
@@ -233,30 +167,16 @@ export default function ClientStage({
             voidFormation={voidFormation}
             bundle={bundle}
             reducedMotion={reducedMotion}
-            introCompleted={introCompleted}
-            timelineSharedRef={timelineSharedRef}
-            scrollActiveRef={scrollActiveRef}
-            targetProgressRef={targetProgressRef}
-            initialSeekSec={initialSeekSec}
+            controller={controller}
             introOverlayRef={introOverlayRef}
-            onIntroComplete={handleIntroComplete}
-            onTimelineUiTick={setUiTimelineSec}
           />
         )}
         <IntroOverlay
           containerRef={introOverlayRef}
-          timelineSec={uiTimelineSec}
-          reducedMotion={reducedMotion}
-          introCompleted={introCompleted}
+          controller={controller}
           narrationSrc={narrationSrc}
           audioRef={audioRef}
-          audioNeedsGesture={audioNeedsGesture}
-          onStartAudio={handleStartAudio}
-          onSkip={handleSkipIntro}
-        />
-        <MindTypography
-          timelineSec={uiTimelineSec}
-          reducedMotion={reducedMotion}
+          onAudioAttached={handleAudioAttached}
         />
       </main>
     </div>

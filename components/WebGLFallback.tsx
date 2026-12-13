@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
+import type { CinematicController } from "../lib/cinematicController";
 import {
   dialogueCueAtTime,
-  INTRO_COMPLETION_SEC,
   phaseAtTimelineTime,
-  SCROLL_START_SEC,
-  scrollProgressToTimelineTime,
+  phaseProgressAtTime,
   TIMELINE_TOTAL_DURATION,
-  timelineTimeToScrollProgress,
 } from "../lib/cinematicTimeline";
 import type {
   ParticleFormation,
@@ -19,14 +17,8 @@ export interface WebGLFallbackProps {
   voidFormation: ParticleFormation;
   bundle: SceneFormationsBundle | null;
   reducedMotion: boolean;
-  introCompleted: boolean;
-  timelineSharedRef: React.RefObject<number>;
-  scrollActiveRef: React.RefObject<boolean>;
-  targetProgressRef: React.RefObject<number>;
-  initialSeekSec: number | null;
+  controller: CinematicController;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
-  onIntroComplete: () => void;
-  onTimelineUiTick: (seconds: number) => void;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -39,21 +31,15 @@ function fract(x: number): number {
 }
 
 /**
- * Graceful Canvas2D fallback supporting the complete 13-phase narrative timeline
- * and synchronized typing UI ticks.
+ * Graceful Canvas2D fallback driven by the same single CinematicController,
+ * with zero scroll interference.
  */
-export function WebGLFallback({
+export const WebGLFallback = memo(function WebGLFallback({
   voidFormation,
   bundle,
   reducedMotion,
-  introCompleted,
-  timelineSharedRef,
-  scrollActiveRef,
-  targetProgressRef,
-  initialSeekSec,
+  controller,
   introOverlayRef,
-  onIntroComplete,
-  onTimelineUiTick,
 }: WebGLFallbackProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -65,38 +51,25 @@ export function WebGLFallback({
 
     let rafId = 0;
     let lastNow = performance.now();
-    let doneNotified = introCompleted;
-    let lastUiTick = -1;
-    const playing = initialSeekSec === null;
+
+    const syncChromeVars = (t: number, introDone: boolean) => {
+      if (!introOverlayRef.current) return;
+      const blackoutMask =
+        (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
+      const skipOpacity = introDone
+        ? 0
+        : smoothstep(0.6, 1.3, t) * Math.min(1, blackoutMask);
+      introOverlayRef.current.style.setProperty("--skip-opacity", skipOpacity.toFixed(3));
+    };
 
     const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
 
-      if (scrollActiveRef.current && timelineSharedRef.current >= INTRO_COMPLETION_SEC) {
-        const desired = scrollProgressToTimelineTime(targetProgressRef.current);
-        timelineSharedRef.current = reducedMotion
-          ? desired
-          : timelineSharedRef.current + (desired - timelineSharedRef.current) * 0.16;
-        timelineSharedRef.current = Math.max(SCROLL_START_SEC, timelineSharedRef.current);
-      } else if (playing) {
-        const rate = reducedMotion ? 1.8 : 1.0;
-        const nextT = timelineSharedRef.current + dt * rate;
-        timelineSharedRef.current = bundle
-          ? Math.min(TIMELINE_TOTAL_DURATION, nextT)
-          : Math.min(7.5, nextT);
-      }
-
-      const t = timelineSharedRef.current;
-      if (bundle && t >= INTRO_COMPLETION_SEC && !doneNotified) {
-        doneNotified = true;
-        onIntroComplete();
-      }
-
-      if (Math.abs(t - lastUiTick) >= 0.03) {
-        lastUiTick = t;
-        onTimelineUiTick(t);
-      }
+      const t = controller.stepFrame(dt);
+      const animSec = controller.getAnimTimeSec();
+      const snap = controller.getSnapshot();
+      syncChromeVars(t, snap.introCompleted);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = window.innerWidth;
@@ -112,27 +85,15 @@ export function WebGLFallback({
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, targetW, targetH);
 
-      if (introOverlayRef.current) {
-        const blackoutMask =
-          (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
-        const skipOpacity = doneNotified
-          ? 0
-          : smoothstep(0.6, 1.3, t) *
-            (1 - smoothstep(20.1, 20.8, t)) *
-            Math.min(1, blackoutMask);
-        const cueOpacity =
-          smoothstep(29.3, 29.8, t) * (1 - smoothstep(30.6, 31.4, t));
-        introOverlayRef.current.style.setProperty("--skip-opacity", skipOpacity.toFixed(3));
-        introOverlayRef.current.style.setProperty("--scroll-cue-opacity", cueOpacity.toFixed(3));
-      }
-
       const aspect = width / Math.max(1, height);
       const portrait = bundle?.portrait;
       const mind = bundle?.mind;
       const exploration = bundle?.exploration;
       const connection = bundle?.connection;
+      const creation = bundle?.creation;
       const filaments = bundle?.filaments;
       const connFilaments = bundle?.connectionFilaments;
+      const createFilaments = bundle?.creationFilaments;
 
       const pWorldW = portrait?.worldWidth ?? 3.2;
       const pWorldH = portrait?.worldHeight ?? 1.8;
@@ -142,6 +103,8 @@ export function WebGLFallback({
       const eWorldH = exploration?.worldHeight ?? 3.2;
       const cWorldW = connection?.worldWidth ?? 3.6;
       const cWorldH = connection?.worldHeight ?? 2.2;
+      const crWorldW = creation?.worldWidth ?? 3.4;
+      const crWorldH = creation?.worldHeight ?? 2.2;
 
       const portraitScale =
         aspect < 1
@@ -153,20 +116,27 @@ export function WebGLFallback({
           : Math.min((targetW * 0.72) / mWorldW, (targetH * 0.76) / mWorldH);
       const exploreScale =
         aspect < 1
-          ? Math.min((targetW * 0.92) / 3.2, (targetH * 0.65) / eWorldH)
+          ? Math.min((targetW * 0.92) / 3.55, (targetH * 0.65) / eWorldH)
           : Math.min((targetW * 0.88) / eWorldW, (targetH * 0.84) / eWorldH);
       const connectScale =
         aspect < 1
-          ? Math.min((targetW * 0.92) / 3.1, (targetH * 0.65) / cWorldH)
+          ? Math.min((targetW * 0.92) / 3.45, (targetH * 0.65) / cWorldH)
           : Math.min((targetW * 0.88) / cWorldW, (targetH * 0.84) / cWorldH);
+      const createScale =
+        aspect < 1
+          ? Math.min((targetW * 0.92) / 3.25, (targetH * 0.65) / crWorldH)
+          : Math.min((targetW * 0.88) / crWorldW, (targetH * 0.84) / crWorldH);
 
       const mindT = bundle ? smoothstep(36.2, 39.8, t) : 0;
       const exploreCamT = bundle && exploration ? smoothstep(48.2, 55.2, t) : 0;
       const connectCamT = bundle && connection ? smoothstep(74.2, 85.0, t) : 0;
+      const createCamT = bundle && creation ? smoothstep(93.2, 104.0, t) : 0;
       const mindOrPortraitScale = portraitScale + (mindScale - portraitScale) * mindT;
       const preConnectScale =
         mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
-      const scale = preConnectScale + (connectScale - preConnectScale) * connectCamT;
+      const preCreateScale =
+        preConnectScale + (connectScale - preConnectScale) * connectCamT;
+      const scale = preCreateScale + (createScale - preCreateScale) * createCamT;
       const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT : 0));
       const cy =
         targetH *
@@ -200,7 +170,8 @@ export function WebGLFallback({
         }
       }
 
-      if (connFilaments && t >= 74.2) {
+      if (connFilaments && t >= 74.2 && t < 100.5) {
+        const fadeToCreate = 1 - smoothstep(93.8, 100.2, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const cStep = Math.max(1, Math.floor(connFilaments.segmentCount / 1600));
         for (let s = 0; s < connFilaments.segmentCount; s += cStep) {
@@ -208,9 +179,10 @@ export function WebGLFallback({
           const lum = connFilaments.meta[m0];
           const revOrder = connFilaments.meta[m0 + 1];
           const flowU = connFilaments.meta[m0 + 2];
-          const grow = smoothstep(74.6 + revOrder * 13.4, 77.2 + revOrder * 13.4, t);
+          const grow = smoothstep(74.4 + revOrder * 13.4, 76.6 + revOrder * 13.4, t);
           if (grow <= 0.02 || flowU > grow) continue;
-          const alpha = lum * (0.24 + 0.18 * revOrder) * grow;
+          const alpha = lum * (0.32 + 0.14 * revOrder) * grow * fadeToCreate;
+          if (alpha < 0.015) continue;
           const v0 = s * 6;
           const x0 = cx + connFilaments.positions[v0] * scale;
           const y0 = cy - connFilaments.positions[v0 + 1] * scale;
@@ -225,9 +197,32 @@ export function WebGLFallback({
         }
       }
 
+      if (createFilaments && t >= 93.4) {
+        ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
+        const crStep = Math.max(1, Math.floor(createFilaments.segmentCount / 1600));
+        for (let s = 0; s < createFilaments.segmentCount; s += crStep) {
+          const m0 = s * 8;
+          const lum = createFilaments.meta[m0];
+          const buildOrder = createFilaments.meta[m0 + 1];
+          const reveal = smoothstep(93.4 + buildOrder * 10.1, 96.0 + buildOrder * 10.1, t);
+          if (reveal <= 0.02) continue;
+          const alpha = lum * 0.34 * reveal;
+          const v0 = s * 6;
+          const x0 = cx + createFilaments.positions[v0] * scale;
+          const y0 = cy - createFilaments.positions[v0 + 1] * scale;
+          const x1 = cx + createFilaments.positions[v0 + 3] * scale;
+          const y1 = cy - createFilaments.positions[v0 + 4] * scale;
+          const v = Math.round(255 * alpha);
+          ctx.strokeStyle = `rgb(${v},${v},${v})`;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+
       if (t < 9.1 || t >= 14.0) {
         const step = Math.max(1, Math.floor(voidFormation.count / 14000));
-        const tSec = now / 1000;
         const postBlackout = t >= 14.0;
 
         for (let i = 0; i < voidFormation.count; i += step) {
@@ -244,7 +239,7 @@ export function WebGLFallback({
           if (!postBlackout) {
             const voidVis = 1 - smoothstep(7.85 + seed * 0.45, 9.05, t);
             if (voidVis <= 0.01) continue;
-            const drift = reducedMotion ? 0 : Math.sin(tSec * 0.25 + seed * 30) * 0.12;
+            const drift = reducedMotion ? 0 : Math.sin(animSec * 0.25 + seed * 30) * 0.12;
             px = voidFormation.positions[p3] + drift;
             py = voidFormation.positions[p3 + 1] + drift * 0.7;
             pz = voidFormation.positions[p3 + 2];
@@ -252,10 +247,10 @@ export function WebGLFallback({
             size = voidFormation.meta[p4 + 1];
           } else if (portrait && mind) {
             const hierarchy = portrait.meta[p4 + 3];
-            const eStart = 14.1 + hierarchy * 1.45 + (seed - 0.5) * 0.42;
-            const eEnd = 16.9 + hierarchy * 3.55 + (seed - 0.5) * 0.35;
+            const eStart = Math.max(14.12, 14.18 + hierarchy * 1.47 + (seed - 0.5) * 0.42);
+            const eEnd = Math.max(eStart + 1.8, 16.9 + hierarchy * 3.55 + (seed - 0.5) * 0.35);
             const entryT = smoothstep(eStart, eEnd, t);
-            const entryVis = smoothstep(eStart - 0.05, eStart + 0.25, t);
+            const entryVis = smoothstep(eStart - 0.04, eStart + 0.25, t);
             if (entryVis <= 0.01) continue;
 
             const zone = Math.floor(fract(seed * 13.71) * 8);
@@ -305,40 +300,52 @@ export function WebGLFallback({
               Math.cos(seed * 16 + pMindT * 3) * 0.24 * threadBell;
             const mz = baseZ + (mind.positions[p3 + 2] - baseZ) * pMindT;
 
-            if (exploration && t >= 48.15) {
+            if (exploration && t >= 48.25) {
               const coreW = mind.meta[p4 + 2];
               const clusterId = exploration.meta[p4 + 2];
               const layerD = exploration.meta[p4 + 3];
-              const expT = smoothstep(48.2 + coreW * 1.3, 53.8, t);
+              const relStart = Math.max(48.25, 48.45 + (1 - coreW) * 1.35 + (seed - 0.5) * 0.42);
+              const expT = smoothstep(relStart, 53.8, t);
               const clStart =
                 clusterId < 0.1
                   ? 57.6 + seed * 1.6
                   : 58.8 + ((clusterId - 0.25) / 0.75) * 4.3 + seed * 0.6;
               const clT = smoothstep(clStart, clStart + 3.6, t);
               const streamAngle = seed * 12.566 + layerD * 6.283;
-              const ux =
-                mx +
-                (Math.cos(streamAngle) * (1.85 + layerD) - mx) * expT;
-              const uy =
-                my +
-                (Math.sin(streamAngle * 0.85) * 1.1 - my) * expT;
+              const ux = mx + (Math.cos(streamAngle) * (1.85 + layerD) - mx) * expT;
+              const uy = my + (Math.sin(streamAngle * 0.85) * 1.1 - my) * expT;
               const uz = mz + ((layerD - 0.5) * 3.4 - mz) * expT;
               px = ux + (exploration.positions[p3] - ux) * clT;
               py = uy + (exploration.positions[p3 + 1] - uy) * clT;
               pz = uz + (exploration.positions[p3 + 2] - uz) * clT;
               const uLum = 0.28 + 0.38 * layerD;
-              lum = mind.meta[p4] + (uLum + (exploration.meta[p4] - uLum) * clT - mind.meta[p4]) * expT;
-              size = mind.meta[p4 + 1] + (exploration.meta[p4 + 1] - mind.meta[p4 + 1]) * expT;
+              lum =
+                mind.meta[p4] +
+                (uLum + (exploration.meta[p4] - uLum) * clT - mind.meta[p4]) * expT;
+              size =
+                mind.meta[p4 + 1] +
+                (exploration.meta[p4 + 1] - mind.meta[p4 + 1]) * expT;
 
-              if (connection && t >= 73.95) {
+              if (connection && t >= 74.15) {
                 const rev = connection.meta[p4 + 2];
-                const cStart = 74.2 + rev * 12.6;
+                const cStart = Math.max(74.15, 74.55 + rev * 12.35 + (seed - 0.5) * 0.72);
                 const connT = smoothstep(cStart, cStart + 3.6, t);
                 px = px + (connection.positions[p3] - px) * connT;
                 py = py + (connection.positions[p3 + 1] - py) * connT;
                 pz = pz + (connection.positions[p3 + 2] - pz) * connT;
                 lum = lum + (connection.meta[p4] - lum) * connT;
                 size = size + (connection.meta[p4 + 1] - size) * connT;
+
+                if (creation && t >= 93.15) {
+                  const buildOrd = creation.meta[p4 + 3];
+                  const crStart = Math.max(93.15, 93.45 + buildOrd * 8.75 + (seed - 0.5) * 0.65);
+                  const createT = smoothstep(crStart, crStart + 3.5, t);
+                  px = px + (creation.positions[p3] - px) * createT;
+                  py = py + (creation.positions[p3 + 1] - py) * createT;
+                  pz = pz + (creation.positions[p3 + 2] - pz) * createT;
+                  lum = lum + (creation.meta[p4] - lum) * createT;
+                  size = size + (creation.meta[p4 + 1] - size) * createT;
+                }
               }
             } else {
               px = mx;
@@ -376,24 +383,46 @@ export function WebGLFallback({
         viewport: { width, height },
         fps: 0,
         avgFrameMs: 0,
+        medianFrameMs: 0,
         p95FrameMs: 0,
+        p99FrameMs: 0,
         framesMeasured: 1,
         timelineSec: Number(t.toFixed(2)),
         phase: phaseAtTimelineTime(t),
         activeCueId: cue?.id ?? null,
-        introCompleted: doneNotified,
-        scrollProgress: Number(timelineTimeToScrollProgress(t).toFixed(3)),
+        introCompleted: snap.introCompleted,
+        playing: snap.playing,
+        sceneProgress: Number(phaseProgressAtTime(t).toFixed(3)),
+        totalProgress: Number((t / Math.max(0.001, TIMELINE_TOTAL_DURATION)).toFixed(3)),
+        scrollLocked: !snap.introCompleted,
         reducedMotion,
       };
 
-      if (playing && t < TIMELINE_TOTAL_DURATION) {
+      if (snap.playing) {
         rafId = requestAnimationFrame(renderFrame);
-      } else if (scrollActiveRef.current) {
-        const desired = scrollProgressToTimelineTime(targetProgressRef.current);
-        if (Math.abs(desired - timelineSharedRef.current) > 0.02) {
-          rafId = requestAnimationFrame(renderFrame);
-        }
       }
+    };
+
+    window.__BTC_TIMELINE__ = {
+      seek: (s) => controller.seek(s),
+      play: () => controller.play(),
+      pause: () => controller.pause(),
+      togglePlay: () => controller.togglePlay(),
+      skipIntro: () => controller.skipIntro(),
+      replay: () => controller.replay(),
+      setMuted: (m) => controller.setMuted(m),
+      getState: () => {
+        const s = controller.getSnapshot();
+        return {
+          timelineSec: s.timelineSec,
+          phase: s.phase,
+          playing: s.playing,
+          muted: s.muted,
+          introCompleted: s.introCompleted,
+          sceneProgress: s.sceneProgress,
+          totalProgress: s.totalProgress,
+        };
+      },
     };
 
     const scheduleFrame = () => {
@@ -401,28 +430,16 @@ export function WebGLFallback({
       rafId = requestAnimationFrame(renderFrame);
     };
 
+    const unsub = controller.subscribe(scheduleFrame);
     scheduleFrame();
     window.addEventListener("resize", scheduleFrame);
-    window.addEventListener("scroll", scheduleFrame, { passive: true });
 
     return () => {
+      unsub();
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", scheduleFrame);
-      window.removeEventListener("scroll", scheduleFrame);
     };
-  }, [
-    bundle,
-    initialSeekSec,
-    introCompleted,
-    introOverlayRef,
-    onIntroComplete,
-    onTimelineUiTick,
-    reducedMotion,
-    scrollActiveRef,
-    targetProgressRef,
-    timelineSharedRef,
-    voidFormation,
-  ]);
+  }, [bundle, controller, introOverlayRef, reducedMotion, voidFormation]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="stage-canvas" />;
-}
+});

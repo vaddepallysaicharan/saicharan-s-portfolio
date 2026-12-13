@@ -13,12 +13,12 @@ import {
   ShaderMaterial,
   ZeroFactor,
 } from "three";
+import type { CinematicController } from "../lib/cinematicController";
 import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface NeuralFilamentsProps {
   filaments: NeuralFilamentData;
-  timelineRef: React.RefObject<number>;
-  timeRef: React.RefObject<number>;
+  controller: CinematicController;
   reducedMotion: boolean;
 }
 
@@ -95,8 +95,7 @@ void main() {
  */
 export function NeuralFilaments({
   filaments,
-  timelineRef,
-  timeRef,
+  controller,
   reducedMotion,
 }: NeuralFilamentsProps) {
   const { gl } = useThree();
@@ -133,8 +132,8 @@ export function NeuralFilaments({
   useFrame(() => {
     const mat = materialRef.current;
     if (!mat) return;
-    mat.uniforms.uTime.value = timeRef.current;
-    mat.uniforms.uTimeline.value = timelineRef.current;
+    mat.uniforms.uTime.value = controller.getAnimTimeSec();
+    mat.uniforms.uTimeline.value = controller.getTimelineSec();
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
   });
 

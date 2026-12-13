@@ -13,12 +13,12 @@ import {
   ShaderMaterial,
   ZeroFactor,
 } from "three";
+import type { CinematicController } from "../lib/cinematicController";
 import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface ConnectionFilamentsProps {
   filaments: NeuralFilamentData;
-  timelineRef: React.RefObject<number>;
-  timeRef: React.RefObject<number>;
+  controller: CinematicController;
   reducedMotion: boolean;
 }
 
@@ -37,14 +37,18 @@ void main() {
   float flowU = aConnFilamentMeta.z;
   float curveSeed = aConnFilamentMeta.w;
 
-  // Map revealOrder [0..1] cleanly across Scene 4:
-  // Phase A (74.4s - 79.8s): first delicate realization threads (revealOrder < 0.30)
-  // Phase B (79.8s - 86.2s): branching sub-network curves (0.30..0.70)
-  // Phase C (86.2s - 92.2s): focal convergence pathways (0.70..1.00)
+  // Map revealOrder [0..1] cleanly across Scene 4 and yield smoothly into Scene 5 Creation:
   float edgeStart = mix(74.4, 87.8, revealOrder);
   float edgeEnd   = edgeStart + mix(2.2, 2.0, revealOrder);
   float grow = smoothstep(edgeStart, edgeEnd, uTimeline);
+  float fadeToCreate = 1.0 - smoothstep(93.8, 100.2, uTimeline);
   float tipMask = smoothstep(flowU - 0.10, flowU + 0.02, grow);
+
+  if (grow * fadeToCreate <= 0.002) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    vAlpha = 0.0;
+    return;
+  }
 
   float purposeBoost = smoothstep(86.2, 91.5, uTimeline);
   float isConvergence = smoothstep(0.66, 0.90, revealOrder);
@@ -60,7 +64,7 @@ void main() {
 
   // Fine crisp gossamer silver threads from Phase A onward
   float tierOpacity = mix(0.36, 0.44, revealOrder) * (1.0 + 0.16 * isConvergence * purposeBoost);
-  vAlpha = clamp((lum * tierOpacity + pulse) * grow * tipMask, 0.0, 0.64);
+  vAlpha = clamp((lum * tierOpacity + pulse) * grow * tipMask * fadeToCreate, 0.0, 0.64);
 }
 `;
 
@@ -88,8 +92,7 @@ void main() {
  */
 export function ConnectionFilaments({
   filaments,
-  timelineRef,
-  timeRef,
+  controller,
   reducedMotion,
 }: ConnectionFilamentsProps) {
   const { gl } = useThree();
@@ -126,8 +129,8 @@ export function ConnectionFilaments({
   useFrame(() => {
     const mat = materialRef.current;
     if (!mat) return;
-    mat.uniforms.uTime.value = timeRef.current;
-    mat.uniforms.uTimeline.value = timelineRef.current;
+    mat.uniforms.uTime.value = controller.getAnimTimeSec();
+    mat.uniforms.uTimeline.value = controller.getTimelineSec();
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
   });
 

@@ -13,6 +13,7 @@ import {
   ShaderMaterial,
   ZeroFactor,
 } from "three";
+import type { CinematicController } from "../lib/cinematicController";
 import type { ParticleFormation } from "../lib/formationTypes";
 
 export interface ParticleCloudProps {
@@ -21,8 +22,8 @@ export interface ParticleCloudProps {
   mindFormation?: ParticleFormation;
   explorationFormation?: ParticleFormation;
   connectionFormation?: ParticleFormation;
-  timelineRef: React.RefObject<number>;
-  timeRef: React.RefObject<number>;
+  creationFormation?: ParticleFormation;
+  controller: CinematicController;
   referenceDistance: number;
   reducedMotion: boolean;
   pointSizeScale?: number;
@@ -40,12 +41,15 @@ attribute vec3 aExplorePos;
 attribute vec4 aExploreMeta;
 attribute vec3 aConnectPos;
 attribute vec4 aConnectMeta;
+attribute vec3 aCreatePos;
+attribute vec4 aCreateMeta;
 
 uniform float uTime;
 uniform float uTimeline;
 uniform float uHasPortrait;
 uniform float uHasExploration;
 uniform float uHasConnection;
+uniform float uHasCreation;
 uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
@@ -89,6 +93,11 @@ void main() {
   float revealOrder = aConnectMeta.z;
   float flowU = aConnectMeta.w;
 
+  float lum5 = aCreateMeta.x;
+  float size5 = aCreateMeta.y;
+  float moduleRole = aCreateMeta.z;
+  float buildOrder = aCreateMeta.w;
+
   // =====================================================================
   // PHASE 01-02 (0.0s - 10.2s): Infinite Void -> Complete Disappearance
   // Zero portrait silhouette during dialogue lines 1 & 2.
@@ -127,10 +136,10 @@ void main() {
     edgeOrigin = vec3(sx * (2.65 + abs(along) * 0.95), sy * (1.85 + along2 * 0.75), edgeZ);
   }
 
-  float eStart = mix(14.1, 15.55, hierarchy) + (seed - 0.5) * 0.42;
-  float eEnd   = mix(16.9, 20.45, hierarchy) + (seed - 0.5) * 0.35;
+  float eStart = max(14.12, mix(14.18, 15.65, hierarchy) + (seed - 0.5) * 0.42);
+  float eEnd   = max(eStart + 1.8, mix(16.9, 20.45, hierarchy) + (seed - 0.5) * 0.35);
   float entryT = smoothstep(eStart, eEnd, uTimeline) * uHasPortrait;
-  float entryVis = smoothstep(eStart - 0.05, eStart + 0.25, uTimeline) * uHasPortrait;
+  float entryVis = smoothstep(eStart - 0.04, eStart + 0.25, uTimeline) * uHasPortrait;
 
   vec3 toPortrait = position - edgeOrigin;
   vec3 curveAxis = normalize(vec3(
@@ -188,7 +197,7 @@ void main() {
   // Phase B Neural Expansion -> Phase C Infinite Exploration ->
   // Phase D Discovery Clusters -> Phase E Curiosity Hold
   // =====================================================================
-  float releaseStart = mix(49.7, 48.2, 1.0 - coreWeight) + (seed - 0.5) * 0.48;
+  float releaseStart = max(48.25, mix(49.8, 48.45, 1.0 - coreWeight) + (seed - 0.5) * 0.42);
   float expandT = smoothstep(releaseStart, 53.8, uTimeline) * uHasExploration;
 
   float streamAngle = seed * 12.566 + layerDepth * 6.283 + arcU * 3.14159;
@@ -266,7 +275,7 @@ void main() {
   // SCENE 4 (74.0s - 93.0s): Connection
   // Phase A Realization -> Phase B Connecting Ideas -> Phase C Purpose
   // =====================================================================
-  float connStart = mix(74.2, 86.8, revealOrder) + (seed - 0.5) * 0.8;
+  float connStart = max(74.15, mix(74.55, 86.9, revealOrder) + (seed - 0.5) * 0.72);
   float connEnd   = connStart + mix(4.2, 3.4, revealOrder);
   float connT = smoothstep(connStart, connEnd, uTimeline) * uHasConnection;
 
@@ -286,12 +295,44 @@ void main() {
 
   vec3 connectFinalPos = mix(calmedExplorePos, aConnectPos + connBreath, connT) + connArc;
 
-  // Select Void vs Portrait->Mind->Exploration->Connection seamlessly
+  // =====================================================================
+  // SCENE 5 (93.0s - 114.5s): Creation
+  // Phase A Experiments -> Phase B Projects -> Phase C Learn / Fail / Improve / Create
+  // =====================================================================
+  float createStart = max(93.15, mix(93.45, 102.2, buildOrder) + (seed - 0.5) * 0.65);
+  float createEnd   = createStart + mix(3.8, 3.2, buildOrder);
+  float createT = smoothstep(createStart, createEnd, uTimeline) * uHasCreation;
+
+  float isFailWing = step(0.78, moduleRole) * (1.0 - step(0.92, moduleRole));
+  float failBell = sin(smoothstep(106.1, 108.5, uTimeline) * 3.14159265) * isFailWing * uHasCreation;
+  float improveSettle = smoothstep(107.6, 111.0, uTimeline) * uHasCreation;
+
+  vec3 failOffset = vec3(
+    sin(seed * 23.1 + 0.4),
+    cos(seed * 17.7 + 0.8) * 0.7 + 0.3,
+    sin(seed * 31.3)
+  ) * (0.14 + 0.12 * seed) * failBell;
+
+  vec3 createArcDir = normalize(cross(normalize(aCreatePos - connectFinalPos + vec3(0.0001)), vec3(-0.22, 0.90, 0.38)) + vec3(0.0001));
+  vec3 createArc = createArcDir * length(aCreatePos - connectFinalPos) * 0.11 * sin(createT * 3.14159265) * uMotionScale;
+
+  float createLive = smoothstep(101.0, 108.5, uTimeline) * uHasCreation * uMotionScale;
+  vec3 createBreath = vec3(
+    sin(uTime * 0.36 + seed * 14.3 + aCreatePos.y * 2.2),
+    cos(uTime * 0.32 + seed * 10.9 + aCreatePos.x * 2.1),
+    sin(uTime * 0.34 + seed * 18.7)
+  ) * 0.005 * createLive;
+
+  vec3 createFinalPos = mix(connectFinalPos, aCreatePos + failOffset + createBreath, createT) + createArc;
+
+  // Select Void vs Portrait->Mind->Exploration->Connection->Creation seamlessly without step jumps
   float postBlackout = step(14.0, uTimeline);
-  float inExplore = step(48.15, uTimeline) * uHasExploration;
-  float inConnect = step(73.95, uTimeline) * uHasConnection;
+  float inExplore = smoothstep(48.15, 48.25, uTimeline) * uHasExploration;
+  float inConnect = smoothstep(73.95, 74.15, uTimeline) * uHasConnection;
+  float inCreate  = smoothstep(93.0, 93.15, uTimeline) * uHasCreation;
   vec3 scene3OrEarlier = mix(mindFlowPos, exploreFinalPos, inExplore);
-  vec3 postBlackoutPos = mix(scene3OrEarlier, connectFinalPos, inConnect);
+  vec3 scene4OrEarlier = mix(scene3OrEarlier, connectFinalPos, inConnect);
+  vec3 postBlackoutPos = mix(scene4OrEarlier, createFinalPos, inCreate);
   vec3 pos = mix(voidPos, postBlackoutPos, postBlackout);
 
   // =====================================================================
@@ -320,6 +361,7 @@ void main() {
   float exploreSize = mix(0.68 + 0.35 * layerDepth, size3 * 0.92, clusterT);
   targetSize = mix(targetSize, exploreSize, expandT);
   targetSize = mix(targetSize, size4 * 0.94, connT);
+  targetSize = mix(targetSize, size5 * 0.96, createT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
   float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
@@ -349,8 +391,13 @@ void main() {
   float nexusGlow = smoothstep(0.78, 1.0, revealOrder) * connPurpose * 0.14;
   float connectTargetLum = lum4 + connPulse + nexusGlow;
 
+  // Scene 5 architectural vertical pulse & fail/improve modulation
+  float createPulse = smoothstep(0.70, 1.0, sin(aCreatePos.y * 5.0 - uTime * 1.55 + seed * 18.85)) * (0.10 + 0.12 * improveSettle) * uMotionScale;
+  float createTargetLum = lum5 * (1.0 - 0.42 * failBell) + createPulse;
+
   float upToExploreLum = mix(mindAndPortraitLum, exploreTargetLum, expandT);
-  float postBlackoutLum = mix(upToExploreLum, connectTargetLum, connT);
+  float upToConnectLum = mix(upToExploreLum, connectTargetLum, connT);
+  float postBlackoutLum = mix(upToConnectLum, createTargetLum, createT);
 
   float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
   float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);
@@ -397,8 +444,8 @@ export function ParticleCloud({
   mindFormation,
   explorationFormation,
   connectionFormation,
-  timelineRef,
-  timeRef,
+  creationFormation,
+  controller,
   referenceDistance,
   reducedMotion,
   pointSizeScale = 1,
@@ -416,6 +463,7 @@ export function ParticleCloud({
     const mind = mindFormation ?? portrait;
     const exploration = explorationFormation ?? mind;
     const connection = connectionFormation ?? exploration;
+    const creation = creationFormation ?? connection;
     const pivots = portrait.shardPivots ?? voidFormation.positions;
     const shardMeta = portrait.shardMeta ?? voidFormation.meta;
 
@@ -431,9 +479,18 @@ export function ParticleCloud({
     geo.setAttribute("aExploreMeta", new BufferAttribute(exploration.meta, 4));
     geo.setAttribute("aConnectPos", new BufferAttribute(connection.positions, 3));
     geo.setAttribute("aConnectMeta", new BufferAttribute(connection.meta, 4));
+    geo.setAttribute("aCreatePos", new BufferAttribute(creation.positions, 3));
+    geo.setAttribute("aCreateMeta", new BufferAttribute(creation.meta, 4));
     geo.computeBoundingSphere();
     return geo;
-  }, [voidFormation, portraitFormation, mindFormation, explorationFormation, connectionFormation]);
+  }, [
+    voidFormation,
+    portraitFormation,
+    mindFormation,
+    explorationFormation,
+    connectionFormation,
+    creationFormation,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -448,6 +505,7 @@ export function ParticleCloud({
       uHasPortrait: { value: portraitFormation ? 1 : 0 },
       uHasExploration: { value: explorationFormation ? 1 : 0 },
       uHasConnection: { value: connectionFormation ? 1 : 0 },
+      uHasCreation: { value: creationFormation ? 1 : 0 },
       uMotionScale: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: gl.getPixelRatio() },
       uPointScale: { value: pointSizeScale },
@@ -460,11 +518,12 @@ export function ParticleCloud({
   useFrame(() => {
     const mat = materialRef.current;
     if (!mat) return;
-    mat.uniforms.uTime.value = timeRef.current;
-    mat.uniforms.uTimeline.value = timelineRef.current;
+    mat.uniforms.uTime.value = controller.getAnimTimeSec();
+    mat.uniforms.uTimeline.value = controller.getTimelineSec();
     mat.uniforms.uHasPortrait.value = portraitFormation ? 1 : 0;
     mat.uniforms.uHasExploration.value = explorationFormation ? 1 : 0;
     mat.uniforms.uHasConnection.value = connectionFormation ? 1 : 0;
+    mat.uniforms.uHasCreation.value = creationFormation ? 1 : 0;
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
     mat.uniforms.uPixelRatio.value = gl.getPixelRatio();
     mat.uniforms.uPointScale.value = pointSizeScale;

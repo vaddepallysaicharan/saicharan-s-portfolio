@@ -33,16 +33,12 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "CONNECTION_REALIZATION", startSec: 74.0, endSec: 79.8 },
   { id: "CONNECTION_IDEAS", startSec: 79.8, endSec: 86.2 },
   { id: "CONNECTION_PURPOSE", startSec: 86.2, endSec: 93.0 },
+  { id: "CREATION_EXPERIMENTS", startSec: 93.0, endSec: 98.8 },
+  { id: "CREATION_PROJECTS", startSec: 98.8, endSec: 104.8 },
+  { id: "CREATION_LEARN_ITERATE", startSec: 104.8, endSec: 114.5 },
 ] as const;
 
-export const TIMELINE_TOTAL_DURATION = 93.0;
-
-/** Time when the opening portrait reconstruction finishes settling cleanly. */
-export const INTRO_COMPLETION_SEC = 20.8;
-
-/** Time window where scroll scrubs reversibly from Completed Portrait through Connection. */
-export const SCROLL_START_SEC = 29.4;
-export const SCROLL_END_SEC = 92.4;
+export const TIMELINE_TOTAL_DURATION = 114.5;
 
 /**
  * Synchronized dialogue captions & narration cues sourced from
@@ -197,13 +193,58 @@ export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
     startSec: 86.4,
     typingEndSec: 89.0,
     holdEndSec: 91.6,
-    fadeOutEndSec: 92.9,
+    fadeOutEndSec: 92.8,
     wordSpans: buildNaturalWordSpans(
       "I wanted to build something of my own.",
       86.4,
       89.0
     ),
     placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-13-experiments",
+    text: "Ideas started becoming experiments.",
+    startSec: 93.3,
+    typingEndSec: 95.8,
+    holdEndSec: 97.6,
+    fadeOutEndSec: 98.5,
+    wordSpans: buildNaturalWordSpans(
+      "Ideas started becoming experiments.",
+      93.3,
+      95.8
+    ),
+    placementMode: "creationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-14-projects",
+    text: "Experiments started becoming projects.",
+    startSec: 99.1,
+    typingEndSec: 101.7,
+    holdEndSec: 103.7,
+    fadeOutEndSec: 104.6,
+    wordSpans: buildNaturalWordSpans(
+      "Experiments started becoming projects.",
+      99.1,
+      101.7
+    ),
+    placementMode: "creationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-15-learn-fail-create",
+    text: "And those projects became opportunities to learn, fail, improve, and create.",
+    startSec: 105.0,
+    typingEndSec: 109.8,
+    holdEndSec: 112.9,
+    fadeOutEndSec: 114.2,
+    wordSpans: buildNaturalWordSpans(
+      "And those projects became opportunities to learn, fail, improve, and create.",
+      105.0,
+      109.8
+    ),
+    placementMode: "creationSideMinimal",
     provisional: true,
   },
 ] as const;
@@ -349,8 +390,35 @@ export const DIALOGUE_CUES: readonly DialogueCue[] = [
     phase: "CONNECTION_PURPOSE",
     text: "I wanted to build something of my own.",
     startSec: 86.4,
-    endSec: 92.9,
+    endSec: 92.8,
     placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-13-experiments",
+    phase: "CREATION_EXPERIMENTS",
+    text: "Ideas started becoming experiments.",
+    startSec: 93.3,
+    endSec: 98.5,
+    placementMode: "creationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-14-projects",
+    phase: "CREATION_PROJECTS",
+    text: "Experiments started becoming projects.",
+    startSec: 99.1,
+    endSec: 104.6,
+    placementMode: "creationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-15-learn-fail-create",
+    phase: "CREATION_LEARN_ITERATE",
+    text: "And those projects became opportunities to learn, fail, improve, and create.",
+    startSec: 105.0,
+    endSec: 114.2,
+    placementMode: "creationSideMinimal",
     provisional: true,
   },
 ] as const;
@@ -363,6 +431,18 @@ export function phaseAtTimelineTime(seconds: number): TimelinePhaseId {
     }
   }
   return "VOID_PARTICLES";
+}
+
+export function phaseProgressAtTime(seconds: number): number {
+  const t = Math.max(0, seconds);
+  for (let i = TIMELINE_PHASES.length - 1; i >= 0; i--) {
+    const p = TIMELINE_PHASES[i];
+    if (t >= p.startSec) {
+      const span = Math.max(0.001, p.endSec - p.startSec);
+      return Math.max(0, Math.min(1, (t - p.startSec) / span));
+    }
+  }
+  return 0;
 }
 
 export function dialogueCueAtTime(seconds: number): DialogueCue | null {
@@ -384,14 +464,4 @@ export function activeTypedDialogueCueAtTime(seconds: number): TypedCueSpec | nu
     }
   }
   return null;
-}
-
-export function scrollProgressToTimelineTime(progress: number): number {
-  const clamped = Math.max(0, Math.min(1, progress));
-  return SCROLL_START_SEC + (SCROLL_END_SEC - SCROLL_START_SEC) * clamped;
-}
-
-export function timelineTimeToScrollProgress(seconds: number): number {
-  const raw = (seconds - SCROLL_START_SEC) / (SCROLL_END_SEC - SCROLL_START_SEC);
-  return Math.max(0, Math.min(1, raw));
 }
