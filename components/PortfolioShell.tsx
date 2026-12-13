@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { PORTFOLIO_CONTENT } from "../config/portfolioContent";
 import type { ParticleFormation } from "../lib/formationTypes";
 import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
 import { PortfolioAbout } from "./PortfolioAbout";
 import { PortfolioHero } from "./PortfolioHero";
+import { PortfolioJourney } from "./PortfolioJourney";
 import { PortfolioNav } from "./PortfolioNav";
 import { PortfolioProjects } from "./PortfolioProjects";
 import { PortfolioTechnologies } from "./PortfolioTechnologies";
@@ -29,6 +31,9 @@ export function PortfolioShell({
   reducedMotion,
   onReplayIntro,
 }: PortfolioShellProps) {
+  const [selectedProjectSlug, setSelectedProjectSlug] =
+    useState<string>("collegiax");
+
   return (
     <div
       id="portfolio-entry"
@@ -69,6 +74,14 @@ export function PortfolioShell({
           <PortfolioProjects
             content={PORTFOLIO_CONTENT.projectExhibition}
             reducedMotion={reducedMotion}
+            selectedSlug={selectedProjectSlug}
+            onSelectSlug={setSelectedProjectSlug}
+          />
+
+          <PortfolioJourney
+            content={PORTFOLIO_CONTENT.journeySection}
+            reducedMotion={reducedMotion}
+            onNavigateToProject={(slug) => setSelectedProjectSlug(slug)}
           />
 
           {PORTFOLIO_CONTENT.sectionFoundations.map((sec) => (

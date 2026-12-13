@@ -10,6 +10,8 @@ import { ProjectSculptureCanvas } from "./ProjectSculptureCanvas";
 export interface PortfolioProjectsProps {
   content: ProjectExhibitionContent;
   reducedMotion: boolean;
+  selectedSlug?: string;
+  onSelectSlug?: (slug: string) => void;
 }
 
 /**
@@ -20,6 +22,8 @@ export interface PortfolioProjectsProps {
 export function PortfolioProjects({
   content,
   reducedMotion,
+  selectedSlug,
+  onSelectSlug,
 }: PortfolioProjectsProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const exploreBtnRef = useRef<HTMLButtonElement>(null);
@@ -32,10 +36,15 @@ export function PortfolioProjects({
   const [titleClock, setTitleClock] = useState<number>(() =>
     reducedMotion ? 2.0 : 0.0
   );
-  const [activeIndex, setActiveIndex] = useState<number>(0); // 01 — Collegiax default
+  const [internalIndex, setInternalIndex] = useState<number>(0); // 01 — Collegiax default
   const [detailOpen, setDetailOpen] = useState<boolean>(false);
 
   const items = content.items;
+  const controlledIndex =
+    selectedSlug !== undefined
+      ? items.findIndex((item) => item.slug === selectedSlug)
+      : -1;
+  const activeIndex = controlledIndex >= 0 ? controlledIndex : internalIndex;
   const activeProject = items[activeIndex] ?? items[0];
 
   const headingCue = useMemo<TypedCueSpec>(
@@ -130,17 +139,28 @@ export function PortfolioProjects({
     };
   }, [detailOpen]);
 
-  const handleSelectProject = useCallback((idx: number) => {
-    setActiveIndex(idx);
-  }, []);
+  const handleSelectProject = useCallback(
+    (idx: number) => {
+      const target = items[idx];
+      if (!target) return;
+      if (onSelectSlug) {
+        onSelectSlug(target.slug);
+      } else {
+        setInternalIndex(idx);
+      }
+    },
+    [items, onSelectSlug]
+  );
 
   const handlePrev = useCallback(() => {
-    setActiveIndex((prev) => (prev - 1 + items.length) % items.length);
-  }, [items.length]);
+    const nextIdx = (activeIndex - 1 + items.length) % items.length;
+    handleSelectProject(nextIdx);
+  }, [activeIndex, handleSelectProject, items.length]);
 
   const handleNext = useCallback(() => {
-    setActiveIndex((prev) => (prev + 1) % items.length);
-  }, [items.length]);
+    const nextIdx = (activeIndex + 1) % items.length;
+    handleSelectProject(nextIdx);
+  }, [activeIndex, handleSelectProject, items.length]);
 
   const activeHeadingSec = reducedMotion ? 2.0 : headingClock;
   const activeTitleSec = reducedMotion ? 2.0 : titleClock;

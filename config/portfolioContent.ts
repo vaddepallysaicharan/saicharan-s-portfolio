@@ -229,6 +229,58 @@ export interface ContactConfig {
   readonly socialLinks: readonly SocialLinkRecord[];
 }
 
+export type JourneyFormationKind =
+  | "journey-education"
+  | "journey-projects"
+  | "journey-achievement"
+  | "journey-hackathons"
+  | "journey-certification"
+  | "journey-learning"
+  | "journey-future";
+
+export interface JourneyFactItem {
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface JourneyLinkAction {
+  readonly label: string;
+  readonly href: string;
+  readonly projectSlug?: string;
+}
+
+export interface JourneyMilestoneRecord {
+  readonly indexLabel: string;
+  readonly slug: string;
+  readonly navLabel: string;
+  readonly categoryLabel: string;
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly dateLabel: string;
+  readonly isDated: boolean;
+  readonly formationKind: JourneyFormationKind;
+  readonly sculptureCaption: string;
+  readonly paragraphs: readonly string[];
+  readonly facts?: readonly JourneyFactItem[];
+  readonly referencedProjects?: readonly {
+    readonly title: string;
+    readonly statusLabel: string;
+    readonly slug: string;
+  }[];
+  readonly actionLink?: JourneyLinkAction;
+  readonly certificateAssetDir?: string;
+  readonly certificateAssetSrc?: string;
+}
+
+export interface JourneySectionContent {
+  readonly id: "journey";
+  readonly identifier: string;
+  readonly heading: string;
+  readonly supportingStatement: string;
+  readonly chronologyNote: string;
+  readonly milestones: readonly JourneyMilestoneRecord[];
+}
+
 export interface SectionFoundationConfig {
   readonly id: "about" | "skills" | "projects" | "journey" | "contact";
   readonly indexLabel: string;
@@ -242,6 +294,7 @@ export interface PortfolioContentConfig {
   readonly about: AboutContent;
   readonly technologyUniverse: TechnologyUniverseContent;
   readonly projectExhibition: ProjectExhibitionContent;
+  readonly journeySection: JourneySectionContent;
   readonly navigation: readonly NavigationItem[];
   readonly sectionFoundations: readonly SectionFoundationConfig[];
   readonly skills: readonly SkillGroupSummary[];
@@ -856,13 +909,6 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
   },
   sectionFoundations: [
     {
-      id: "journey",
-      indexLabel: "04",
-      title: "My Journey",
-      architecturalNote:
-        "Section layout foundation ready for education, coursework, and campus milestones.",
-    },
-    {
       id: "contact",
       indexLabel: "05",
       title: "Contact",
@@ -909,6 +955,179 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     supportingStatement:
       "A collection of experiments, ideas and projects that reflect my curiosity and approach to building with technology.",
     items: VERIFIED_PROJECTS,
+  },
+  journeySection: {
+    id: "journey",
+    identifier: "04 / MY JOURNEY",
+    heading: "Always evolving.",
+    supportingStatement:
+      "Every experience is an opportunity to learn, experiment and become better at what I do.",
+    chronologyNote:
+      "Organized by learning and growth milestones; undated experiences intentionally omit unconfirmed dates.",
+    milestones: [
+      {
+        indexLabel: "01",
+        slug: "education",
+        navLabel: "Education",
+        categoryLabel: "Education",
+        title: "Bachelor of Technology — Computer Science and Design",
+        subtitle: "Malla Reddy Vishwavidyapeeth (Technical Campus)",
+        dateLabel: "Expected graduation: 2029",
+        isDated: true,
+        formationKind: "journey-education",
+        sculptureCaption: "Layered academic foundation & knowledge arches",
+        paragraphs: [
+          "Currently in my second year of undergraduate studies in Computer Science and Design, developing a structured foundation across software engineering, computational thinking, and human-centered design.",
+        ],
+        facts: [
+          {
+            label: "Institution",
+            value: "Malla Reddy Vishwavidyapeeth (Technical Campus)",
+          },
+          {
+            label: "Degree",
+            value: "Bachelor of Technology — Computer Science and Design",
+          },
+          { label: "Academic Year", value: "Second Year (as reported)" },
+          { label: "Expected Graduation", value: "2029" },
+          { label: "Reported CGPA", value: "8.35 / 10" },
+          { label: "Location", value: "Hyderabad, Telangana, India" },
+        ],
+      },
+      {
+        indexLabel: "02",
+        slug: "practical-development",
+        navLabel: "Learning by Building",
+        categoryLabel: "Practical Project Development",
+        title: "Learning by Building",
+        dateLabel: "Date not specified (ongoing practice)",
+        isDated: false,
+        formationKind: "journey-projects",
+        sculptureCaption: "Evolving technical prototype architecture",
+        paragraphs: [
+          "I learn by transforming ideas into experiments and practical project prototypes, exploring different technologies and improving through hands-on experience.",
+        ],
+        referencedProjects: [
+          { title: "Collegiax", statusLabel: "Prototype", slug: "collegiax" },
+          {
+            title: "AI Social OS",
+            statusLabel: "In Development",
+            slug: "ai-social-os",
+          },
+          {
+            title: "PropertyHub",
+            statusLabel: "Prototype",
+            slug: "propertyhub",
+          },
+          {
+            title: "Renewable Energy Potential Calculator",
+            statusLabel: "Prototype",
+            slug: "renewable-energy-potential-calculator",
+          },
+          {
+            title: "GBM MRI Classification Mini-Project",
+            statusLabel: "Planned Research",
+            slug: "gbm-mri-classification-mini-project",
+          },
+        ],
+        actionLink: {
+          label: "Explore Selected Projects →",
+          href: "#projects",
+        },
+      },
+      {
+        indexLabel: "03",
+        slug: "featured-achievement",
+        navLabel: "Campus Expo Award",
+        categoryLabel: "Featured Achievement",
+        title: "First Place — Campus Project Expo",
+        subtitle: "Collegiax — Campus Management Platform",
+        dateLabel: "Date not documented in source profile",
+        isDated: false,
+        formationKind: "journey-achievement",
+        sculptureCaption: "Ascending milestone achievement monument",
+        paragraphs: [
+          "Received first place at a campus project expo for the Collegiax project, as reported in the supplied personal documents.",
+        ],
+        facts: [
+          { label: "Recognition", value: "First Place — Campus Project Expo" },
+          { label: "Project", value: "Collegiax — Campus Management Platform" },
+          { label: "Status", value: "Prototype" },
+        ],
+        actionLink: {
+          label: "View Collegiax in Projects →",
+          href: "#projects",
+          projectSlug: "collegiax",
+        },
+      },
+      {
+        indexLabel: "04",
+        slug: "hackathons",
+        navLabel: "Hackathons",
+        categoryLabel: "Hackathon Participation",
+        title: "Hackathon Participation",
+        dateLabel: "Dates not cataloged in source records",
+        isDated: false,
+        formationKind: "journey-hackathons",
+        sculptureCaption: "Collaborative multi-cluster ideation network",
+        paragraphs: [
+          "Participated in multiple hackathons while exploring technology, practical problem-solving and project development.",
+        ],
+      },
+      {
+        indexLabel: "05",
+        slug: "nptel-certification",
+        navLabel: "NPTEL Certification",
+        categoryLabel: "Certification",
+        title: "Employment Communication — A Lab-based Course",
+        subtitle: "NPTEL Certification",
+        dateLabel: "January–March 2026",
+        isDated: true,
+        formationKind: "journey-certification",
+        sculptureCaption: "Layered structured coursework & certification form",
+        paragraphs: [
+          "Completed an eight-week lab-based certification program through NPTEL focused on structured written and spoken workplace communication.",
+        ],
+        facts: [
+          { label: "Course", value: "Employment Communication — A Lab-based Course" },
+          { label: "Provider", value: "NPTEL" },
+          { label: "Duration", value: "8 weeks" },
+          { label: "Course Period", value: "January–March 2026" },
+          { label: "Reported Score", value: "62%" },
+        ],
+        certificateAssetDir: "/certificates",
+      },
+      {
+        indexLabel: "06",
+        slug: "continuous-learning",
+        navLabel: "Continuous Learning",
+        categoryLabel: "Continuous Learning",
+        title: "Step-by-Step Understanding",
+        dateLabel: "Ongoing approach (undated)",
+        isDated: false,
+        formationKind: "journey-learning",
+        sculptureCaption: "Expanding harmonic spiral of inquiry",
+        paragraphs: [
+          "I believe learning is a continuous process. I enjoy understanding technologies step by step, experimenting with new ideas, and applying what I learn through practical projects.",
+          "I'm interested in understanding the architecture, code and decisions behind the tools I use, including AI-assisted development workflows.",
+        ],
+      },
+      {
+        indexLabel: "07",
+        slug: "future-direction",
+        navLabel: "Future Direction",
+        categoryLabel: "Future Direction",
+        title: "The journey continues.",
+        dateLabel: "Expected graduation: 2029",
+        isDated: true,
+        formationKind: "journey-future",
+        sculptureCaption: "Open forward-moving frontier pathway",
+        paragraphs: [
+          "Continuing to explore software development, artificial intelligence and meaningful digital products.",
+        ],
+        facts: [{ label: "Expected Graduation", value: "2029" }],
+      },
+    ],
   },
   projects: VERIFIED_PROJECTS,
   education: [
