@@ -1,6 +1,7 @@
 "use client";
 
 import { PORTFOLIO_CONTENT } from "../config/portfolioContent";
+import type { ParticleFormation } from "../lib/formationTypes";
 import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
 import { PortfolioHero } from "./PortfolioHero";
 import { PortfolioNav } from "./PortfolioNav";
@@ -8,6 +9,8 @@ import { SectionFoundation } from "./SectionFoundation";
 
 export interface PortfolioShellProps {
   fromSparkCompletion: boolean;
+  portraitFormation?: ParticleFormation;
+  portraitSrc: string;
   reducedMotion: boolean;
   onReplayIntro: () => void;
 }
@@ -18,6 +21,8 @@ export interface PortfolioShellProps {
  */
 export function PortfolioShell({
   fromSparkCompletion,
+  portraitFormation,
+  portraitSrc,
   reducedMotion,
   onReplayIntro,
 }: PortfolioShellProps) {
@@ -42,6 +47,8 @@ export function PortfolioShell({
       <main className="portfolio-main" aria-label="Portfolio main content">
         <PortfolioHero
           content={PORTFOLIO_CONTENT.hero}
+          portraitFormation={portraitFormation}
+          portraitSrc={portraitSrc}
           reducedMotion={reducedMotion}
         />
 

@@ -13,7 +13,8 @@ interface AmbientMote {
   nx: number;
   ny: number;
   depth: number;
-  size: number;
+  layer: 0 | 1 | 2;
+  sizePx: number;
   alpha: number;
   vx: number;
   vy: number;
@@ -21,8 +22,44 @@ interface AmbientMote {
 }
 
 /**
- * Lightweight HD ambient particle backdrop for the interactive portfolio Hero.
- * Bridges visually from the final Next Spark particle without running heavy WebGL pipelines.
+ * Generates a razor-sharp 24x24 optical white-silver point sprite once offscreen
+ * so every background particle renders with crisp pinpoint peak + clean anti-aliased edge.
+ */
+function createOpticalSprite(): HTMLCanvasElement {
+  const size = 24;
+  const sprite = document.createElement("canvas");
+  sprite.width = size;
+  sprite.height = size;
+  const sCtx = sprite.getContext("2d");
+  if (!sCtx) return sprite;
+
+  const img = sCtx.createImageData(size, size);
+  const half = size * 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5 - half) / half;
+      const dy = (y + 0.5 - half) / half;
+      const r = Math.hypot(dx, dy);
+      if (r >= 1) continue;
+
+      const core = Math.exp(-r * r * 9.5);
+      const corona = Math.exp(-r * r * 2.4) * 0.24;
+      const edge = r <= 0.65 ? 1 : 1 - (r - 0.65) / 0.35;
+      const intensity = Math.min(1, (core + corona) * Math.max(0, edge));
+      const idx = (y * size + x) * 4;
+      img.data[idx] = 255;
+      img.data[idx + 1] = 255;
+      img.data[idx + 2] = 255;
+      img.data[idx + 3] = Math.round(intensity * 255);
+    }
+  }
+  sCtx.putImageData(img, 0, 0);
+  return sprite;
+}
+
+/**
+ * High-definition, multi-layered monochrome particle atmosphere behind the Hero.
+ * Complements the denser particle portrait without competing with Hero typography.
  */
 export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
   fromSparkCompletion,
@@ -36,27 +73,54 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
-    const isNarrow = window.innerWidth < 768;
-    const count = isNarrow ? 90 : 185;
+    const sprite = createOpticalSprite();
+    const isNarrow = window.innerWidth < 900;
+    const count = isNarrow ? 120 : 230;
     const rand = createPrng(9041);
 
     const motes: AmbientMote[] = [];
     for (let i = 0; i < count; i++) {
-      const depth = 0.2 + rand() * 0.8;
-      // Keep reading band calm & spacious while preserving delicate depth in peripheral field
+      const roll = rand();
+      const layer: 0 | 1 | 2 = roll < 0.48 ? 0 : roll < 0.84 ? 1 : 2;
+      const depth =
+        layer === 0
+          ? 0.22 + rand() * 0.28
+          : layer === 1
+            ? 0.52 + rand() * 0.28
+            : 0.82 + rand() * 0.18;
+
       const nx = rand();
       const ny = rand();
-      const distCenter = Math.hypot((nx - 0.44) * 1.25, ny - 0.5);
-      const readingQuiet = distCenter < 0.42 ? 0.24 : 0.78;
+
+      // Keep left text reading band calmer (~38% attenuation) while framing hero & right stage richly
+      const inLeftReadingZone = isNarrow
+        ? ny > 0.42 && ny < 0.84
+        : nx < 0.48 && ny > 0.22 && ny < 0.80;
+      const textSafeFactor = inLeftReadingZone ? 0.36 : 1.0;
+
+      const baseAlpha =
+        layer === 0
+          ? 0.16 + rand() * 0.14
+          : layer === 1
+            ? 0.32 + rand() * 0.24
+            : 0.58 + rand() * 0.30;
+
+      const sizePx =
+        layer === 0
+          ? 2.2 + rand() * 1.1
+          : layer === 1
+            ? 3.4 + rand() * 1.6
+            : 4.8 + rand() * 2.2;
 
       motes.push({
         nx,
         ny,
         depth,
-        size: 0.72 + depth * 1.25,
-        alpha: (0.06 + 0.28 * depth * rand()) * readingQuiet,
-        vx: (rand() - 0.5) * 0.004 * depth,
-        vy: (-0.0018 - rand() * 0.0035) * depth,
+        layer,
+        sizePx,
+        alpha: baseAlpha * textSafeFactor,
+        vx: (rand() - 0.5) * 0.0042 * depth,
+        vy: (-0.0016 - rand() * 0.0032) * depth,
         phase: rand() * Math.PI * 2,
       });
     }
@@ -92,16 +156,16 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
         canvas.height = targetH;
       }
 
-      pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.5);
-      pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.5);
+      pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.2);
+      pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.2);
 
+      ctx.globalAlpha = 1;
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, targetW, targetH);
 
-      // Gently reveal ambient atmosphere after entry so transition stays calm
       const fieldReveal = reducedMotion
         ? 1
-        : Math.min(1, Math.max(0.15, elapsedSec / 1.35));
+        : Math.min(1, Math.max(0.2, elapsedSec / 1.15));
 
       for (let i = 0; i < motes.length; i++) {
         const m = motes[i];
@@ -109,44 +173,51 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
           m.nx = (m.nx + m.vx * dt + 1) % 1;
           m.ny = (m.ny + m.vy * dt + 1) % 1;
         }
-        const parX = pointer.x * 16 * dpr * m.depth;
+        const parX = pointer.x * 18 * dpr * m.depth;
         const parY = pointer.y * 12 * dpr * m.depth;
         const px = m.nx * targetW + parX;
         const py = m.ny * targetH + parY;
 
         const twinkle = reducedMotion
           ? 1
-          : 0.85 + 0.15 * Math.sin(elapsedSec * 0.9 + m.phase);
-        const lum = Math.round(255 * m.alpha * twinkle * fieldReveal);
-        if (lum < 6) continue;
+          : 0.88 + 0.12 * Math.sin(elapsedSec * 0.85 + m.phase);
+        const alpha = m.alpha * twinkle * fieldReveal;
+        if (alpha < 0.025) continue;
 
-        const r = Math.max(0.85, m.size * 0.85 * dpr);
-        ctx.fillStyle = `rgb(${lum},${lum},${lum})`;
-        ctx.beginPath();
-        ctx.arc(px, py, r * 0.65, 0, Math.PI * 2);
-        ctx.fill();
+        const drawSize = m.sizePx * dpr;
+        ctx.globalAlpha = Math.min(1, alpha);
+        ctx.drawImage(
+          sprite,
+          px - drawSize * 0.5,
+          py - drawSize * 0.5,
+          drawSize,
+          drawSize
+        );
       }
 
-      // Bridge spark coming smoothly from the final luminous particle of Scene 6
+      // Bridge spark coming continuously from final Next Spark particle into the portrait atmosphere
       if (fromSparkCompletion) {
-        const travel = reducedMotion ? 1 : Math.min(1, elapsedSec / 1.65);
+        const travel = reducedMotion ? 1 : Math.min(1, elapsedSec / 1.55);
         const ease = 1 - Math.pow(1 - travel, 3);
         const startX = targetW * 0.5;
         const startY = targetH * 0.48;
         const restX = targetW * (isNarrow ? 0.5 : 0.72);
-        const restY = targetH * (isNarrow ? 0.22 : 0.34);
+        const restY = targetH * (isNarrow ? 0.25 : 0.42);
         const bx = startX + (restX - startX) * ease + pointer.x * 20 * dpr;
         const by = startY + (restY - startY) * ease + pointer.y * 14 * dpr;
-        // Settles into a crisp quiet luminous point in the hero field
-        const settleAlpha = 0.92 - 0.52 * ease;
-        const v = Math.round(255 * Math.max(0.32, settleAlpha));
-        const r = (2.6 - 1.1 * ease) * dpr;
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.beginPath();
-        ctx.arc(bx, by, r, 0, Math.PI * 2);
-        ctx.fill();
+        const settleAlpha = Math.max(0.42, 0.96 - 0.50 * ease);
+        const bSize = (7.2 - 2.4 * ease) * dpr;
+        ctx.globalAlpha = settleAlpha;
+        ctx.drawImage(
+          sprite,
+          bx - bSize * 0.5,
+          by - bSize * 0.5,
+          bSize,
+          bSize
+        );
       }
 
+      ctx.globalAlpha = 1;
       if (!reducedMotion || elapsedSec < 0.2) {
         rafId = requestAnimationFrame(render);
       }

@@ -356,6 +356,8 @@ export default function ClientStage({
       {portfolioUnlocked && (
         <PortfolioShell
           fromSparkCompletion={playbackMode === "COMPLETED"}
+          portraitFormation={bundle?.portrait}
+          portraitSrc={portraitSrc}
           reducedMotion={reducedMotion}
           onReplayIntro={handleReplay}
         />

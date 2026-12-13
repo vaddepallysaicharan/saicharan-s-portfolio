@@ -99,11 +99,11 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
   personal: {
     fullName: "Vaddepally Saicharan",
     displayName: "VADDEPALLY SAICHARAN",
-    projectMark: "BEYOND THE CODE",
+    projectMark: "SAICHARAN",
     roleSummary: "Developer. Creator. Technology Enthusiast.",
   },
   hero: {
-    eyebrow: "BEYOND THE CODE",
+    eyebrow: "Developer Portfolio",
     name: "VADDEPALLY SAICHARAN",
     identity: "Developer. Creator. Technology Enthusiast.",
     statement: "Exploring technology, connecting ideas, and building what comes next.",

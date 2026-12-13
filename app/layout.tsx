@@ -10,8 +10,9 @@ const comfortaa = Comfortaa({
 });
 
 export const metadata: Metadata = {
-  title: "Beyond the Code — The Story of Saicharan",
-  description: "A black-canvas cinematic particle story of Saicharan.",
+  title: "Vaddepally Saicharan — Developer Portfolio",
+  description:
+    "Developer Portfolio of Vaddepally Saicharan — Developer, Creator, and Technology Enthusiast.",
 };
 
 export default function RootLayout({

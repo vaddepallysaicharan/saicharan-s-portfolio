@@ -1,0 +1,470 @@
+"use client";
+
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import type { ParticleFormation } from "../lib/formationTypes";
+import { samplePortraitPixels } from "../lib/portraitSampler";
+
+export interface HeroPortraitCanvasProps {
+  portraitFormation?: ParticleFormation;
+  portraitSrc: string;
+  reducedMotion: boolean;
+}
+
+const VERTEX_SHADER = /* glsl */ `
+attribute vec3 aPos;
+attribute vec4 aMeta;
+
+uniform float uTime;
+uniform float uMotionScale;
+uniform float uPixelRatio;
+uniform float uPointScale;
+uniform vec2 uTilt;
+uniform float uAspect;
+uniform float uReveal;
+
+varying float vIntensity;
+
+void main() {
+  float lum = aMeta.x;
+  float sizeScale = aMeta.y;
+  float escapeWeight = aMeta.z;
+  float seed = aMeta.w;
+
+  // Soft elliptical outer fade so shoulders and hairline blend organically into pure #000000
+  float edgeDist = length(vec2(aPos.x / 1.48, (aPos.y + 0.04) / 0.88));
+  float silhouetteFade = 1.0 - smoothstep(0.76, 1.08, edgeDist);
+
+  // Restrained, high-clarity ambient life keeping facial anatomy tack-sharp
+  float breath = sin(uTime * 0.55 + aPos.y * 1.6 + seed * 6.2831) * 0.0020 * uMotionScale;
+  float rimDrift = escapeWeight * (
+    0.011 * sin(uTime * 0.70 + seed * 12.566) +
+    0.007 * cos(uTime * 0.42 + seed * 9.42)
+  ) * uMotionScale;
+
+  vec3 pos = aPos;
+  pos.x += sign(pos.x + 0.0001) * rimDrift * 0.65;
+  pos.y += breath + rimDrift * 0.40 + 0.04;
+  pos.z += breath * 0.75;
+
+  // Gentle 3D parallax rotation driven smoothly by pointer position
+  float cy = cos(uTilt.x);
+  float sy = sin(uTilt.x);
+  vec3 r1 = vec3(pos.x * cy + pos.z * sy, pos.y, -pos.x * sy + pos.z * cy);
+  float cx = cos(uTilt.y);
+  float sx = sin(uTilt.y);
+  vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
+
+  // Clean perspective projection tailored to the split-hero portrait container
+  float camZ = uAspect < 1.0 ? 3.55 : 3.25;
+  float dist = max(1.0, camZ - r2.z);
+  float focal = 2.68;
+  float projX = (r2.x * focal) / (dist * max(0.45, uAspect));
+  float projY = (r2.y * focal) / dist;
+
+  gl_Position = vec4(projX, projY, 0.0, 1.0);
+
+  float refinedSize = pow(clamp(sizeScale, 0.3, 1.5), 1.18);
+  float basePx = mix(0.95, 2.55, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale;
+  gl_PointSize = clamp(basePx * (camZ / dist), 0.9, 5.4);
+
+  float depthCue = clamp(0.86 + r2.z * 0.48, 0.72, 1.08);
+  vIntensity = clamp(lum * silhouetteFade * depthCue * uReveal, 0.0, 1.0);
+}
+`;
+
+const FRAGMENT_SHADER_MAX = /* glsl */ `
+precision mediump float;
+varying float vIntensity;
+
+void main() {
+  if (vIntensity <= 0.004) discard;
+  vec2 centered = gl_PointCoord - vec2(0.5);
+  float r = length(centered) * 2.0;
+  if (r >= 1.0) discard;
+
+  float core = exp(-r * r * 8.4);
+  float corona = exp(-r * r * 2.2) * 0.22;
+  float edge = 1.0 - smoothstep(0.68, 1.0, r);
+  float silver = vIntensity * (core + corona) * edge;
+
+  // Premultiplied white output matching transparent canvas integration over #000000 backdrop
+  gl_FragColor = vec4(silver, silver, silver, silver);
+}
+`;
+
+const FRAGMENT_SHADER_ALPHA = /* glsl */ `
+precision mediump float;
+varying float vIntensity;
+
+void main() {
+  if (vIntensity <= 0.004) discard;
+  vec2 centered = gl_PointCoord - vec2(0.5);
+  float r = length(centered) * 2.0;
+  if (r >= 1.0) discard;
+
+  float core = exp(-r * r * 8.4);
+  float corona = exp(-r * r * 2.2) * 0.22;
+  float edge = 1.0 - smoothstep(0.68, 1.0, r);
+  float silver = vIntensity * (core + corona) * edge;
+
+  gl_FragColor = vec4(silver, silver, silver, silver);
+}
+`;
+
+function compileShader(
+  gl: WebGLRenderingContext | WebGL2RenderingContext,
+  type: number,
+  source: string
+): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+/**
+ * Spatial blue-noise stratified subsample of the Morton-ordered portrait formation.
+ * Keeps a crisp, high-definition hero portrait without retaining heavy intro pipelines.
+ */
+function extractHeroPortraitSample(
+  source: ParticleFormation,
+  targetBudget: number
+): { count: number; positions: Float32Array; meta: Float32Array } {
+  const n = source.count;
+  const outCount = Math.min(n, targetBudget);
+  if (outCount === n) {
+    return { count: n, positions: source.positions, meta: source.meta };
+  }
+  const positions = new Float32Array(outCount * 3);
+  const meta = new Float32Array(outCount * 4);
+  const stride = n / outCount;
+  for (let i = 0; i < outCount; i++) {
+    const srcIdx = Math.min(n - 1, Math.floor(i * stride));
+    const s3 = srcIdx * 3;
+    const d3 = i * 3;
+    positions[d3] = source.positions[s3];
+    positions[d3 + 1] = source.positions[s3 + 1];
+    positions[d3 + 2] = source.positions[s3 + 2];
+
+    const s4 = srcIdx * 4;
+    const d4 = i * 4;
+    meta[d4] = source.meta[s4];
+    meta[d4 + 1] = source.meta[s4 + 1];
+    meta[d4 + 2] = source.meta[s4 + 2];
+    meta[d4 + 3] = source.meta[s4 + 3];
+  }
+  return { count: outCount, positions, meta };
+}
+
+/**
+ * High-definition, borderless monochrome particle portrait integrated alongside the Hero name.
+ * Reuses already-sampled portrait formation when available or loads portraitSrc cleanly on demand,
+ * with a lightweight WebGL shader and automatic Canvas2D fallback.
+ */
+export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
+  portraitFormation,
+  portraitSrc,
+  reducedMotion,
+}: HeroPortraitCanvasProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [fallbackPortrait, setFallbackPortrait] = useState<ParticleFormation | null>(
+    null
+  );
+  const [particleBudget] = useState<number>(() =>
+    typeof window !== "undefined" && window.innerWidth < 768 ? 22000 : 38000
+  );
+
+  useEffect(() => {
+    if (portraitFormation) return;
+    let aborted = false;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = portraitSrc;
+    img
+      .decode()
+      .then(() => {
+        if (aborted) return;
+        const maxDim = Math.max(img.naturalWidth, img.naturalHeight);
+        const sc = maxDim > 900 ? 900 / maxDim : 1;
+        const w = Math.max(1, Math.round(img.naturalWidth * sc));
+        const h = Math.max(1, Math.round(img.naturalHeight * sc));
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const sampled = samplePortraitPixels(
+          { width: w, height: h, data: imgData.data },
+          particleBudget,
+          1703
+        );
+        if (!aborted) {
+          setFallbackPortrait(sampled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      aborted = true;
+    };
+  }, [particleBudget, portraitFormation, portraitSrc]);
+
+  const activeSample = useMemo(() => {
+    const src = portraitFormation ?? fallbackPortrait;
+    if (!src) return null;
+    return extractHeroPortraitSample(src, particleBudget);
+  }, [fallbackPortrait, particleBudget, portraitFormation]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !activeSample) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const force2d = params.get("fallback") === "canvas2d";
+
+    let rafId = 0;
+    let disposed = false;
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (reducedMotion) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      pointer.tx = Math.max(-1, Math.min(1, nx));
+      pointer.ty = Math.max(-1, Math.min(1, ny));
+    };
+
+    const onPointerLeave = () => {
+      pointer.tx = 0;
+      pointer.ty = 0;
+    };
+
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+      canvas.addEventListener("pointerleave", onPointerLeave);
+    }
+
+    const webglCtx = !force2d
+      ? ((canvas.getContext("webgl2", {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false,
+        }) ??
+          canvas.getContext("webgl", {
+            alpha: true,
+            premultipliedAlpha: true,
+            antialias: false,
+            depth: false,
+            stencil: false,
+          })) as WebGL2RenderingContext | WebGLRenderingContext | null)
+      : null;
+
+    if (webglCtx) {
+      const gl = webglCtx;
+      const isWebGL2 =
+        typeof WebGL2RenderingContext !== "undefined" &&
+        gl instanceof WebGL2RenderingContext;
+      const blendMinMax = isWebGL2 ? null : gl.getExtension("EXT_blend_minmax");
+      const supportsMax = isWebGL2 || Boolean(blendMinMax);
+      const MAX_ENUM = isWebGL2
+        ? (gl as WebGL2RenderingContext).MAX
+        : blendMinMax
+          ? blendMinMax.MAX_EXT
+          : gl.FUNC_ADD;
+
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+      const fs = compileShader(
+        gl,
+        gl.FRAGMENT_SHADER,
+        supportsMax ? FRAGMENT_SHADER_MAX : FRAGMENT_SHADER_ALPHA
+      );
+      const program = gl.createProgram();
+
+      if (vs && fs && program) {
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+
+        if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const posBuf = gl.createBuffer();
+          const metaBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, activeSample.positions, gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, activeSample.meta, gl.STATIC_DRAW);
+
+          const aPosLoc = gl.getAttribLocation(program, "aPos");
+          const aMetaLoc = gl.getAttribLocation(program, "aMeta");
+          const uTimeLoc = gl.getUniformLocation(program, "uTime");
+          const uMotionLoc = gl.getUniformLocation(program, "uMotionScale");
+          const uDprLoc = gl.getUniformLocation(program, "uPixelRatio");
+          const uPointScaleLoc = gl.getUniformLocation(program, "uPointScale");
+          const uTiltLoc = gl.getUniformLocation(program, "uTilt");
+          const uAspectLoc = gl.getUniformLocation(program, "uAspect");
+          const uRevealLoc = gl.getUniformLocation(program, "uReveal");
+
+          const startNow = performance.now();
+          let lastNow = startNow;
+
+          const drawWebGL = (now: number) => {
+            if (disposed) return;
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+            const elapsed = (now - startNow) / 1000;
+            lastNow = now;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = canvas.getBoundingClientRect();
+            const cssW = Math.max(120, Math.round(rect.width));
+            const cssH = Math.max(120, Math.round(rect.height));
+            const targetW = Math.round(cssW * dpr);
+            const targetH = Math.round(cssH * dpr);
+
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+
+            pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 4.0);
+            pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 4.0);
+
+            gl.viewport(0, 0, targetW, targetH);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            gl.useProgram(program);
+            gl.enable(gl.BLEND);
+            if (supportsMax) {
+              gl.blendEquation(MAX_ENUM);
+              gl.blendFunc(gl.ONE, gl.ONE);
+            } else {
+              gl.blendEquation(gl.FUNC_ADD);
+              gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            }
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+            gl.enableVertexAttribArray(aPosLoc);
+            gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+            gl.enableVertexAttribArray(aMetaLoc);
+            gl.vertexAttribPointer(aMetaLoc, 4, gl.FLOAT, false, 0, 0);
+
+            const aspect = cssW / Math.max(1, cssH);
+            const pointScale = Math.max(0.72, Math.min(1.06, cssW / 540));
+            const reveal = reducedMotion ? 1.0 : Math.min(1.0, elapsed / 0.85);
+
+            gl.uniform1f(uTimeLoc, reducedMotion ? 0 : elapsed);
+            gl.uniform1f(uMotionLoc, reducedMotion ? 0 : 1);
+            gl.uniform1f(uDprLoc, dpr);
+            gl.uniform1f(uPointScaleLoc, pointScale);
+            gl.uniform2f(
+              uTiltLoc,
+              pointer.x * 0.055,
+              pointer.y * 0.035
+            );
+            gl.uniform1f(uAspectLoc, aspect);
+            gl.uniform1f(uRevealLoc, reveal);
+
+            gl.drawArrays(gl.POINTS, 0, activeSample.count);
+
+            if (!reducedMotion) {
+              rafId = requestAnimationFrame(drawWebGL);
+            }
+          };
+
+          const onResize = () => {
+            if (reducedMotion) drawWebGL(performance.now());
+          };
+          window.addEventListener("resize", onResize);
+          rafId = requestAnimationFrame(drawWebGL);
+
+          return () => {
+            disposed = true;
+            cancelAnimationFrame(rafId);
+            window.removeEventListener("resize", onResize);
+            if (!reducedMotion) {
+              window.removeEventListener("pointermove", onPointerMove);
+              canvas.removeEventListener("pointerleave", onPointerLeave);
+            }
+            gl.deleteBuffer(posBuf);
+            gl.deleteBuffer(metaBuf);
+            gl.deleteProgram(program);
+            gl.deleteShader(vs);
+            gl.deleteShader(fs);
+          };
+        }
+        gl.deleteProgram(program);
+      }
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+    }
+
+    // Crisp Canvas2D fallback if WebGL is unavailable
+    const ctx2d = canvas.getContext("2d", { alpha: false });
+    if (!ctx2d) return;
+
+    const drawFallback2d = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const rect = canvas.getBoundingClientRect();
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx2d.fillStyle = "#000000";
+      ctx2d.fillRect(0, 0, targetW, targetH);
+
+      const scale = Math.min(targetW * 0.9, targetH * 1.15) / 2.2;
+      const cx = targetW * 0.5;
+      const cy = targetH * 0.52;
+      const step = Math.max(1, Math.floor(activeSample.count / 12000));
+      for (let i = 0; i < activeSample.count; i += step) {
+        const px = activeSample.positions[i * 3];
+        const py = activeSample.positions[i * 3 + 1];
+        const edge = Math.hypot(px / 1.48, (py + 0.04) / 0.88);
+        const fade = edge >= 1.08 ? 0 : edge <= 0.76 ? 1 : 1 - (edge - 0.76) / 0.32;
+        const v = Math.round(255 * activeSample.meta[i * 4] * fade);
+        if (v < 8) continue;
+        const r = Math.max(0.85, activeSample.meta[i * 4 + 1] * 0.8 * dpr);
+        ctx2d.fillStyle = `rgb(${v},${v},${v})`;
+        ctx2d.fillRect(cx + px * scale, cy - py * scale, r, r);
+      }
+    };
+
+    drawFallback2d();
+    window.addEventListener("resize", drawFallback2d);
+    return () => {
+      disposed = true;
+      window.removeEventListener("resize", drawFallback2d);
+      if (!reducedMotion) {
+        window.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerleave", onPointerLeave);
+      }
+    };
+  }, [activeSample, reducedMotion]);
+
+  return (
+    <div
+      className="hero-portrait-stage"
+      data-portrait-particles={activeSample?.count ?? 0}
+    >
+      <canvas
+        ref={canvasRef}
+        className="hero-portrait-canvas"
+        role="img"
+        aria-label="Monochrome particle portrait of Vaddepally Saicharan"
+      />
+    </div>
+  );
+});
