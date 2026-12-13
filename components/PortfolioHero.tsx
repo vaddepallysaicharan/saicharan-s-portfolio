@@ -1,0 +1,109 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { HeroContent } from "../config/portfolioContent";
+import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
+import { CinematicTypedText } from "./CinematicTypedText";
+
+export interface PortfolioHeroProps {
+  content: HeroContent;
+  reducedMotion: boolean;
+}
+
+/**
+ * Full-viewport editorial developer portfolio Hero.
+ * Reuses the established monochrome Comfortaa typing language cleanly over subtle ambient particles.
+ */
+export function PortfolioHero({ content, reducedMotion }: PortfolioHeroProps) {
+  const [entranceSec, setEntranceSec] = useState<number>(() =>
+    reducedMotion ? 2.0 : 0.0
+  );
+
+  const nameCue = useMemo<TypedCueSpec>(
+    () => ({
+      id: "hero-name-cue",
+      text: content.name,
+      startSec: 0.14,
+      typingEndSec: 0.88,
+      wordSpans: buildNaturalWordSpans(content.name, 0.14, 0.88),
+      placementMode: "centeredIdentity",
+      provisional: false,
+    }),
+    [content.name]
+  );
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    let rafId = 0;
+    const t0 = performance.now();
+
+    const step = (now: number) => {
+      const sec = (now - t0) / 1000;
+      setEntranceSec(sec);
+      if (sec < 1.35) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [reducedMotion]);
+
+  const effectiveElapsed = reducedMotion ? 2.0 : entranceSec;
+  const stageReady = reducedMotion || effectiveElapsed >= 0.72;
+  const actionsReady = reducedMotion || effectiveElapsed >= 0.96;
+
+  return (
+    <section
+      id="home"
+      className="portfolio-hero"
+      aria-label="Portfolio Introduction"
+    >
+      <div className="portfolio-hero-inner">
+        <p className="portfolio-hero-eyebrow">{content.eyebrow}</p>
+
+        <div className="portfolio-hero-name-wrap">
+          <CinematicTypedText
+            cue={nameCue}
+            timelineSec={effectiveElapsed}
+            reducedMotion={reducedMotion}
+            as="h1"
+            className="portfolio-hero-name"
+          />
+        </div>
+
+        <p
+          className={`portfolio-hero-identity${stageReady ? " is-revealed" : ""}`}
+        >
+          {content.identity}
+        </p>
+
+        <p
+          className={`portfolio-hero-statement${actionsReady ? " is-revealed" : ""}`}
+        >
+          {content.statement}
+        </p>
+
+        <div
+          className={`portfolio-hero-actions${actionsReady ? " is-revealed" : ""}`}
+        >
+          <a
+            href={content.primaryAction.href}
+            className="portfolio-btn portfolio-btn--primary"
+          >
+            <span>{content.primaryAction.label}</span>
+          </a>
+          <a
+            href={content.secondaryAction.href}
+            className="portfolio-btn portfolio-btn--secondary"
+          >
+            <span>{content.secondaryAction.label}</span>
+            <span className="portfolio-btn-arrow" aria-hidden="true">
+              →
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}

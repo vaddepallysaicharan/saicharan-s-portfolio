@@ -16,9 +16,15 @@ import type {
 import { loadSceneFormations } from "../lib/loadSceneFormations";
 import { buildVoidFormation } from "../lib/voidBuilder";
 import { IntroOverlay } from "./IntroOverlay";
-import { PortfolioEntryBoundary } from "./PortfolioEntryBoundary";
+import { PortfolioShell } from "./PortfolioShell";
 import { PortraitScene } from "./PortraitScene";
 import { WebGLFallback } from "./WebGLFallback";
+
+declare global {
+  interface Window {
+    __BTC_CINEMATIC_GPU_MOUNTED__?: boolean;
+  }
+}
 
 export interface ClientStageProps {
   portraitSrc: string;
@@ -85,6 +91,9 @@ export default function ClientStage({
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(() =>
     controller.getMode()
   );
+  const [cinematicGpuMounted, setCinematicGpuMounted] = useState<boolean>(
+    () => !initialOpts.skipped
+  );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
@@ -100,6 +109,7 @@ export default function ClientStage({
 
   const handleReplay = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
+    setCinematicGpuMounted(true);
     controller.replay();
   }, [controller]);
 
@@ -108,21 +118,88 @@ export default function ClientStage({
   }, [bundle, controller]);
 
   useEffect(() => {
+    window.__BTC_CINEMATIC_GPU_MOUNTED__ = cinematicGpuMounted && !useFallback;
+    return () => {
+      delete window.__BTC_CINEMATIC_GPU_MOUNTED__;
+    };
+  }, [cinematicGpuMounted, useFallback]);
+
+  useEffect(() => {
     return controller.subscribe((snap) => {
       setPlaybackMode(snap.mode);
+      if (snap.mode === "AUTO_PLAYING" || snap.mode === "PAUSED_MANUAL") {
+        setCinematicGpuMounted(true);
+      }
     });
   }, [controller]);
 
-  // Synchronize native document scroll locking / unlocking cleanly with PlaybackMode
+  // Persistent controller API on window even after heavy cinematic GPU unmounts
+  useEffect(() => {
+    window.__BTC_TIMELINE__ = {
+      seek: (seconds: number) => controller.seek(seconds),
+      play: () => controller.play(),
+      pause: () => controller.pause(),
+      togglePlay: () => controller.togglePlay(),
+      addManualScrollDelta: (deltaSeconds: number) =>
+        controller.addManualScrollDelta(deltaSeconds),
+      skipIntro: () => controller.skipIntro(),
+      replay: () => {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        setCinematicGpuMounted(true);
+        controller.replay();
+      },
+      setMuted: (m: boolean) => controller.setMuted(m),
+      getState: () => {
+        const s = controller.getSnapshot();
+        return {
+          mode: s.mode,
+          timelineSec: s.timelineSec,
+          targetTimelineSec: s.targetTimelineSec,
+          phase: s.phase,
+          playing: s.playing,
+          pausedManual: s.pausedManual,
+          portfolioUnlocked: s.portfolioUnlocked,
+          muted: s.muted,
+          introCompleted: s.introCompleted,
+          sceneProgress: s.sceneProgress,
+          totalProgress: s.totalProgress,
+        };
+      },
+    };
+    return () => {
+      delete window.__BTC_TIMELINE__;
+    };
+  }, [controller]);
+
+  // Unlock native vertical scroll when COMPLETED or SKIPPED, and unmount heavy cinematic GPU
+  // cleanly after the seamless visual handoff completes.
   useEffect(() => {
     const unlocked = playbackMode === "COMPLETED" || playbackMode === "SKIPPED";
     document.documentElement.classList.toggle("portfolio-unlocked", unlocked);
     document.body.classList.toggle("portfolio-unlocked", unlocked);
+
+    if (!unlocked) return;
+
+    const releaseDelayMs = reducedMotion
+      ? 40
+      : playbackMode === "SKIPPED"
+        ? 450
+        : 950;
+    const timer = window.setTimeout(() => {
+      setCinematicGpuMounted(false);
+    }, releaseDelayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [playbackMode, reducedMotion]);
+
+  useEffect(() => {
     return () => {
       document.documentElement.classList.remove("portfolio-unlocked");
       document.body.classList.remove("portfolio-unlocked");
     };
-  }, [playbackMode]);
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -132,8 +209,8 @@ export default function ClientStage({
     };
     media.addEventListener("change", onMotionChange);
 
-    // Wheel scrubbing is strictly gated on PAUSED_MANUAL.
-    // During AUTO_PLAYING, wheel/touch are ignored. During COMPLETED/SKIPPED, native scroll runs.
+    // Manual timeline scrubbing active ONLY in PAUSED_MANUAL.
+    // Once portfolioUnlocked (COMPLETED / SKIPPED), native scrolling runs uninterrupted.
     const onWheel = (e: WheelEvent) => {
       if (controller.getMode() === "PAUSED_MANUAL") {
         e.preventDefault();
@@ -167,13 +244,11 @@ export default function ClientStage({
 
     const onKeyDown = (e: KeyboardEvent) => {
       const mode = controller.getMode();
-      if (e.key === "Escape" && (mode === "AUTO_PLAYING" || mode === "PAUSED_MANUAL")) {
+      if (mode !== "AUTO_PLAYING" && mode !== "PAUSED_MANUAL") return;
+      if (e.key === "Escape") {
         controller.skipIntro();
       } else if (e.key === " " || e.key.toLowerCase() === "k") {
-        if (
-          (e.target as HTMLElement | null)?.tagName !== "BUTTON" &&
-          (mode === "AUTO_PLAYING" || mode === "PAUSED_MANUAL")
-        ) {
+        if ((e.target as HTMLElement | null)?.tagName !== "BUTTON") {
           e.preventDefault();
           controller.togglePlay();
         }
@@ -238,48 +313,53 @@ export default function ClientStage({
       className={`cinematic-shell${portfolioUnlocked ? " cinematic-shell--unlocked" : ""}`}
       data-playback-mode={playbackMode}
     >
-      <main
-        className="stage"
-        tabIndex={0}
-        aria-label="Beyond the Code: Continuous Cinematic Portfolio Film"
-      >
-        <p className="sr-only">
-          Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Exploration, Connection, Creation, and The Next Spark.
-        </p>
-        {!useFallback && (
-          <PortraitScene
-            voidFormation={voidFormation}
-            bundle={bundle}
-            tier={tier}
-            reducedMotion={reducedMotion}
+      {cinematicGpuMounted && (
+        <main
+          className={`stage${portfolioUnlocked ? " stage--fading" : ""}`}
+          tabIndex={portfolioUnlocked ? -1 : 0}
+          aria-hidden={portfolioUnlocked}
+          aria-label="Beyond the Code: Continuous Cinematic Portfolio Film"
+        >
+          <p className="sr-only">
+            Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Technology Solar System, Connection, Technology Structures, and The Next Spark.
+          </p>
+          {!useFallback && (
+            <PortraitScene
+              voidFormation={voidFormation}
+              bundle={bundle}
+              tier={tier}
+              reducedMotion={reducedMotion}
+              controller={controller}
+              introOverlayRef={introOverlayRef}
+              onWebGLFailure={handleWebGLFailure}
+            />
+          )}
+          {useFallback && (
+            <WebGLFallback
+              voidFormation={voidFormation}
+              bundle={bundle}
+              reducedMotion={reducedMotion}
+              controller={controller}
+              introOverlayRef={introOverlayRef}
+            />
+          )}
+          <IntroOverlay
+            containerRef={introOverlayRef}
             controller={controller}
-            introOverlayRef={introOverlayRef}
-            onWebGLFailure={handleWebGLFailure}
+            narrationSrc={narrationSrc}
+            audioRef={audioRef}
+            onAudioAttached={handleAudioAttached}
           />
-        )}
-        {useFallback && (
-          <WebGLFallback
-            voidFormation={voidFormation}
-            bundle={bundle}
-            reducedMotion={reducedMotion}
-            controller={controller}
-            introOverlayRef={introOverlayRef}
-          />
-        )}
-        <IntroOverlay
-          containerRef={introOverlayRef}
-          controller={controller}
-          narrationSrc={narrationSrc}
-          audioRef={audioRef}
-          onAudioAttached={handleAudioAttached}
-        />
-      </main>
+        </main>
+      )}
 
-      <PortfolioEntryBoundary
-        visible={portfolioUnlocked}
-        wasSkipped={playbackMode === "SKIPPED"}
-        onReplay={handleReplay}
-      />
+      {portfolioUnlocked && (
+        <PortfolioShell
+          fromSparkCompletion={playbackMode === "COMPLETED"}
+          reducedMotion={reducedMotion}
+          onReplayIntro={handleReplay}
+        />
+      )}
     </div>
   );
 }

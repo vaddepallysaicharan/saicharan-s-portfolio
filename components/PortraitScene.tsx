@@ -233,7 +233,7 @@ function CinematicSimulation({
         (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
       const skipOpacity = introDone
         ? 0
-        : smoothstep(0.6, 1.3, t) * Math.min(1, blackoutMask);
+        : (0.68 + 0.32 * smoothstep(0.4, 1.1, t)) * Math.min(1, blackoutMask);
       introOverlayRef.current.style.setProperty("--skip-opacity", skipOpacity.toFixed(3));
     };
 
@@ -242,62 +242,11 @@ function CinematicSimulation({
       invalidate();
     });
 
-    window.__BTC_TIMELINE__ = {
-      seek: (seconds: number) => {
-        controller.seek(seconds);
-        invalidate();
-      },
-      play: () => {
-        controller.play();
-        invalidate();
-      },
-      pause: () => {
-        controller.pause();
-        invalidate();
-      },
-      togglePlay: () => {
-        controller.togglePlay();
-        invalidate();
-      },
-      addManualScrollDelta: (deltaSeconds: number) => {
-        controller.addManualScrollDelta(deltaSeconds);
-        invalidate();
-      },
-      skipIntro: () => {
-        controller.skipIntro();
-        invalidate();
-      },
-      replay: () => {
-        controller.replay();
-        invalidate();
-      },
-      setMuted: (m: boolean) => {
-        controller.setMuted(m);
-      },
-      getState: () => {
-        const s = controller.getSnapshot();
-        return {
-          mode: s.mode,
-          timelineSec: s.timelineSec,
-          targetTimelineSec: s.targetTimelineSec,
-          phase: s.phase,
-          playing: s.playing,
-          pausedManual: s.pausedManual,
-          portfolioUnlocked: s.portfolioUnlocked,
-          muted: s.muted,
-          introCompleted: s.introCompleted,
-          sceneProgress: s.sceneProgress,
-          totalProgress: s.totalProgress,
-        };
-      },
-    };
-
     syncChromeVars(controller.getTimelineSec(), controller.getSnapshot().introCompleted);
     invalidate();
 
     return () => {
       unsubscribe();
-      delete window.__BTC_TIMELINE__;
     };
   }, [controller, introOverlayRef, invalidate]);
 

@@ -58,7 +58,7 @@ export const WebGLFallback = memo(function WebGLFallback({
         (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
       const skipOpacity = introDone
         ? 0
-        : smoothstep(0.6, 1.3, t) * Math.min(1, blackoutMask);
+        : (0.68 + 0.32 * smoothstep(0.4, 1.1, t)) * Math.min(1, blackoutMask);
       introOverlayRef.current.style.setProperty("--skip-opacity", skipOpacity.toFixed(3));
     };
 
@@ -456,33 +456,6 @@ export const WebGLFallback = memo(function WebGLFallback({
       ) {
         rafId = requestAnimationFrame(renderFrame);
       }
-    };
-
-    window.__BTC_TIMELINE__ = {
-      seek: (s) => controller.seek(s),
-      play: () => controller.play(),
-      pause: () => controller.pause(),
-      togglePlay: () => controller.togglePlay(),
-      addManualScrollDelta: (d) => controller.addManualScrollDelta(d),
-      skipIntro: () => controller.skipIntro(),
-      replay: () => controller.replay(),
-      setMuted: (m) => controller.setMuted(m),
-      getState: () => {
-        const s = controller.getSnapshot();
-        return {
-          mode: s.mode,
-          timelineSec: s.timelineSec,
-          targetTimelineSec: s.targetTimelineSec,
-          phase: s.phase,
-          playing: s.playing,
-          pausedManual: s.pausedManual,
-          portfolioUnlocked: s.portfolioUnlocked,
-          muted: s.muted,
-          introCompleted: s.introCompleted,
-          sceneProgress: s.sceneProgress,
-          totalProgress: s.totalProgress,
-        };
-      },
     };
 
     const scheduleFrame = () => {
