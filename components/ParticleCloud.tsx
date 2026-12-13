@@ -54,6 +54,7 @@ uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
 uniform float uRefDist;
+uniform float uAspect;
 
 varying float vIntensity;
 
@@ -377,7 +378,45 @@ void main() {
   );
   vec3 sparkFinalPos = mix(sparkLoosePos, sparkFocalCenter + finalSparkHover, convergeT) + convergeArc;
 
-  // Select Void vs Portrait->Mind->Exploration->Connection->Creation->NextSpark smoothly
+  // =====================================================================
+  // PHASE F (155.3s - 161.2s): Particle Closing & Main Page Hero Formation
+  // Only begins after "Is just the beginning." (ends 155.0s) is completely finished.
+  // =====================================================================
+  float inPageForm = smoothstep(155.25, 155.45, uTimeline) * uHasPortrait * uHasCreation;
+  float closeInT = smoothstep(155.3, 156.5, uTimeline) * uHasPortrait * uHasCreation;
+  float closeRingR = 0.06 + 0.14 * fract(seed * 37.3);
+  float closeAng = seed * 31.4159;
+  vec3 closedSeedPos = sparkFocalCenter + vec3(
+    cos(closeAng) * closeRingR,
+    sin(closeAng * 0.7) * closeRingR * 0.7,
+    sin(seed * 19.7) * 0.08
+  );
+
+  float pageFormStart = 156.4 + seed * 0.95;
+  float pageFormT = smoothstep(pageFormStart, min(161.0, pageFormStart + 3.4), uTimeline) * uHasPortrait * uHasCreation;
+
+  float isHeroBg = step(0.86, seed);
+  float isDesktopAspect = step(1.0, uAspect);
+  float heroScale = mix(0.66, 0.72, isDesktopAspect);
+  vec3 heroShift = mix(vec3(0.0, 0.56, 0.0), vec3(0.88, -0.02, 0.0), isDesktopAspect);
+  vec3 heroPortraitTarget = position * heroScale + heroShift;
+  vec3 heroBgTarget = aVoidPos * vec3(1.18, 0.96, 0.45);
+  vec3 heroPageTarget = mix(heroPortraitTarget, heroBgTarget, isHeroBg);
+
+  vec3 heroSweepArc = vec3(
+    cos(seed * 21.3 + position.y * 2.0),
+    sin(seed * 17.9 + position.x * 2.0),
+    sin(seed * 29.1)
+  ) * 0.22 * sin(pageFormT * 3.14159265) * uMotionScale;
+
+  // Match settled portrait micro-life ("moving particles, still portrait")
+  float heroStillBreath = sin(uTime * 0.48 + seed * 9.4247 + position.y * 1.1) * 0.0014 * uMotionScale * pageFormT;
+  heroPageTarget.z += heroStillBreath;
+
+  vec3 closedOrSeedPos = mix(sparkFinalPos, closedSeedPos, closeInT);
+  vec3 pageFormationPos = mix(closedOrSeedPos, heroPageTarget, pageFormT) + heroSweepArc;
+
+  // Select Void vs Portrait->Mind->Exploration->Connection->Creation->NextSpark->PageFormation seamlessly
   float postBlackout = step(14.0, uTimeline);
   float inExplore = smoothstep(48.15, 48.25, uTimeline) * uHasExploration;
   float inConnect = smoothstep(73.95, 74.15, uTimeline) * uHasConnection;
@@ -386,7 +425,8 @@ void main() {
   vec3 scene3OrEarlier = mix(mindFlowPos, exploreFinalPos, inExplore);
   vec3 scene4OrEarlier = mix(scene3OrEarlier, connectFinalPos, inConnect);
   vec3 scene5OrEarlier = mix(scene4OrEarlier, createFinalPos, inCreate);
-  vec3 postBlackoutPos = mix(scene5OrEarlier, sparkFinalPos, inSpark);
+  vec3 scene6OrEarlier = mix(scene5OrEarlier, sparkFinalPos, inSpark);
+  vec3 postBlackoutPos = mix(scene6OrEarlier, pageFormationPos, inPageForm);
   vec3 pos = mix(voidPos, postBlackoutPos, postBlackout);
 
   // =====================================================================
@@ -420,6 +460,7 @@ void main() {
   targetSize = mix(targetSize, sparkOpenSize, sparkReleaseT);
   float finalSparkHoldT = smoothstep(145.5, 148.8, uTimeline) * uHasCreation;
   targetSize = mix(targetSize, mix(0.32, 2.55, isFinalSpark), finalSparkHoldT);
+  targetSize = mix(targetSize, mix(size1 * 0.92, 0.56, isHeroBg), pageFormT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
   // High-definition size stratification: whisper-fine ambient grain (~0.95px) vs luminous focal points (~2.9px+)
@@ -469,7 +510,20 @@ void main() {
     finalSparkGlow,
     finalSparkHoldT * isFinalSpark
   );
-  float postBlackoutLum = mix(upToCreateLum, sparkTargetLum, inSpark);
+
+  // Page Formation Luminance (155.3s - 161.2s): subtle seed condensation -> calm Hero Portrait + quiet Hero space
+  float closeSeedPulse = sin(smoothstep(155.3, 156.7, uTimeline) * 3.14159265) * 0.34 * (1.0 - step(0.18, seed));
+  float heroEdgeDist = length(vec2(position.x / 1.48, (position.y + 0.04) / 0.88));
+  float heroEdgeMask = 1.0 - smoothstep(0.76, 1.08, heroEdgeDist);
+  float heroPortraitLum = lum1 * heroEdgeMask * 0.92;
+  float heroBgLum = mix(0.08, 0.28, fract(seed * 53.7));
+  float heroFinalLum = mix(heroPortraitLum, heroBgLum, isHeroBg);
+  float pageLum = mix(
+    sparkTargetLum + closeSeedPulse,
+    heroFinalLum,
+    pageFormT
+  );
+  float postBlackoutLum = mix(upToCreateLum, mix(sparkTargetLum, pageLum, inPageForm), inSpark);
 
   // Subtle depth attenuation + gentle restrained shimmer for crisp high-definition polish
   float depthClarity = mix(0.84, 1.06, clamp(1.0 - (dist - uRefDist) * 0.16, 0.0, 1.0));
@@ -531,7 +585,7 @@ export function ParticleCloud({
   reducedMotion,
   pointSizeScale = 1,
 }: ParticleCloudProps) {
-  const { gl } = useThree();
+  const { gl, size } = useThree();
   const materialRef = useRef<ShaderMaterial>(null);
 
   const supportsMaxBlend = useMemo(() => {
@@ -591,6 +645,7 @@ export function ParticleCloud({
       uPixelRatio: { value: gl.getPixelRatio() },
       uPointScale: { value: pointSizeScale },
       uRefDist: { value: referenceDistance },
+      uAspect: { value: size.width / Math.max(1, size.height) },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [gl]
@@ -609,6 +664,7 @@ export function ParticleCloud({
     mat.uniforms.uPixelRatio.value = gl.getPixelRatio();
     mat.uniforms.uPointScale.value = pointSizeScale;
     mat.uniforms.uRefDist.value = referenceDistance;
+    mat.uniforms.uAspect.value = size.width / Math.max(1, size.height);
   });
 
   return (

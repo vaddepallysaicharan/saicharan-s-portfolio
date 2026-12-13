@@ -41,10 +41,11 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "SPARK_TOMORROW", startSec: 130.0, endSec: 139.2 },
   { id: "SPARK_JOURNEY", startSec: 139.2, endSec: 146.5 },
   { id: "SPARK_IDENTITY", startSec: 146.5, endSec: 154.5 },
-  { id: "SPARK_FINAL_HOLD", startSec: 154.5, endSec: 158.0 },
+  { id: "SPARK_FINAL_HOLD", startSec: 154.5, endSec: 155.3 },
+  { id: "PAGE_FORMATION", startSec: 155.3, endSec: 161.2 },
 ] as const;
 
-export const TIMELINE_TOTAL_DURATION = 158.0;
+export const TIMELINE_TOTAL_DURATION = 161.2;
 
 /**
  * Synchronized dialogue captions & narration cues sourced from
@@ -406,8 +407,8 @@ export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
     text: "Is just the beginning.",
     startSec: 152.0,
     typingEndSec: 153.4,
-    holdEndSec: 154.3,
-    fadeOutEndSec: 154.9,
+    holdEndSec: 154.4,
+    fadeOutEndSec: 155.0,
     wordSpans: buildNaturalWordSpans("Is just the beginning.", 152.0, 153.4),
     placementMode: "centeredClosing",
     provisional: true,
@@ -699,7 +700,7 @@ export const DIALOGUE_CUES: readonly DialogueCue[] = [
     phase: "SPARK_IDENTITY",
     text: "Is just the beginning.",
     startSec: 152.0,
-    endSec: 154.9,
+    endSec: 155.0,
     placementMode: "centeredClosing",
     provisional: true,
   },

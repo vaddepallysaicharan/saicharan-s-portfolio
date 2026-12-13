@@ -392,6 +392,29 @@ export const WebGLFallback = memo(function WebGLFallback({
                     } else {
                       lum = (lum + (0.35 - lum) * spRelT * 0.65) * nonSparkFade;
                     }
+
+                    if (t >= 155.3) {
+                      const pageFormT = smoothstep(156.4 + seed * 0.95, 160.9, t);
+                      const isHeroBg = seed >= 0.86;
+                      const hScale = aspect >= 1 ? 0.72 : 0.66;
+                      const hShiftX = aspect >= 1 ? 0.88 : 0.0;
+                      const hShiftY = aspect >= 1 ? -0.02 : 0.56;
+                      const hx = isHeroBg
+                        ? voidFormation.positions[p3] * 1.18
+                        : portrait.positions[p3] * hScale + hShiftX;
+                      const hy = isHeroBg
+                        ? voidFormation.positions[p3 + 1] * 0.96
+                        : portrait.positions[p3 + 1] * hScale + hShiftY;
+                      const hz = isHeroBg
+                        ? voidFormation.positions[p3 + 2] * 0.45
+                        : portrait.positions[p3 + 2] * hScale;
+                      px = px + (hx - px) * pageFormT;
+                      py = py + (hy - py) * pageFormT;
+                      pz = pz + (hz - pz) * pageFormT;
+                      const hLum = isHeroBg ? 0.16 : portrait.meta[p4] * 0.92;
+                      lum = lum + (hLum - lum) * pageFormT;
+                      size = size + ((isHeroBg ? 0.56 : portrait.meta[p4 + 1] * 0.92) - size) * pageFormT;
+                    }
                   }
                 }
               }

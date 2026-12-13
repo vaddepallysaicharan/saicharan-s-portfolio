@@ -34,19 +34,19 @@ void main() {
   float edgeDist = length(vec2(aPos.x / 1.48, (aPos.y + 0.04) / 0.88));
   float silhouetteFade = 1.0 - smoothstep(0.76, 1.08, edgeDist);
 
-  // Restrained, high-clarity ambient life keeping facial anatomy tack-sharp
-  float breath = sin(uTime * 0.55 + aPos.y * 1.6 + seed * 6.2831) * 0.0020 * uMotionScale;
-  float rimDrift = escapeWeight * (
-    0.011 * sin(uTime * 0.70 + seed * 12.566) +
-    0.007 * cos(uTime * 0.42 + seed * 9.42)
-  ) * uMotionScale;
+  // "Moving particles, still portrait":
+  // Core facial structure stays strictly locked (sub-pixel micro-breath <= 0.0007 world units)
+  // while individual particles breathe gently in luminance and depth to feel calmly alive.
+  float zBreath = sin(uTime * 0.48 + seed * 9.4247 + aPos.y * 1.1) * 0.0014 * uMotionScale;
+  float microSettle = sin(uTime * 0.42 + seed * 12.566) * 0.0005 * uMotionScale;
+  float rimShimmerPos = escapeWeight * sin(uTime * 0.55 + seed * 15.707) * 0.0032 * uMotionScale;
 
   vec3 pos = aPos;
-  pos.x += sign(pos.x + 0.0001) * rimDrift * 0.65;
-  pos.y += breath + rimDrift * 0.40 + 0.04;
-  pos.z += breath * 0.75;
+  pos.x += sign(pos.x + 0.0001) * (rimShimmerPos + microSettle);
+  pos.y += microSettle * 0.65 + 0.04;
+  pos.z += zBreath;
 
-  // Gentle 3D parallax rotation driven smoothly by pointer position
+  // Very subtle architectural 3D parallax so face feels composed and fixed
   float cy = cos(uTilt.x);
   float sy = sin(uTilt.x);
   vec3 r1 = vec3(pos.x * cy + pos.z * sy, pos.y, -pos.x * sy + pos.z * cy);
@@ -63,12 +63,16 @@ void main() {
 
   gl_Position = vec4(projX, projY, 0.0, 1.0);
 
+  // Subtle particle-level size pulse without altering silhouette outline
+  float sizeLife = 1.0 + 0.035 * cos(uTime * 0.65 + seed * 12.566) * uMotionScale;
   float refinedSize = pow(clamp(sizeScale, 0.3, 1.5), 1.18);
-  float basePx = mix(0.95, 2.55, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale;
+  float basePx = mix(0.95, 2.55, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
   gl_PointSize = clamp(basePx * (camZ / dist), 0.9, 5.4);
 
+  // Living silver optical shimmer inside settled portrait (slow, gentle, never noisy)
+  float innerLife = 1.0 + 0.075 * sin(uTime * 0.72 + seed * 18.8495 + aPos.y * 1.4) * uMotionScale;
   float depthCue = clamp(0.86 + r2.z * 0.48, 0.72, 1.08);
-  vIntensity = clamp(lum * silhouetteFade * depthCue * uReveal, 0.0, 1.0);
+  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * uReveal, 0.0, 1.0);
 }
 `;
 
@@ -361,7 +365,6 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
 
             const aspect = cssW / Math.max(1, cssH);
             const pointScale = Math.max(0.72, Math.min(1.06, cssW / 540));
-            const reveal = reducedMotion ? 1.0 : Math.min(1.0, elapsed / 0.85);
 
             gl.uniform1f(uTimeLoc, reducedMotion ? 0 : elapsed);
             gl.uniform1f(uMotionLoc, reducedMotion ? 0 : 1);
@@ -369,11 +372,11 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             gl.uniform1f(uPointScaleLoc, pointScale);
             gl.uniform2f(
               uTiltLoc,
-              pointer.x * 0.055,
-              pointer.y * 0.035
+              pointer.x * 0.028,
+              pointer.y * 0.018
             );
             gl.uniform1f(uAspectLoc, aspect);
-            gl.uniform1f(uRevealLoc, reveal);
+            gl.uniform1f(uRevealLoc, 1.0);
 
             gl.drawArrays(gl.POINTS, 0, activeSample.count);
 

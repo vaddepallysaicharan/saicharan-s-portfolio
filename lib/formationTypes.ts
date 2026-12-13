@@ -84,7 +84,8 @@ export type TimelinePhaseId =
   | "SPARK_TOMORROW"
   | "SPARK_JOURNEY"
   | "SPARK_IDENTITY"
-  | "SPARK_FINAL_HOLD";
+  | "SPARK_FINAL_HOLD"
+  | "PAGE_FORMATION";
 
 export type PlaybackMode =
   | "AUTO_PLAYING"
