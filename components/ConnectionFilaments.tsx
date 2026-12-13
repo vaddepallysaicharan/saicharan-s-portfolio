@@ -59,12 +59,12 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 
   // Directional pulse moving smoothly along splines inward toward focal nexus (flowU -> 1.0)
-  float waveSpeed = mix(1.25, 2.15, purposeBoost);
-  float pulse = smoothstep(0.68, 1.0, sin(flowU * 8.4 - uTime * waveSpeed + curveSeed * 18.85)) * (0.16 + 0.20 * isConvergence * purposeBoost) * uMotionScale;
+  float waveSpeed = mix(1.25, 2.05, purposeBoost);
+  float pulse = smoothstep(0.72, 1.0, sin(flowU * 8.4 - uTime * waveSpeed + curveSeed * 18.85)) * (0.12 + 0.16 * isConvergence * purposeBoost) * uMotionScale;
 
-  // Fine crisp gossamer silver threads from Phase A onward
-  float tierOpacity = mix(0.36, 0.44, revealOrder) * (1.0 + 0.16 * isConvergence * purposeBoost);
-  vAlpha = clamp((lum * tierOpacity + pulse) * grow * tipMask * fadeToCreate, 0.0, 0.64);
+  // Crisp precision silver threads without hazy overdraw
+  float tierOpacity = mix(0.28, 0.38, revealOrder) * (1.0 + 0.14 * isConvergence * purposeBoost);
+  vAlpha = clamp((lum * tierOpacity + pulse) * grow * tipMask * fadeToCreate, 0.0, 0.52);
 }
 `;
 

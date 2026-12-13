@@ -133,11 +133,11 @@ function computeMindCameraDistance(
 
 function computeExplorationCameraDistance(aspect: number): number {
   const halfTan = Math.tan(FOV_RAD * 0.5);
-  const clusterW = aspect < 1 ? 3.55 : 3.25;
-  const clusterH = aspect < 1 ? 2.45 : 2.15;
+  const clusterW = aspect < 1 ? 3.95 : 4.55;
+  const clusterH = aspect < 1 ? 2.65 : 3.05;
   const distForHeight = clusterH / (2 * halfTan);
   const distForWidth = clusterW / (2 * halfTan * Math.max(0.3, aspect));
-  return Math.max(4.4, distForHeight, distForWidth);
+  return Math.max(4.85, distForHeight, distForWidth);
 }
 
 function computeConnectionCameraDistance(aspect: number): number {
@@ -353,7 +353,7 @@ function CinematicSimulation({
     const exploreBlend = smoothstep(48.2, 55.2, t);
     const exploreGlideZ = reducedMotion
       ? 0
-      : -0.68 * Math.sin(smoothstep(49.5, 62.0, t) * Math.PI);
+      : -0.32 * Math.sin(smoothstep(49.5, 62.0, t) * Math.PI);
     const connectBlend = smoothstep(74.2, 85.0, t);
     const purposeDollyZ = -0.34 * smoothstep(86.0, 92.2, t) * (1 - smoothstep(93.0, 99.0, t));
     const createBlend = smoothstep(93.2, 104.0, t);

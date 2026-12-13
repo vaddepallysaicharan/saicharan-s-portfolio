@@ -117,25 +117,27 @@ body.portfolio-unlocked {
   text-align: left;
 }
 
-/* Mode 4: Minimal side dialogue in right negative space during The Mind */
+/* Mode 4: Minimal side dialogue in right negative space during The Mind,
+   strictly elevated clear above the bottom-right Playback Controls safe zone */
 .dialogue-slot--mindSideMinimal {
-  right: clamp(28px, 5.5vw, 84px);
-  bottom: clamp(36px, 7vh, 76px);
-  width: clamp(220px, 19vw, 285px);
+  right: clamp(28px, 5.2vw, 80px);
+  bottom: calc(clamp(124px, 16.5vh, 178px) + env(safe-area-inset-bottom, 0px));
+  width: clamp(220px, 19vw, 290px);
   min-height: 4.8em;
   align-items: flex-end;
   justify-content: flex-end;
   text-align: right;
 }
 
-/* Mode 5-8: Minimal side editorial narration in lower-left empty sanctuary (Exploration, Connection, Creation, Next Spark) */
+/* Mode 5-8: Minimal side editorial narration in lower-left empty sanctuary (Exploration, Connection, Creation, Next Spark),
+   bounded strictly clear of the right-hand Playback Controls safe zone */
 .dialogue-slot--explorationSideMinimal,
 .dialogue-slot--connectionSideMinimal,
 .dialogue-slot--creationSideMinimal,
 .dialogue-slot--sparkSideMinimal {
   left: clamp(32px, 4.8vw, 76px);
-  bottom: clamp(38px, 6.8vh, 76px);
-  width: clamp(240px, 21vw, 315px);
+  bottom: calc(clamp(38px, 6.8vh, 76px) + env(safe-area-inset-bottom, 0px));
+  width: clamp(240px, 21vw, min(315px, calc(100vw - 380px)));
   min-height: 6.4em;
   align-items: flex-end;
   justify-content: flex-start;
@@ -376,6 +378,23 @@ body.portfolio-unlocked {
 }
 
 @media (max-aspect-ratio: 1/1), (max-width: 768px) {
+  .playback-controls {
+    right: 20px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    gap: 11px;
+  }
+
+  .ctrl-btn {
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+  }
+
+  .manual-explore-hint {
+    right: 20px;
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+    font-size: 9px;
+  }
+
   .dialogue-slot--centeredIntro {
     width: calc(100vw - 48px);
     min-height: 3.3em;
@@ -384,8 +403,8 @@ body.portfolio-unlocked {
   .dialogue-slot--portraitSideMinimal {
     left: 24px;
     right: auto;
-    bottom: clamp(78px, 11.5vh, 114px);
-    width: min(255px, calc(100vw - 48px));
+    bottom: calc(clamp(96px, 12.5vh, 132px) + env(safe-area-inset-bottom, 0px));
+    width: min(275px, calc(100vw - 48px));
     min-height: 6em;
     align-items: flex-end;
     justify-content: flex-start;
@@ -399,8 +418,8 @@ body.portfolio-unlocked {
   .dialogue-slot--sparkSideMinimal {
     left: 24px;
     right: auto;
-    bottom: calc(clamp(82px, 10.5vh, 112px) + env(safe-area-inset-bottom, 0px));
-    width: min(265px, calc(100vw - 48px));
+    bottom: calc(clamp(92px, 11.5vh, 124px) + env(safe-area-inset-bottom, 0px));
+    width: min(295px, calc(100vw - 48px));
     min-height: 5.5em;
     align-items: flex-end;
     justify-content: flex-start;
@@ -408,7 +427,7 @@ body.portfolio-unlocked {
   }
 
   .dialogue-slot--centeredClosing {
-    top: 60%;
+    top: 58%;
     width: calc(100vw - 48px);
   }
 
@@ -430,8 +449,8 @@ body.portfolio-unlocked {
   .mind-typography-inner {
     left: 24px;
     right: auto;
-    bottom: clamp(28px, 5vh, 52px);
-    max-width: min(260px, calc(100vw - 48px));
+    bottom: calc(clamp(88px, 10.5vh, 114px) + env(safe-area-inset-bottom, 0px));
+    max-width: min(280px, calc(100vw - 48px));
     text-align: left;
   }
 

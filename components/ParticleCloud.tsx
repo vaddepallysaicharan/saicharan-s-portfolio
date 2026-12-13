@@ -63,6 +63,26 @@ vec3 rotateAroundAxis(vec3 v, vec3 axis, float angle) {
   return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
 }
 
+vec3 solarToWorld(vec3 sp, float rotAngle) {
+  // 1. Spin smoothly around solar polar Y-axis
+  float cy = cos(rotAngle);
+  float sy = sin(rotAngle);
+  vec3 spun = vec3(sp.x * cy - sp.z * sy, sp.y, sp.x * sy + sp.z * cy);
+  // 2. Apply clean 32-degree architectural 3D orbital tilt toward camera
+  float tiltX = 0.56;
+  float cx = cos(tiltX);
+  float sx = sin(tiltX);
+  vec3 tiltedX = vec3(spun.x, spun.y * cx - spun.z * sx, spun.y * sx + spun.z * cx);
+  float tiltZ = -0.14;
+  float cz = cos(tiltZ);
+  float sz = sin(tiltZ);
+  return vec3(
+    tiltedX.x * cz - tiltedX.y * sz + 0.04,
+    tiltedX.x * sz + tiltedX.y * cz + 0.03,
+    tiltedX.z
+  );
+}
+
 void main() {
   float voidLum = aVoidMeta.x;
   float voidSize = aVoidMeta.y;
@@ -193,9 +213,9 @@ void main() {
   vec3 mindFlowPos = mix(fracturedPos, aTargetPos, mindT) + threadOffset;
 
   // =====================================================================
-  // SCENE 3 (48.2s - 74.0s): Exploration
-  // Phase B Neural Expansion -> Phase C Infinite Exploration ->
-  // Phase D Discovery Clusters -> Phase E Curiosity Hold
+  // SCENE 3 (48.2s - 74.0s): Exploration — Technology Solar System
+  // Phase B Neural Expansion -> Phase C Infinite Space ->
+  // Phase D Discovery (Heliocentric Tech Domains) -> Phase E Curiosity Hold
   // =====================================================================
   float releaseStart = max(48.25, mix(49.8, 48.45, 1.0 - coreWeight) + (seed - 0.5) * 0.42);
   float expandT = smoothstep(releaseStart, 53.8, uTimeline) * uHasExploration;
@@ -233,43 +253,39 @@ void main() {
     cos(seed * 31.1)
   ) * 0.34 * sin(clusterT * 3.14159265) * uMotionScale;
 
-  // Ambient living kinetic motion inside settled Discovery & Curiosity clusters
-  float curiosityLive = smoothstep(64.5, 69.0, uTimeline) * uHasExploration * uMotionScale;
-  vec3 clusterBreath = vec3(0.0);
-  if (clusterId < 0.1) {
-    clusterBreath = vec3(
-      sin(uTime * 0.20 + seed * 19.7 + aExplorePos.y),
-      cos(uTime * 0.17 + seed * 14.3 + aExplorePos.x),
-      sin(uTime * 0.15 + seed * 27.1)
-    ) * 0.055 * curiosityLive;
-  } else if (clusterId < 0.35) {
-    clusterBreath = vec3(
-      sin(uTime * 0.45 + aExplorePos.y * 4.0) * 0.008,
-      cos(uTime * 0.45 + aExplorePos.x * 4.0) * 0.008,
-      sin(uTime * 0.35 + seed * 6.28) * 0.006
-    ) * curiosityLive;
-  } else if (clusterId < 0.62) {
-    clusterBreath = vec3(
-      cos(uTime * 0.55 + seed * 12.56) * 0.011,
-      sin(uTime * 0.50 + aExplorePos.z * 5.0) * 0.011,
-      sin(uTime * 0.55 + aExplorePos.x * 5.0) * 0.011
-    ) * curiosityLive;
-  } else if (clusterId < 0.88) {
-    float wavePhase = uTime * 0.95 + aExplorePos.x * 6.0;
-    clusterBreath = vec3(
-      0.0,
-      sin(wavePhase) * 0.015,
-      cos(wavePhase) * 0.015
-    ) * curiosityLive;
-  } else {
-    clusterBreath = vec3(
-      sin(uTime * 0.42 + seed * 9.4) * 0.012,
-      cos(uTime * 0.38 + aExplorePos.x * 3.5) * 0.012,
-      sin(uTime * 0.42 + aExplorePos.y * 3.5) * 0.010
-    ) * curiosityLive;
+  // Authentic smooth Keplerian orbital speeds per solar ring (inner rings glide faster than outer)
+  float orbitSpeed = 0.018;
+  if (clusterId > 0.18 && clusterId < 0.32) {
+    orbitSpeed = 0.042; // Central Sun gyroscopic turn
+  } else if (clusterId >= 0.32 && clusterId < 0.48) {
+    orbitSpeed = 0.135; // Orbit 1: Chip Satellite
+  } else if (clusterId >= 0.48 && clusterId < 0.64) {
+    orbitSpeed = 0.098; // Orbit 2: AI Cluster
+  } else if (clusterId >= 0.64 && clusterId < 0.79) {
+    orbitSpeed = 0.072; // Orbit 3: Modular Stack
+  } else if (clusterId >= 0.79 && clusterId < 0.93) {
+    orbitSpeed = 0.052; // Orbit 4: Harmonic Telemetry
+  } else if (clusterId >= 0.93) {
+    orbitSpeed = 0.036; // Orbit 5: Geodesic Innovation Lens
   }
 
-  vec3 exploreFinalPos = mix(universePos, aExplorePos + clusterBreath, clusterT) + settleArc;
+  // Calmly settle orbital phase before Scene 4 Connection begins so transitions stay silky smooth
+  float calmForConnect = 1.0 - smoothstep(73.2, 76.8, uTimeline);
+  float orbitPhase = smoothstep(58.5, 64.5, uTimeline) * (uTime * 0.52 + uTimeline * 0.10) * orbitSpeed * uMotionScale * calmForConnect;
+  vec3 solarWorldPos = solarToWorld(aExplorePos, orbitPhase);
+
+  // Subtle ambient telemetry shimmer inside Sun & orbital dust without chaotic jitter
+  float curiosityLive = smoothstep(64.5, 69.0, uTimeline) * uHasExploration * uMotionScale * calmForConnect;
+  vec3 solarMicroMotion = vec3(0.0);
+  if (clusterId < 0.1) {
+    solarMicroMotion = vec3(0.0, sin(uTime * 0.35 + seed * 18.0) * 0.012, 0.0) * curiosityLive;
+  } else if (clusterId < 0.32) {
+    solarMicroMotion = normalize(solarWorldPos + vec3(0.0001)) * sin(uTime * 0.85 + seed * 12.0) * 0.004 * curiosityLive;
+  } else {
+    solarMicroMotion = vec3(0.0, sin(uTime * 0.55 + clusterId * 12.56) * 0.006, 0.0) * curiosityLive;
+  }
+
+  vec3 exploreFinalPos = mix(universePos, solarWorldPos + solarMicroMotion, clusterT) + settleArc;
 
   // =====================================================================
   // SCENE 4 (74.0s - 93.0s): Connection
@@ -281,7 +297,7 @@ void main() {
 
   // Quiet Exploration motion as Connection realization stabilizes into purposeful direction
   float realignCalm = smoothstep(74.0, 77.5, uTimeline);
-  vec3 calmedExplorePos = mix(exploreFinalPos, aExplorePos + clusterBreath * 0.25, realignCalm * uHasConnection);
+  vec3 calmedExplorePos = mix(exploreFinalPos, solarWorldPos, realignCalm * uHasConnection);
 
   vec3 connArcDir = normalize(cross(normalize(aConnectPos - calmedExplorePos + vec3(0.0001)), vec3(0.18, 0.92, 0.34)) + vec3(0.0001));
   vec3 connArc = connArcDir * length(aConnectPos - calmedExplorePos) * 0.14 * sin(connT * 3.14159265) * uMotionScale;
@@ -396,7 +412,7 @@ void main() {
   float perspectiveScale = uRefDist / dist;
 
   float targetSize = mix(size1, size2 * 0.84, mindT);
-  float exploreSize = mix(0.68 + 0.35 * layerDepth, size3 * 0.92, clusterT);
+  float exploreSize = mix(0.62 + 0.34 * layerDepth, size3 * 0.92, clusterT);
   targetSize = mix(targetSize, exploreSize, expandT);
   targetSize = mix(targetSize, size4 * 0.94, connT);
   targetSize = mix(targetSize, size5 * 0.96, createT);
@@ -406,8 +422,10 @@ void main() {
   targetSize = mix(targetSize, mix(0.32, 2.55, isFinalSpark), finalSparkHoldT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
-  float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
-  gl_PointSize = clamp(basePx * perspectiveScale, 1.0, 9.0);
+  // High-definition size stratification: whisper-fine ambient grain (~0.95px) vs luminous focal points (~2.9px+)
+  float refinedSize = pow(clamp(activeSize, 0.22, 1.85), 1.24);
+  float basePx = mix(0.96, 2.96, clamp(refinedSize * 0.62, 0.0, 1.25)) * uPixelRatio * uPointScale * flowShrink;
+  gl_PointSize = clamp(basePx * perspectiveScale, 0.9, 7.6);
 
   // =====================================================================
   // Luminance & Strict Blackout Visibility
@@ -421,11 +439,12 @@ void main() {
   float threadSpark = threadBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
   float mindAndPortraitLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;
 
-  float universeLum = mix(0.24, 0.68, layerDepth) * (0.7 + 0.3 * sin(seed * 41.2));
-  float aiPulse = (clusterId > 0.4 && clusterId < 0.6)
-    ? smoothstep(0.75, 1.0, sin(uTime * 1.45 - length(aExplorePos - vec3(1.06, 0.42, -0.26)) * 14.0 + seed * 10.0)) * 0.18 * uMotionScale
+  float universeLum = mix(0.20, 0.64, layerDepth) * (0.72 + 0.28 * sin(seed * 41.2));
+  // Subtle Keplerian sun/node telemetry pulse across Solar System orbits
+  float solarPulse = (clusterId >= 0.20)
+    ? smoothstep(0.76, 1.0, sin(uTime * 1.25 - length(aExplorePos) * 6.5 + clusterId * 18.85)) * 0.16 * uMotionScale
     : 0.0;
-  float exploreTargetLum = mix(universeLum, lum3 + aiPulse, clusterT);
+  float exploreTargetLum = mix(universeLum, lum3 + solarPulse, clusterT);
 
   // Directed inward luminous signal traveling toward central focal nexus in Scene 4
   float connPurpose = smoothstep(86.2, 91.5, uTimeline) * uHasConnection;
@@ -444,7 +463,7 @@ void main() {
   // Scene 6 fade down smoothly to pure silence + ONE single restrained white/silver spark
   float sparkAmbientLum = mix(0.18, 0.62, 1.0 - seed);
   float nonSparkFade = 1.0 - smoothstep(142.8 + seed * 3.1, 148.5, uTimeline);
-  float finalSparkGlow = (0.90 + 0.08 * sin(uTime * 1.45) * uMotionScale) * isFinalSpark;
+  float finalSparkGlow = (0.92 + 0.07 * sin(uTime * 1.45) * uMotionScale) * isFinalSpark;
   float sparkTargetLum = mix(
     mix(upToCreateLum, sparkAmbientLum, sparkReleaseT * 0.72) * nonSparkFade,
     finalSparkGlow,
@@ -452,8 +471,10 @@ void main() {
   );
   float postBlackoutLum = mix(upToCreateLum, sparkTargetLum, inSpark);
 
-  float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
-  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);
+  // Subtle depth attenuation + gentle restrained shimmer for crisp high-definition polish
+  float depthClarity = mix(0.84, 1.06, clamp(1.0 - (dist - uRefDist) * 0.16, 0.0, 1.0));
+  float shimmer = 1.0 + 0.018 * sin(uTime * 1.05 + seed * 19.3) * uMotionScale;
+  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout) * depthClarity;
 
   vIntensity = clamp(finalLum, 0.0, 1.0);
 }
@@ -469,7 +490,11 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float spot = exp(-r * r * 2.95) * (1.0 - smoothstep(0.68, 1.0, r));
+  // Dual-zone high-definition optical point profile: crisp pinpoint core + ultra-clean anti-aliased falloff
+  float core = exp(-r * r * 8.2);
+  float corona = exp(-r * r * 2.15) * 0.24;
+  float edge = 1.0 - smoothstep(0.68, 1.0, r);
+  float spot = (core + corona) * edge;
   float silver = vIntensity * spot;
 
   gl_FragColor = vec4(silver, silver, silver, 1.0);
@@ -486,7 +511,10 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float spot = exp(-r * r * 2.95) * (1.0 - smoothstep(0.68, 1.0, r));
+  float core = exp(-r * r * 8.2);
+  float corona = exp(-r * r * 2.15) * 0.24;
+  float edge = 1.0 - smoothstep(0.68, 1.0, r);
+  float spot = (core + corona) * edge;
   gl_FragColor = vec4(vec3(vIntensity), spot * vIntensity);
 }
 `;

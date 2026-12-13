@@ -319,9 +319,24 @@ export const WebGLFallback = memo(function WebGLFallback({
               const ux = mx + (Math.cos(streamAngle) * (1.85 + layerD) - mx) * expT;
               const uy = my + (Math.sin(streamAngle * 0.85) * 1.1 - my) * expT;
               const uz = mz + ((layerD - 0.5) * 3.4 - mz) * expT;
-              px = ux + (exploration.positions[p3] - ux) * clT;
-              py = uy + (exploration.positions[p3 + 1] - uy) * clT;
-              pz = uz + (exploration.positions[p3 + 2] - uz) * clT;
+
+              // Solar inclination transform matching WebGL Technology Solar System
+              const ex = exploration.positions[p3];
+              const ey = exploration.positions[p3 + 1];
+              const ez = exploration.positions[p3 + 2];
+              const orbSpd = clusterId < 0.18 ? 0.018 : clusterId < 0.32 ? 0.042 : 0.16 - clusterId * 0.11;
+              const orbA = (reducedMotion ? 0 : animSec * 0.52 * orbSpd) * (1 - smoothstep(73.2, 76.8, t));
+              const sx = ex * Math.cos(orbA) - ez * Math.sin(orbA);
+              const sz = ex * Math.sin(orbA) + ez * Math.cos(orbA);
+              const txY = ey * 0.8473 - sz * 0.5312;
+              const txZ = ey * 0.5312 + sz * 0.8473;
+              const solX = sx * 0.9902 - txY * -0.1395 + 0.04;
+              const solY = sx * -0.1395 + txY * 0.9902 + 0.03;
+              const solZ = txZ;
+
+              px = ux + (solX - ux) * clT;
+              py = uy + (solY - uy) * clT;
+              pz = uz + (solZ - uz) * clT;
               const uLum = 0.28 + 0.38 * layerD;
               lum =
                 mind.meta[p4] +

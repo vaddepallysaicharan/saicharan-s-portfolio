@@ -1,7 +1,7 @@
 import type { NeuralFilamentData, ParticleFormation } from "./formationTypes";
 import { createPrng } from "./prng";
 
-interface ArchSpline {
+interface TechSpline {
   readonly points: Float32Array;
   readonly sampleCount: number;
   readonly buildOrder: number;
@@ -10,13 +10,13 @@ interface ArchSpline {
   readonly seed: number;
 }
 
-interface SculptManifold {
+interface TechManifold {
   readonly moduleRole: number;
   readonly buildOrderBase: number;
   readonly quadrant: "center" | "left" | "lowerRight" | "upperRight";
   readonly sample: (
     u: number,
-    v: number,
+    vRand: number,
     jitter: () => number
   ) => { x: number; y: number; z: number; lum: number; sizeScale: number };
 }
@@ -42,13 +42,38 @@ function rotate3D(
   return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2];
 }
 
-function buildSculptureCatalog(seed: number): {
-  splines: ArchSpline[];
-  manifolds: SculptManifold[];
+function sampleChamferedRectPerimeter(
+  t: number,
+  hw: number,
+  hd: number,
+  chamfer: number
+): [number, number] {
+  const c = Math.min(chamfer, hw * 0.4, hd * 0.4);
+  const pts: [number, number][] = [
+    [-hw + c, -hd],
+    [hw - c, -hd],
+    [hw, -hd + c],
+    [hw, hd - c],
+    [hw - c, hd],
+    [-hw + c, hd],
+    [-hw, hd - c],
+    [-hw, -hd + c],
+  ];
+  const seg = ((t % 1) + 1) % 1 * pts.length;
+  const idx = Math.floor(seg) % pts.length;
+  const f = seg - Math.floor(seg);
+  const p0 = pts[idx];
+  const p1 = pts[(idx + 1) % pts.length];
+  return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f];
+}
+
+function buildTechCatalog(seed: number): {
+  splines: TechSpline[];
+  manifolds: TechManifold[];
 } {
   const rand = createPrng(seed);
-  const splines: ArchSpline[] = [];
-  const manifolds: SculptManifold[] = [];
+  const splines: TechSpline[] = [];
+  const manifolds: TechManifold[] = [];
 
   const pushCurve = (
     sampleCount: number,
@@ -76,242 +101,376 @@ function buildSculptureCatalog(seed: number): {
   };
 
   // =========================================================================
-  // 1. Central Flowing Helix-Sail Core (moduleRole 0.08..0.30)
-  //    Layered double-curved sweeping ribbons + stippled radial terraces.
+  // 1. Central Silicon Wafer & Compute Backplane Tower (moduleRole 0.10..0.32)
+  //    Stepped chamfered silicon strata + precision orthogonal bus grid + central vertical interconnects.
   // =========================================================================
-  const sailConfigs = [
-    { az0: 0.2, twist: 2.35, width: 0.24, height: 1.62, rBase: 0.34, bo: 0.08 },
-    { az0: 2.25, twist: 2.15, width: 0.22, height: 1.50, rBase: 0.31, bo: 0.16 },
-    { az0: 4.35, twist: 2.45, width: 0.20, height: 1.38, rBase: 0.28, bo: 0.24 },
+  const strata = [
+    { y: -0.52, hw: 0.48, hd: 0.42, bo: 0.08, grid: 7 },
+    { y: -0.28, hw: 0.38, hd: 0.34, bo: 0.16, grid: 6 },
+    { y: -0.04, hw: 0.34, hd: 0.30, bo: 0.24, grid: 6 },
+    { y: 0.20, hw: 0.38, hd: 0.34, bo: 0.32, grid: 6 },
+    { y: 0.44, hw: 0.28, hd: 0.24, bo: 0.40, grid: 5 },
+    { y: 0.66, hw: 0.19, hd: 0.17, bo: 0.48, grid: 4 },
   ];
 
-  for (let sIdx = 0; sIdx < sailConfigs.length; sIdx++) {
-    const cfg = sailConfigs[sIdx];
-    const evalSail = (u: number, v: number): [number, number, number] => {
-      // v in [-1..1] across ribbon width; u in [0..1] vertically along spiral sail
-      const taper = Math.sin(u * Math.PI);
-      const y = -0.62 + u * cfg.height + v * 0.055 * (0.4 + taper);
-      const pinch = 0.42 + 0.58 * Math.pow(Math.abs(u - 0.46) * 2.0, 1.35);
-      const ang = cfg.az0 + u * cfg.twist + v * 0.26 * (0.5 + 0.5 * taper);
-      const r = cfg.rBase * pinch + v * cfg.width * 0.5 * (0.35 + 0.65 * taper);
-      const lx = Math.cos(ang) * r + 0.04;
-      const lz = Math.sin(ang) * r * 0.86 + 0.06;
-      return rotate3D(lx, y, lz, 0.15, 0.08, -0.06);
-    };
+  for (let sIdx = 0; sIdx < strata.length; sIdx++) {
+    const st = strata[sIdx];
+    const chamfer = Math.min(st.hw, st.hd) * 0.28;
 
     manifolds.push({
-      moduleRole: 0.14 + sIdx * 0.04,
-      buildOrderBase: cfg.bo,
+      moduleRole: 0.14 + (sIdx % 3) * 0.04,
+      buildOrderBase: st.bo,
       quadrant: "center",
       sample: (u, vRand, jitter) => {
-        // Focus particle density near crest edge (v -> ±0.75) & center spine (v -> 0)
-        const ridgeBias = jitter() < 0.42 ? (jitter() - 0.5) * 0.34 : (vRand - 0.5) * 2.0;
-        const v = Math.max(-1, Math.min(1, ridgeBias));
-        const [bx, by, bz] = evalSail(u, v);
-        const thick = 0.022 * (1.0 - Math.abs(v) * 0.45);
-        const crestWeight = Math.exp(-Math.pow((Math.abs(v) - 0.82) * 3.4, 2)) + 0.45 * Math.exp(-v * v * 8.0);
-        const lum = Math.min(0.98, 0.24 + 0.64 * Math.min(1, crestWeight) * (0.55 + 0.45 * Math.sin(u * Math.PI)));
-        return {
-          x: bx + (jitter() - 0.5) * thick,
-          y: by + (jitter() - 0.5) * thick,
-          z: bz + (jitter() - 0.5) * thick,
-          lum,
-          sizeScale: 0.56 + 0.52 * Math.min(1, crestWeight),
-        };
+        const sub = jitter();
+        let lx = 0;
+        let lz = 0;
+        let lum = 0.5;
+        let sizeScale = 0.7;
+
+        if (sub < 0.42) {
+          // Sharp chamfered silicon wafer bezel + corner plated vias
+          const [px, pz] = sampleChamferedRectPerimeter(u, st.hw, st.hd, chamfer);
+          const inset = vRand < 0.7 ? 1.0 : 0.86;
+          lx = px * inset + (jitter() - 0.5) * 0.005;
+          lz = pz * inset + (jitter() - 0.5) * 0.005;
+          lum = inset > 0.9 ? 0.68 + 0.28 * jitter() : 0.46 + 0.32 * jitter();
+          sizeScale = inset > 0.9 ? 0.86 : 0.68;
+        } else if (sub < 0.80) {
+          // Orthogonal circuit bus micro-grid etched inside wafer
+          const line = Math.floor(vRand * st.grid) - Math.floor(st.grid * 0.5);
+          const normLine = line / Math.max(1, st.grid * 0.5);
+          const along = (u * 2 - 1) * 0.84;
+          if (jitter() < 0.5) {
+            lx = normLine * st.hw * 0.82;
+            lz = along * st.hd;
+          } else {
+            lx = along * st.hw;
+            lz = normLine * st.hd * 0.82;
+          }
+          lum = 0.34 + 0.42 * (1 - Math.abs(normLine) * 0.4) * (0.65 + 0.35 * jitter());
+          sizeScale = 0.62;
+        } else {
+          // Precision circular clock-bus ring & center compute node
+          const ang = u * Math.PI * 2;
+          const r = st.hw * (vRand < 0.6 ? 0.46 : 0.18);
+          lx = Math.cos(ang) * r;
+          lz = Math.sin(ang) * r;
+          lum = r < st.hw * 0.25 ? 0.82 + 0.16 * jitter() : 0.54 + 0.34 * jitter();
+          sizeScale = r < st.hw * 0.25 ? 0.96 : 0.72;
+        }
+
+        const [wx, wy, wz] = rotate3D(lx + 0.02, st.y + (jitter() - 0.5) * 0.005, lz + 0.04, 0.22, 0.16, -0.05);
+        return { x: wx, y: wy, z: wz, lum: Math.min(1, lum), sizeScale };
       },
     });
 
-    // Subtle delicate spline filaments strictly along the outer sculptural crest & spine
-    for (const vCurve of [-0.9, 0.0, 0.9]) {
-      pushCurve(40, cfg.bo + Math.abs(vCurve) * 0.12, 0.18, vCurve === 0 ? 0.56 : 0.64, (u) =>
-        evalSail(u, vCurve)
-      );
-    }
-  }
-
-  // Sweeping Sculptural Contour Terraces (curved volumetric rings with radial density falloff)
-  const ringConfigs = [
-    { y: -0.44, rx: 0.54, rz: 0.46, w: 0.15, tiltX: 0.18, tiltZ: -0.08, bo: 0.16 },
-    { y: -0.10, rx: 0.42, rz: 0.36, w: 0.13, tiltX: 0.10, tiltZ: 0.09, bo: 0.26 },
-    { y: 0.24, rx: 0.38, rz: 0.32, w: 0.12, tiltX: 0.20, tiltZ: -0.06, bo: 0.34 },
-    { y: 0.58, rx: 0.28, rz: 0.24, w: 0.10, tiltX: 0.14, tiltZ: 0.07, bo: 0.44 },
-  ];
-  for (let rIdx = 0; rIdx < ringConfigs.length; rIdx++) {
-    const rc = ringConfigs[rIdx];
-    manifolds.push({
-      moduleRole: 0.26,
-      buildOrderBase: rc.bo,
-      quadrant: "center",
-      sample: (u, vRand, jitter) => {
-        const ang = u * Math.PI * 2;
-        const ripple = 1.0 + 0.08 * Math.sin(ang * 3.0 + rIdx * 1.4);
-        // Concentrate particles toward inner & outer sculpted edge + airy interior stipple
-        const radial = Math.pow(vRand, 0.55);
-        const band = 1.0 - (1.0 - radial) * (rc.w / Math.max(0.18, rc.rx));
-        const yWave = Math.sin(ang * 2.0 + rIdx) * 0.045;
-        const [wx, wy, wz] = rotate3D(
-          Math.cos(ang) * rc.rx * ripple * band + 0.03,
-          rc.y + yWave + (jitter() - 0.5) * 0.018,
-          Math.sin(ang) * rc.rz * ripple * band + 0.04,
-          rc.tiltX,
-          0.06,
-          rc.tiltZ
-        );
-        const edgeGlow = 0.28 + 0.62 * Math.pow(radial, 2.2);
-        return {
-          x: wx,
-          y: wy,
-          z: wz,
-          lum: Math.min(0.92, edgeGlow * (0.72 + 0.28 * jitter())),
-          sizeScale: 0.54 + 0.42 * radial,
-        };
-      },
-    });
-    pushCurve(44, rc.bo + 0.05, 0.26, 0.52, (u) => {
-      const ang = u * Math.PI * 2;
-      const ripple = 1.0 + 0.08 * Math.sin(ang * 3.0 + rIdx * 1.4);
-      const yWave = Math.sin(ang * 2.0 + rIdx) * 0.045;
-      return rotate3D(
-        Math.cos(ang) * rc.rx * ripple + 0.03,
-        rc.y + yWave,
-        Math.sin(ang) * rc.rz * ripple + 0.04,
-        rc.tiltX,
-        0.06,
-        rc.tiltZ
-      );
+    pushCurve(32, st.bo + 0.04, 0.22, 0.52, (u) => {
+      const [px, pz] = sampleChamferedRectPerimeter(u, st.hw, st.hd, chamfer);
+      return rotate3D(px + 0.02, st.y, pz + 0.04, 0.22, 0.16, -0.05);
     });
   }
 
+  // Vertical Backplane Bus Interconnect Columns bridging wafer layers cleanly
+  const pillarCount = 12;
+  manifolds.push({
+    moduleRole: 0.26,
+    buildOrderBase: 0.18,
+    quadrant: "center",
+    sample: (u, vRand, jitter) => {
+      const idx = Math.floor(vRand * pillarCount);
+      const ang = (idx / pillarCount) * Math.PI * 2 + 0.22;
+      const rad = idx % 2 === 0 ? 0.18 : 0.27;
+      const y = -0.56 + u * 1.28;
+      // Bright data packet clusters quantized along bus elevation ticks
+      const pulse = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 12), 4);
+      const [wx, wy, wz] = rotate3D(
+        Math.cos(ang) * rad + 0.02 + (jitter() - 0.5) * 0.005,
+        y,
+        Math.sin(ang) * rad + 0.04 + (jitter() - 0.5) * 0.005,
+        0.22,
+        0.16,
+        -0.05
+      );
+      return {
+        x: wx,
+        y: wy,
+        z: wz,
+        lum: 0.36 + 0.56 * pulse,
+        sizeScale: 0.58 + 0.44 * pulse,
+      };
+    },
+  });
+
+  for (let p = 0; p < 6; p++) {
+    const ang = (p / 6) * Math.PI * 2 + 0.22;
+    const rad = 0.22;
+    pushCurve(24, 0.16 + p * 0.05, 0.28, 0.48, (u) =>
+      rotate3D(Math.cos(ang) * rad + 0.02, -0.54 + u * 1.24, Math.sin(ang) * rad + 0.04, 0.22, 0.16, -0.05)
+    );
+  }
+
   // =========================================================================
-  // 2. Sweeping Asymmetric Cantilevered Canopy — Left (moduleRole 0.40..0.52)
-  //    Smooth undulating volumetric ribbon shells instead of boxy wireframes.
+  // 2. Left Logic Blade Matrix & Chamfered PCB Bus Traces (moduleRole 0.40..0.52)
   // =========================================================================
-  const leftWings = [
-    { cx: -0.68, cy: 0.34, cz: 0.14, span: 0.88, width: 0.24, arc: 0.14, bo: 0.22 },
-    { cx: -0.82, cy: 0.10, cz: -0.04, span: 0.98, width: 0.28, arc: 0.18, bo: 0.30 },
-    { cx: -0.58, cy: -0.14, cz: 0.20, span: 0.76, width: 0.20, arc: 0.12, bo: 0.38 },
+  const blades = [
+    { cx: -0.78, cy: 0.36, cz: 0.14, w: 0.54, d: 0.26, bo: 0.22 },
+    { cx: -0.92, cy: 0.12, cz: -0.04, w: 0.62, d: 0.30, bo: 0.32 },
+    { cx: -0.68, cy: -0.10, cz: 0.20, w: 0.46, d: 0.24, bo: 0.40 },
   ];
 
-  for (let k = 0; k < leftWings.length; k++) {
-    const wg = leftWings[k];
-    const evalLeftWing = (u: number, v: number): [number, number, number] => {
-      // u: 0 (outer sweeping wingtip) -> 1 (anchored smoothly into central spire)
-      const taper = Math.sin(Math.pow(u, 0.75) * Math.PI * 0.92 + 0.15);
-      const x = wg.cx - wg.span * 0.48 + u * wg.span + v * 0.04;
-      const y = wg.cy + Math.sin(u * Math.PI) * wg.arc + v * 0.045 * Math.cos(u * 3.1 + k);
-      const z = wg.cz + Math.sin(u * Math.PI * 1.4 + k) * 0.16 + v * wg.width * 0.5 * taper;
-      return rotate3D(x, y, z, 0.10, 0.16, -0.07);
-    };
+  for (let b = 0; b < blades.length; b++) {
+    const bl = blades[b];
+    const hw = bl.w * 0.5;
+    const hd = bl.d * 0.5;
+    const ch = 0.06;
 
     manifolds.push({
-      moduleRole: 0.44 + k * 0.02,
-      buildOrderBase: wg.bo,
+      moduleRole: 0.44 + b * 0.02,
+      buildOrderBase: bl.bo,
       quadrant: "left",
       sample: (u, vRand, jitter) => {
-        const v = (vRand - 0.5) * 2.0;
-        const [bx, by, bz] = evalLeftWing(u, v);
-        const ridge = Math.exp(-Math.pow((Math.abs(v) - 0.78) * 3.2, 2)) + 0.35 * Math.exp(-v * v * 6.0);
-        const lum = Math.min(0.90, 0.20 + 0.58 * ridge * (0.65 + 0.35 * jitter()));
-        return {
-          x: bx + (jitter() - 0.5) * 0.020,
-          y: by + (jitter() - 0.5) * 0.024,
-          z: bz + (jitter() - 0.5) * 0.020,
-          lum,
-          sizeScale: 0.52 + 0.46 * Math.min(1, ridge),
-        };
+        const mode = jitter();
+        let lx = 0;
+        let ly = 0;
+        let lz = 0;
+        let lum = 0.55;
+        let sizeScale = 0.72;
+
+        if (mode < 0.38) {
+          // Chamfered silicon blade rail perimeter
+          const [px, pz] = sampleChamferedRectPerimeter(u, hw, hd, ch);
+          lx = bl.cx + px;
+          ly = bl.cy;
+          lz = bl.cz + pz;
+          lum = 0.68 + 0.26 * jitter();
+          sizeScale = 0.84;
+        } else if (mode < 0.76) {
+          // Dense logic matrix array cells
+          const cols = 8;
+          const rows = 4;
+          const gx = (Math.floor(u * cols) / Math.max(1, cols - 1) - 0.5) * bl.w * 0.82;
+          const gz = ((vRand * rows) / rows - 0.5) * bl.d * 0.80;
+          lx = bl.cx + gx + (jitter() - 0.5) * 0.008;
+          ly = bl.cy + (jitter() - 0.5) * 0.004;
+          lz = bl.cz + gz + (jitter() - 0.5) * 0.008;
+          lum = 0.36 + 0.44 * jitter();
+          sizeScale = 0.64;
+        } else {
+          // 45-degree chamfered high-speed bus conduit bridging from blade into central backplane
+          const startX = bl.cx + hw * 0.92;
+          const endX = -0.14;
+          const midX = startX + (endX - startX) * 0.55;
+          const lane = (Math.floor(vRand * 4) - 1.5) * 0.032;
+          const targetY = 0.06 + b * 0.16;
+          if (u < 0.45) {
+            const p = u / 0.45;
+            lx = startX + (midX - startX) * p;
+            ly = bl.cy;
+            lz = bl.cz + lane;
+          } else {
+            const p = (u - 0.45) / 0.55;
+            lx = midX + (endX - midX) * p;
+            ly = bl.cy + (targetY - bl.cy) * p;
+            lz = bl.cz + lane + (0.04 - bl.cz) * p;
+          }
+          lum = 0.56 + 0.38 * Math.pow(Math.sin(u * Math.PI), 0.7);
+          sizeScale = 0.74;
+        }
+
+        const [wx, wy, wz] = rotate3D(lx, ly, lz, 0.18, 0.20, -0.06);
+        return { x: wx, y: wy, z: wz, lum, sizeScale };
       },
     });
 
-    for (const vEdge of [-0.88, 0.88]) {
-      pushCurve(34, wg.bo + 0.08, 0.46, 0.54, (u) => evalLeftWing(u, vEdge));
-    }
+    pushCurve(28, bl.bo + 0.06, 0.46, 0.52, (u) => {
+      const [px, pz] = sampleChamferedRectPerimeter(u, hw, hd, ch);
+      return rotate3D(bl.cx + px, bl.cy, bl.cz + pz, 0.18, 0.20, -0.06);
+    });
+    // Trace conduit spline
+    pushCurve(20, bl.bo + 0.12, 0.48, 0.58, (u) => {
+      const sx = bl.cx + hw * 0.92;
+      const ex = -0.14;
+      const mx = sx + (ex - sx) * 0.55;
+      const ty = 0.06 + b * 0.16;
+      if (u < 0.45) {
+        const p = u / 0.45;
+        return rotate3D(sx + (mx - sx) * p, bl.cy, bl.cz, 0.18, 0.20, -0.06);
+      }
+      const p = (u - 0.45) / 0.55;
+      return rotate3D(mx + (ex - mx) * p, bl.cy + (ty - bl.cy) * p, bl.cz + (0.04 - bl.cz) * p, 0.18, 0.20, -0.06);
+    });
   }
 
   // =========================================================================
-  // 3. Layered Harmonic Wave Basin & Terraces — Lower-Right (moduleRole 0.60..0.74)
+  // 3. Lower-Right Computational Data Pipeline & Server Matrix (moduleRole 0.60..0.74)
   // =========================================================================
-  for (let b = 0; b < 3; b++) {
-    const bo = 0.30 + b * 0.09;
-    const evalBasin = (u: number, v: number): [number, number, number] => {
-      const rSpan = 0.12 + u * 1.12;
-      const archY =
-        -0.46 +
-        Math.sin(u * Math.PI) * (0.36 - b * 0.04) -
-        b * 0.07 +
-        v * 0.06 * Math.sin(u * Math.PI * 2.0 + b);
-      const zSpread = -0.14 + b * 0.15 + v * 0.22 * Math.sin(u * Math.PI * 0.85 + 0.25);
-      return rotate3D(rSpan, archY, zSpread, 0.12, -0.14, 0.05);
-    };
+  for (let deck = 0; deck < 3; deck++) {
+    const bo = 0.30 + deck * 0.09;
+    const deckY = -0.44 + deck * 0.13;
+    const deckW = 0.86 - deck * 0.08;
+    const deckD = 0.42 - deck * 0.04;
 
     manifolds.push({
-      moduleRole: 0.64 + b * 0.03,
+      moduleRole: 0.64 + deck * 0.03,
       buildOrderBase: bo,
       quadrant: "lowerRight",
       sample: (u, vRand, jitter) => {
-        const v = (vRand - 0.5) * 2.0;
-        const [bx, by, bz] = evalBasin(u, v);
-        // Subtle vertical caustic mist drifting slightly beneath the wave shell
-        const drop = jitter() < 0.24 ? -jitter() * 0.16 * Math.sin(u * Math.PI) : 0;
-        const ridge = Math.exp(-Math.pow(v * 2.2, 2)) * 0.55 + Math.exp(-Math.pow((Math.abs(v) - 0.82) * 3.5, 2));
-        const lum = Math.min(0.90, (drop < 0 ? 0.18 : 0.22 + 0.58 * ridge) * (0.68 + 0.32 * jitter()));
-        return {
-          x: bx + (jitter() - 0.5) * 0.022,
-          y: by + drop + (jitter() - 0.5) * 0.018,
-          z: bz + (jitter() - 0.5) * 0.022,
-          lum,
-          sizeScale: drop < 0 ? 0.48 : 0.56 + 0.42 * Math.min(1, ridge),
-        };
+        let lx = 0;
+        let ly = deckY;
+        let lz = 0;
+        let lum = 0.52;
+        let sizeScale = 0.72;
+        const mode = jitter();
+
+        if (mode < 0.42) {
+          // Chamfered architectural server rack tier outline
+          const [px, pz] = sampleChamferedRectPerimeter(u, deckW * 0.5, deckD * 0.5, 0.07);
+          lx = 0.68 + px;
+          lz = 0.06 + pz;
+          lum = 0.64 + 0.28 * jitter();
+          sizeScale = 0.82;
+        } else if (mode < 0.80) {
+          // Parallel quantized telemetry bus lanes
+          const track = Math.floor(vRand * 6) - 2.5;
+          lx = 0.68 + (u - 0.5) * deckW * 0.88;
+          lz = 0.06 + (track / 2.5) * deckD * 0.38;
+          const packet = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 10 + track), 3);
+          lum = 0.32 + 0.58 * packet;
+          sizeScale = 0.60 + 0.34 * packet;
+        } else {
+          // Vertical data interconnect pins tying tiers cleanly
+          const pIdx = Math.floor(vRand * 8);
+          lx = 0.36 + (pIdx / 7) * 0.68 + (jitter() - 0.5) * 0.004;
+          lz = (pIdx % 2 === 0 ? -0.10 : 0.20) + (jitter() - 0.5) * 0.004;
+          ly = -0.48 + u * 0.34;
+          lum = 0.56 + 0.34 * jitter();
+          sizeScale = 0.74;
+        }
+
+        const [wx, wy, wz] = rotate3D(lx, ly, lz, 0.20, -0.18, 0.04);
+        return { x: wx, y: wy, z: wz, lum, sizeScale };
       },
     });
 
-    pushCurve(34, bo + 0.06, 0.66, 0.56, (u) => evalBasin(u, 0));
+    pushCurve(28, bo + 0.05, 0.66, 0.50, (u) => {
+      const [px, pz] = sampleChamferedRectPerimeter(u, deckW * 0.5, deckD * 0.5, 0.07);
+      return rotate3D(0.68 + px, deckY, 0.06 + pz, 0.20, -0.18, 0.04);
+    });
   }
 
   // =========================================================================
-  // 4. "Learn -> Fail -> Improve -> Create" Sculptural Crown — Upper-Right (moduleRole 0.80..0.90)
-  //    Strictly tagged within [0.78..0.92] so shader's fail/improve pulse animates cleanly.
+  // 4. Upper-Right Reconfigurable Neural Compute Matrix (moduleRole 0.80..0.90)
+  //    Strictly tagged within [0.78..0.92] so shader's learn->fail->improve animation runs cleanly.
   // =========================================================================
-  for (let p = 0; p < 4; p++) {
-    const phi = (p / 4) * Math.PI * 1.45 - 0.35;
-    const bo = 0.44 + p * 0.09;
-    const evalPetal = (u: number, v: number): [number, number, number] => {
-      const ang = u * Math.PI;
-      const shellW = 0.24 * Math.sin(ang);
-      const rad = 0.30 + 0.14 * Math.sin(phi * 1.8) + v * shellW * 0.5;
-      const lx = 0.66 + Math.cos(ang) * rad * Math.cos(phi * 0.55);
-      const ly = 0.36 + Math.sin(ang) * 0.44 + v * 0.055;
-      const lz = 0.12 + Math.sin(phi) * 0.24 * Math.sin(ang) + v * shellW * 0.45;
-      return rotate3D(lx, ly, lz, 0.08, -0.15, 0.08);
-    };
+  {
+    const cx = 0.72;
+    const cy = 0.44;
+    const cz = 0.14;
+    const subCubes = [
+      { ox: 0.0, oy: 0.0, oz: 0.0, s: 0.20, bo: 0.46 },
+      { ox: -0.18, oy: 0.12, oz: 0.10, s: 0.11, bo: 0.54 },
+      { ox: 0.18, oy: -0.08, oz: 0.08, s: 0.11, bo: 0.60 },
+      { ox: 0.04, oy: 0.18, oz: -0.12, s: 0.11, bo: 0.66 },
+    ];
 
-    manifolds.push({
-      moduleRole: 0.82 + p * 0.02,
-      buildOrderBase: bo,
-      quadrant: "upperRight",
-      sample: (u, vRand, jitter) => {
-        const v = (vRand - 0.5) * 2.0;
-        const [bx, by, bz] = evalPetal(u, v);
-        const ridge = Math.exp(-Math.pow((Math.abs(v) - 0.80) * 3.0, 2)) + 0.42 * Math.exp(-v * v * 7.0);
-        const lum = Math.min(0.95, 0.22 + 0.64 * ridge * (0.65 + 0.35 * jitter()));
-        return {
-          x: bx + (jitter() - 0.5) * 0.020,
-          y: by + (jitter() - 0.5) * 0.020,
-          z: bz + (jitter() - 0.5) * 0.020,
-          lum,
-          sizeScale: 0.54 + 0.48 * Math.min(1, ridge),
-        };
-      },
-    });
+    for (let c = 0; c < subCubes.length; c++) {
+      const cb = subCubes[c];
+      manifolds.push({
+        moduleRole: 0.81 + c * 0.02,
+        buildOrderBase: cb.bo,
+        quadrant: "upperRight",
+        sample: (u, vRand, jitter) => {
+          let lx = 0;
+          let ly = 0;
+          let lz = 0;
+          let lum = 0.62;
+          let sizeScale = 0.76;
+          const mode = jitter();
 
-    pushCurve(30, bo + 0.08, 0.85, 0.62, (u) => evalPetal(u, 0.82));
-    pushCurve(30, bo + 0.12, 0.86, 0.52, (u) => evalPetal(u, -0.82));
+          if (mode < 0.58) {
+            // Precision wireframe cube edges + internal diagnostic plane
+            const s = cb.s;
+            const axis = Math.floor(vRand * 3);
+            const along = (u * 2 - 1) * s;
+            const s1 = jitter() < 0.5 ? -s : s;
+            const s2 = jitter() < 0.5 ? -s : s;
+            if (axis === 0) {
+              lx = along;
+              ly = s1;
+              lz = s2;
+            } else if (axis === 1) {
+              lx = s1;
+              ly = along;
+              lz = s2;
+            } else {
+              lx = s1;
+              ly = s2;
+              lz = along;
+            }
+            lum = 0.58 + 0.36 * jitter();
+            sizeScale = 0.80;
+          } else if (mode < 0.84) {
+            // Precision calibration gimbal ring around compute core
+            const ang = u * Math.PI * 2;
+            const rad = cb.s * 1.48;
+            const [gx, gy, gz] = rotate3D(Math.cos(ang) * rad, 0, Math.sin(ang) * rad, 0.4 + c * 0.5, 0.3 * c, 0.2);
+            lx = gx;
+            ly = gy;
+            lz = gz;
+            lum = 0.46 + 0.42 * Math.pow(0.5 + 0.5 * Math.cos(ang * 8), 2);
+            sizeScale = 0.66;
+          } else {
+            // Dense glowing algorithmic core kernel + bus tether to main spire
+            if (c === 0 && jitter() < 0.5) {
+              // Chamfered trace back into main tower zenith
+              const sx = cx - cb.s;
+              const ex = 0.08;
+              lx = (sx + (ex - sx) * u) - cx;
+              ly = (cy + (0.58 - cy) * u) - cy;
+              lz = (cz + (0.04 - cz) * u) - cz;
+              lum = 0.62 + 0.30 * Math.sin(u * Math.PI);
+              sizeScale = 0.74;
+            } else {
+              const th = u * Math.PI * 2;
+              const ph = Math.acos(2 * vRand - 1);
+              const r = cb.s * 0.38 * jitter();
+              lx = r * Math.sin(ph) * Math.cos(th);
+              ly = r * Math.cos(ph);
+              lz = r * Math.sin(ph) * Math.sin(th);
+              lum = 0.80 + 0.20 * jitter();
+              sizeScale = 0.94;
+            }
+          }
+
+          const [wx, wy, wz] = rotate3D(cx + cb.ox + lx, cy + cb.oy + ly, cz + cb.oz + lz, 0.12, -0.18, 0.06);
+          return { x: wx, y: wy, z: wz, lum, sizeScale };
+        },
+      });
+
+      // Architectural bus bridge from matrix to central spire
+      pushCurve(22, cb.bo + 0.08, 0.86, 0.56, (u) => {
+        const sx = cx + cb.ox - cb.s * 0.6;
+        const sy = cy + cb.oy;
+        const sz = cz + cb.oz;
+        return rotate3D(
+          sx + (0.08 - sx) * u,
+          sy + (0.48 - sy) * u,
+          sz + (0.04 - sz) * u,
+          0.12,
+          -0.18,
+          0.06
+        );
+      });
+    }
   }
 
   return { splines, manifolds };
 }
 
 /**
- * Generates Scene 5 (Creation) deterministic volumetric particle sculpture and supporting filaments.
+ * Generates Scene 5 (Creation) deterministic technology-inspired computational architecture
+ * and precision CAD/PCB supporting filaments.
  */
 export function buildCreationFormation(
   targetCount: number,
@@ -320,7 +479,7 @@ export function buildCreationFormation(
   seed = 9503
 ): { creation: ParticleFormation; creationFilaments: NeuralFilamentData } {
   const rand = createPrng(seed);
-  const { splines, manifolds } = buildSculptureCatalog(seed + 31);
+  const { splines, manifolds } = buildTechCatalog(seed + 31);
 
   let totalSegments = 0;
   for (const sp of splines) {
@@ -390,20 +549,19 @@ export function buildCreationFormation(
     const srcY = explorationOrConnection ? explorationOrConnection.positions[i * 3 + 1] : 0;
 
     const rolePick = rand();
-    if (rolePick <= 0.11) {
-      // Sparse volumetric framing atmosphere & subtle floating particle dust
+    if (rolePick <= 0.08) {
+      // Restrained architectural depth micro-specks keeping black negative space clean
       const x = (rand() - 0.5) * 4.2;
       const y = (rand() - 0.5) * 2.5;
-      const z = -1.5 + rand() * 2.6;
-      const near = Math.max(0.15, (z + 1.5) / 2.6);
-      let lum = 0.12 + 0.22 * near * rand();
-      // Restrain dust behind lower-left negative-space dialogue area
-      if (x < -0.68 && y < -0.40) lum *= 0.22;
+      const z = -1.4 + rand() * 2.5;
+      const near = Math.max(0.15, (z + 1.4) / 2.5);
+      let lum = 0.09 + 0.18 * near * rand();
+      if (x < -0.68 && y < -0.38) lum *= 0.2;
       rawPos[i * 3] = x;
       rawPos[i * 3 + 1] = y;
       rawPos[i * 3 + 2] = z;
       rawMeta[i * 4] = lum;
-      rawMeta[i * 4 + 1] = 0.48 + 0.34 * near;
+      rawMeta[i * 4 + 1] = 0.38 + 0.28 * near;
       rawMeta[i * 4 + 2] = 0.96;
       rawMeta[i * 4 + 3] = 0.22 + rand() * 0.6;
       continue;
@@ -426,9 +584,8 @@ export function buildCreationFormation(
     const sampled = manifold.sample(u, vRand, rand);
 
     let lum = sampled.lum;
-    // Keep lower-left caption reading zone calm & legible
-    if (sampled.x < -0.68 && sampled.y < -0.40) {
-      lum *= 0.25;
+    if (sampled.x < -0.68 && sampled.y < -0.38) {
+      lum *= 0.22;
     }
 
     rawPos[i * 3] = sampled.x;
@@ -438,7 +595,7 @@ export function buildCreationFormation(
     rawMeta[i * 4] = lum;
     rawMeta[i * 4 + 1] = sampled.sizeScale;
     rawMeta[i * 4 + 2] = manifold.moduleRole;
-    rawMeta[i * 4 + 3] = Math.min(0.95, manifold.buildOrderBase + u * 0.28);
+    rawMeta[i * 4 + 3] = Math.min(0.95, manifold.buildOrderBase + u * 0.26);
   }
 
   return {

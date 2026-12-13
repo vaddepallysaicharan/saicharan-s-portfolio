@@ -64,11 +64,11 @@ void main() {
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 
-  float threadMod = 0.58 + 0.42 * sin(arcU * 88.0 + curveSeed * 40.0);
-  float signalWave = smoothstep(0.65, 1.0, sin(arcU * 12.566 - uTime * 1.45 + curveSeed * 31.4)) * 0.24 * uMotionScale;
-  float baseAlpha = lum * (0.28 + 0.20 * coreWeight);
+  float threadMod = 0.62 + 0.38 * sin(arcU * 88.0 + curveSeed * 40.0);
+  float signalWave = smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.35 + curveSeed * 31.4)) * 0.18 * uMotionScale;
+  float baseAlpha = lum * (0.23 + 0.17 * coreWeight);
 
-  vAlpha = clamp((baseAlpha * threadMod + signalWave) * reveal * expandFade, 0.0, 0.68);
+  vAlpha = clamp((baseAlpha * threadMod + signalWave) * reveal * expandFade, 0.0, 0.52);
 }
 `;
 

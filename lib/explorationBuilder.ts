@@ -25,16 +25,15 @@ function rotate3D(
 }
 
 /**
- * Generates Scene 3 (Exploration) deterministic 3D particle target coordinates:
- * - Expansive multi-depth laminar exploratory streams with generous black negative space
- * - 4 distinct sculptural abstract clusters representing:
- *   0.25: Software development (architectural modular lattices)
- *   0.50: Artificial intelligence (synaptic orbital web & dense core)
- *   0.75: Emerging technologies (helical wave ribbons & frontier parametric surface)
- *   1.00: Product imagination (unfolding crystalline sculptural contours)
- *
- * Notice particles are deterministically shuffled across indices so that particles
- * from across The Mind unravel smoothly into every layer of the Exploration field.
+ * Generates Scene 3 (Exploration) deterministic 3D Technology Solar System in
+ * un-inclined equatorial solar coordinates (tilted & orbited smoothly in shader):
+ * - clusterId 0.00: Elliptical orbital pathways, directional telemetry wakes & deep space depth dust
+ * - clusterId 0.25: Central technological nucleus ("Sun" / multi-ringed compute core)
+ * - clusterId 0.40: Orbit 1 — Silicon & Systems Chip Satellite (r = 0.68)
+ * - clusterId 0.56: Orbit 2 — Artificial Intelligence Neural Tensor Cluster (r = 1.00)
+ * - clusterId 0.72: Orbit 3 — Modular Software Stack & Node Ring (r = 1.36)
+ * - clusterId 0.86: Orbit 4 — Signal & Data Harmonic Ring Array (r = 1.72)
+ * - clusterId 1.00: Orbit 5 — Product & Frontier Geodesic Innovation Core (r = 2.06)
  */
 export function buildExplorationFormation(
   targetCount: number,
@@ -44,58 +43,65 @@ export function buildExplorationFormation(
   const rawPos = new Float32Array(targetCount * 3);
   const rawMeta = new Float32Array(targetCount * 4);
 
-  const cAmbient = Math.round(targetCount * 0.26);
-  const cSoftware = Math.round(targetCount * 0.19);
-  const cAi = Math.round(targetCount * 0.19);
-  const cEmerging = Math.round(targetCount * 0.18);
-  const cProduct = targetCount - cAmbient - cSoftware - cAi - cEmerging;
+  const cOrbitsAndDust = Math.round(targetCount * 0.24);
+  const cSun = Math.round(targetCount * 0.17);
+  const cOrbit1 = Math.round(targetCount * 0.12);
+  const cOrbit2 = Math.round(targetCount * 0.13);
+  const cOrbit3 = Math.round(targetCount * 0.12);
+  const cOrbit4 = Math.round(targetCount * 0.11);
+  const cOrbit5 = targetCount - cOrbitsAndDust - cSun - cOrbit1 - cOrbit2 - cOrbit3 - cOrbit4;
+
+  const orbits = [
+    { id: 0.40, r: 0.66, ecc: 0.06, tiltX: 0.07, tiltZ: -0.05, az: 2.35 },
+    { id: 0.56, r: 0.96, ecc: 0.09, tiltX: -0.09, tiltZ: 0.06, az: 0.52 },
+    { id: 0.72, r: 1.28, ecc: 0.10, tiltX: 0.11, tiltZ: 0.04, az: 3.92 },
+    { id: 0.86, r: 1.60, ecc: 0.11, tiltX: -0.08, tiltZ: -0.09, az: 5.42 },
+    { id: 1.00, r: 1.90, ecc: 0.08, tiltX: 0.09, tiltZ: 0.08, az: 0.96 },
+  ] as const;
 
   let cursor = 0;
 
-  // 0. Infinite Exploration Ambient Streams & Deep Negative-Space Depth Field
-  const streamCount = 24;
-  for (let i = 0; i < cAmbient; i++) {
-    const isStream = rand() < 0.84;
+  // 0. Refined Keplerian Orbital Tracks & Deep Architectural Depth Specks
+  for (let i = 0; i < cOrbitsAndDust; i++) {
     let x = 0;
     let y = 0;
     let z = 0;
-    let lum = 0.25;
-    let sizeScale = 0.65;
+    let lum = 0.22;
+    let sizeScale = 0.5;
+    let layerDepth = 0.5;
 
-    if (isStream) {
-      const sIdx = Math.floor(rand() * streamCount);
+    if (rand() < 0.78) {
+      const orbIdx = Math.floor(rand() * orbits.length);
+      const orb = orbits[orbIdx];
+      // Concentrate track density gently around orbital trajectory + subtle trailing wake
       const u = rand() * Math.PI * 2;
-      const lanePhase = (sIdx / streamCount) * Math.PI * 2;
-      const depthBand = ((sIdx % 6) - 2.5) * 0.42;
-      const rx = 1.75 + (sIdx % 4) * 0.40;
-      const ry = 0.68 + ((sIdx * 3) % 5) * 0.20;
-      const twist = 0.32 * Math.sin(u * 2.0 + lanePhase);
+      const rx = orb.r * (1.0 + orb.ecc * 0.5);
+      const rz = orb.r * (1.0 - orb.ecc * 0.5);
+      const bandJitter = (rand() - 0.5) * 0.012;
+      const lx = Math.cos(u) * (rx + bandJitter);
+      const lz = Math.sin(u) * (rz + bandJitter);
+      const ly = (rand() - 0.5) * 0.008;
 
-      const lx = Math.cos(u + lanePhase * 0.5) * rx + twist * 0.45;
-      const ly = Math.sin(u * 1.0 + lanePhase) * ry + Math.cos(u * 2.0) * 0.16;
-      const lz = Math.sin(u + lanePhase * 1.3) * 0.62 + depthBand;
+      [x, y, z] = rotate3D(lx, ly, lz, orb.tiltX, 0, orb.tiltZ);
 
-      [x, y, z] = rotate3D(lx, ly, lz, 0.24 * Math.sin(lanePhase), lanePhase * 0.3, 0.18 * Math.cos(lanePhase));
-      x += (rand() - 0.5) * 0.024;
-      y += (rand() - 0.5) * 0.024;
-      z += (rand() - 0.5) * 0.024;
-
-      const depthAtten = Math.max(0.22, Math.min(1.0, (z + 2.4) / 3.8));
-      lum = (0.17 + 0.34 * depthAtten) * (0.78 + 0.22 * rand());
-      sizeScale = 0.54 + 0.40 * depthAtten;
+      // Subtle brightness gradient: bright dotted wakes behind the body's azimuth, whisper quiet elsewhere
+      const deltaAz = Math.atan2(Math.sin(u - orb.az), Math.cos(u - orb.az));
+      const wake = Math.exp(-Math.pow((deltaAz + 0.55) * 1.4, 2));
+      const dash = 0.55 + 0.45 * Math.sin(u * (18 + orbIdx * 6));
+      lum = (0.14 + 0.36 * wake) * (0.45 + 0.55 * dash) * (0.75 + 0.25 * rand());
+      sizeScale = 0.42 + 0.36 * wake;
+      layerDepth = (orbIdx + 1) / orbits.length;
     } else {
-      // Sparse deep architectural background dust preserving negative space
-      x = (rand() - 0.5) * 5.6;
-      y = (rand() - 0.5) * 3.2;
-      z = -2.3 + rand() * 3.8;
-      const near = Math.max(0, (z + 2.3) / 3.8);
-      lum = 0.11 + 0.22 * near * rand();
-      sizeScale = 0.48 + 0.42 * near;
-    }
-
-    // Keep bottom-left dialogue sanctuary quiet and clear
-    if (x < -0.78 && y < -0.45) {
-      lum *= 0.32;
+      // Sparse deep space micro-particles preserving crisp black negative space
+      x = (rand() - 0.5) * 5.2;
+      y = (rand() - 0.5) * 2.2;
+      z = (rand() - 0.5) * 4.4;
+      const radial = Math.hypot(x, z);
+      const fadeCenter = radial < 0.5 ? 0.2 : 1.0;
+      const near = Math.max(0.1, Math.min(1, (z + 2.2) / 4.4));
+      lum = (0.09 + 0.20 * near * rand()) * fadeCenter;
+      sizeScale = 0.36 + 0.34 * near;
+      layerDepth = near;
     }
 
     const p3 = cursor * 3;
@@ -106,276 +112,342 @@ export function buildExplorationFormation(
     const p4 = cursor * 4;
     rawMeta[p4] = lum;
     rawMeta[p4 + 1] = sizeScale;
-    rawMeta[p4 + 2] = 0.0; // clusterId 0: ambient universe
-    rawMeta[p4 + 3] = Math.max(0, Math.min(1, (z + 2.4) / 4.2));
+    rawMeta[p4 + 2] = 0.0;
+    rawMeta[p4 + 3] = layerDepth;
     cursor++;
   }
 
-  // 1. Cluster 1 — Software Development (Modular Layered Architectural Lattice)
-  // Positioned upper-left: (-1.04, 0.54, 0.22)
+  // 1. Central Technological Sun — Geodesic Compute Nucleus & Gyro Rings (clusterId = 0.25)
   {
-    const cx = -1.04;
-    const cy = 0.54;
-    const cz = 0.22;
-    const cubeHalf = 0.34;
-    const layers = [-1, 0, 1];
-
-    for (let i = 0; i < cSoftware; i++) {
-      let lx = 0;
-      let ly = 0;
-      let lz = 0;
-      let lum = 0.65;
-
-      const mode = rand();
-      if (mode < 0.52) {
-        // Crisp 12-edge architectural lattice + nested sub-frame
-        const s = rand() < 0.66 ? cubeHalf : cubeHalf * 0.54;
-        const axis = Math.floor(rand() * 3);
-        const edge = (rand() * 2 - 1) * s;
-        const s1 = rand() < 0.5 ? -s : s;
-        const s2 = rand() < 0.5 ? -s : s;
-        if (axis === 0) {
-          lx = edge;
-          ly = s1;
-          lz = s2;
-        } else if (axis === 1) {
-          lx = s1;
-          ly = edge;
-          lz = s2;
-        } else {
-          lx = s1;
-          ly = s2;
-          lz = edge;
-        }
-        lx += (rand() - 0.5) * 0.012;
-        ly += (rand() - 0.5) * 0.012;
-        lz += (rand() - 0.5) * 0.012;
-        lum = 0.62 + rand() * 0.34;
-      } else if (mode < 0.84) {
-        // Orthogonal grid slice planes suggesting modular layers
-        const layerZ = layers[Math.floor(rand() * layers.length)] * 0.16;
-        const gridLine = Math.floor(rand() * 7) - 3;
-        const along = (rand() * 2 - 1) * cubeHalf * 0.94;
-        if (rand() < 0.5) {
-          lx = (gridLine / 3) * cubeHalf * 0.88;
-          ly = along;
-        } else {
-          lx = along;
-          ly = (gridLine / 3) * cubeHalf * 0.88;
-        }
-        lz = layerZ + (rand() - 0.5) * 0.01;
-        lum = 0.36 + rand() * 0.38;
-      } else {
-        // Fine orbiting structural vector arcs around the lattice
-        const ang = rand() * Math.PI * 2;
-        const r = cubeHalf * (1.12 + rand() * 0.25);
-        lx = Math.cos(ang) * r;
-        ly = Math.sin(ang) * r * 0.62;
-        lz = Math.sin(ang * 2.0) * 0.12;
-        lum = 0.3 + rand() * 0.28;
-      }
-
-      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.42, -0.56, 0.24);
-      const p3 = cursor * 3;
-      rawPos[p3] = cx + rx;
-      rawPos[p3 + 1] = cy + ry;
-      rawPos[p3 + 2] = cz + rz;
-
-      const p4 = cursor * 4;
-      rawMeta[p4] = lum;
-      rawMeta[p4 + 1] = 0.72 + rand() * 0.38;
-      rawMeta[p4 + 2] = 0.25;
-      rawMeta[p4 + 3] = 0.62;
-      cursor++;
-    }
-  }
-
-  // 2. Cluster 2 — Artificial Intelligence (Synaptic Orbital Web & Dense Core)
-  // Positioned upper-right: (1.06, 0.42, -0.26)
-  {
-    const cx = 1.06;
-    const cy = 0.42;
-    const cz = -0.26;
-    const ringTilts = [
-      [0.3, 0.2, 0.1],
-      [-0.7, 0.9, 0.4],
-      [1.1, -0.5, -0.6],
-      [0.15, -1.2, 0.85],
-      [-1.0, -0.4, 1.1],
-      [0.85, 0.85, -0.9],
+    const gyroTilts = [
+      [0.36, 0.22, -0.18],
+      [-0.64, 0.85, 0.32],
+      [1.04, -0.45, 0.72],
     ];
-
-    for (let i = 0; i < cAi; i++) {
+    for (let i = 0; i < cSun; i++) {
       let x = 0;
       let y = 0;
       let z = 0;
       let lum = 0.7;
+      let sizeScale = 0.8;
 
       const mode = rand();
-      if (mode < 0.28) {
-        // Dense luminous cognitive core knot
+      if (mode < 0.34) {
+        // Dense structured crystalline compute core (concentric geodesic shells)
+        const shell = rand() < 0.45 ? 0.08 : 0.16;
         const theta = rand() * Math.PI * 2;
         const phi = Math.acos(2 * rand() - 1);
-        const r = Math.pow(rand(), 0.7) * 0.17;
-        x = r * Math.sin(phi) * Math.cos(theta);
-        y = r * Math.sin(phi) * Math.sin(theta);
-        z = r * Math.cos(phi);
-        lum = 0.68 + (1 - r / 0.17) * 0.32;
+        const quantPhi = Math.round(phi * 6) / 6;
+        const useLattice = rand() < 0.55;
+        const p = useLattice ? quantPhi : phi;
+        const r = shell * (0.85 + 0.15 * rand());
+        x = r * Math.sin(p) * Math.cos(theta);
+        y = r * Math.cos(p);
+        z = r * Math.sin(p) * Math.sin(theta);
+        lum = shell < 0.1 ? 0.86 + 0.14 * rand() : 0.58 + 0.34 * rand();
+        sizeScale = shell < 0.1 ? 1.05 : 0.82;
       } else if (mode < 0.78) {
-        // Multi-axis intersecting synaptic rings
-        const ring = ringTilts[Math.floor(rand() * ringTilts.length)];
+        // 3 precision concentric gyroscopic computational rings
+        const gIdx = Math.floor(rand() * gyroTilts.length);
         const t = rand() * Math.PI * 2;
-        const rad = 0.24 + (Math.floor(rand() * 3) * 0.085);
-        const wave = 1 + 0.08 * Math.sin(t * 3 + ring[0]);
-        const lx = Math.cos(t) * rad * wave + (rand() - 0.5) * 0.014;
-        const ly = Math.sin(t) * rad * 0.78 * wave + (rand() - 0.5) * 0.014;
-        const lz = Math.sin(t * 2) * 0.06 + (rand() - 0.5) * 0.014;
-        [x, y, z] = rotate3D(lx, ly, lz, ring[0], ring[1], ring[2]);
-        lum = 0.48 + rand() * 0.44;
+        const r = 0.22 + gIdx * 0.058 + (rand() - 0.5) * 0.008;
+        const tick = Math.pow(0.5 + 0.5 * Math.cos(t * 16), 3);
+        const [rx, ry, rz] = rotate3D(
+          Math.cos(t) * r,
+          (rand() - 0.5) * 0.006,
+          Math.sin(t) * r,
+          gyroTilts[gIdx][0],
+          gyroTilts[gIdx][1],
+          gyroTilts[gIdx][2]
+        );
+        x = rx;
+        y = ry;
+        z = rz;
+        lum = 0.46 + 0.48 * tick * (0.7 + 0.3 * rand());
+        sizeScale = 0.68 + 0.38 * tick;
       } else {
-        // Radiating synaptic axons to peripheral inference nodes
-        const nodeIdx = Math.floor(rand() * 14);
-        const nPhi = Math.acos(1 - (2 * (nodeIdx + 0.5)) / 14);
-        const nTheta = Math.PI * (1 + Math.sqrt(5)) * nodeIdx;
-        const nr = 0.41;
-        const nx = nr * Math.sin(nPhi) * Math.cos(nTheta);
-        const ny = nr * Math.sin(nPhi) * Math.sin(nTheta);
-        const nz = nr * Math.cos(nPhi);
+        // Fine radial telemetry flare lines extending softly to equatorial corona
+        const rayIdx = Math.floor(rand() * 18);
+        const az = (rayIdx / 18) * Math.PI * 2 + (rand() - 0.5) * 0.015;
+        const el = ((rayIdx % 3) - 1) * 0.28;
+        const u = 0.14 + Math.pow(rand(), 1.2) * 0.28;
+        x = Math.cos(az) * Math.cos(el) * u;
+        y = Math.sin(el) * u;
+        z = Math.sin(az) * Math.cos(el) * u;
+        lum = Math.max(0.18, (1.0 - (u - 0.14) / 0.28) * 0.72);
+        sizeScale = 0.56 + 0.30 * (1.0 - u / 0.42);
+      }
+
+      const p3 = cursor * 3;
+      rawPos[p3] = x;
+      rawPos[p3 + 1] = y;
+      rawPos[p3 + 2] = z;
+
+      const p4 = cursor * 4;
+      rawMeta[p4] = lum;
+      rawMeta[p4 + 1] = sizeScale;
+      rawMeta[p4 + 2] = 0.25;
+      rawMeta[p4 + 3] = 0.2;
+      cursor++;
+    }
+  }
+
+  // Helper to write each orbiting body directly at its elliptical epoch coordinate
+  const emitOrbiterParticle = (
+    orbIdx: number,
+    lx: number,
+    ly: number,
+    lz: number,
+    lum: number,
+    sizeScale: number
+  ) => {
+    const orb = orbits[orbIdx];
+    const rxE = orb.r * (1.0 + orb.ecc * 0.5);
+    const rzE = orb.r * (1.0 - orb.ecc * 0.5);
+    const [bx, by, bz] = rotate3D(
+      Math.cos(orb.az) * rxE,
+      0,
+      Math.sin(orb.az) * rzE,
+      orb.tiltX,
+      0,
+      orb.tiltZ
+    );
+
+    const p3 = cursor * 3;
+    rawPos[p3] = bx + lx;
+    rawPos[p3 + 1] = by + ly;
+    rawPos[p3 + 2] = bz + lz;
+
+    const p4 = cursor * 4;
+    rawMeta[p4] = Math.min(1, lum);
+    rawMeta[p4 + 1] = sizeScale;
+    rawMeta[p4 + 2] = orb.id;
+    rawMeta[p4 + 3] = (orbIdx + 1) / orbits.length;
+    cursor++;
+  };
+
+  // 2. Orbit 1 — Silicon & Systems Chip Satellite (clusterId = 0.40)
+  for (let i = 0; i < cOrbit1; i++) {
+    const s = 0.13;
+    let lx = 0;
+    let ly = 0;
+    let lz = 0;
+    let lum = 0.65;
+    let sizeScale = 0.78;
+    const mode = rand();
+    if (mode < 0.55) {
+      // Twin stacked micro-die wafer planes + etched 5x5 orthogonal traces
+      const deckY = rand() < 0.5 ? -0.028 : 0.028;
+      const line = Math.floor(rand() * 5) - 2;
+      const u = (rand() * 2 - 1) * s;
+      if (rand() < 0.5) {
+        lx = (line / 2) * s * 0.85;
+        lz = u;
+      } else {
+        lx = u;
+        lz = (line / 2) * s * 0.85;
+      }
+      ly = deckY + (rand() - 0.5) * 0.004;
+      lum = 0.54 + 0.38 * rand();
+      sizeScale = 0.74;
+    } else if (mode < 0.85) {
+      // Crisp outer pin/frame lattice edges
+      const axis = Math.floor(rand() * 2);
+      const u = (rand() * 2 - 1) * s * 1.1;
+      const edge = (rand() < 0.5 ? -1 : 1) * s * 1.1;
+      lx = axis === 0 ? u : edge;
+      lz = axis === 0 ? edge : u;
+      ly = (rand() - 0.5) * 0.065;
+      lum = 0.72 + 0.25 * rand();
+      sizeScale = 0.86;
+    } else {
+      // Precision satellite micro-ring
+      const a = rand() * Math.PI * 2;
+      lx = Math.cos(a) * 0.21;
+      lz = Math.sin(a) * 0.21;
+      ly = Math.sin(a * 2) * 0.025;
+      lum = 0.42 + 0.28 * rand();
+      sizeScale = 0.58;
+    }
+    const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.35, 0.42, -0.22);
+    emitOrbiterParticle(0, rx, ry, rz, lum, sizeScale);
+  }
+
+  // 3. Orbit 2 — AI Cognitive Neural Cluster (clusterId = 0.56)
+  {
+    const ringAxes = [
+      [0.45, 0.3, -0.2],
+      [-0.85, 0.6, 0.4],
+      [0.2, -1.1, 0.75],
+    ];
+    for (let i = 0; i < cOrbit2; i++) {
+      let x = 0;
+      let y = 0;
+      let z = 0;
+      let lum = 0.7;
+      let sizeScale = 0.8;
+      const mode = rand();
+      if (mode < 0.32) {
+        // Compact bright inference core
+        const th = rand() * Math.PI * 2;
+        const ph = Math.acos(2 * rand() - 1);
+        const r = Math.pow(rand(), 0.65) * 0.085;
+        x = r * Math.sin(ph) * Math.cos(th);
+        y = r * Math.cos(ph);
+        z = r * Math.sin(ph) * Math.sin(th);
+        lum = 0.75 + (1 - r / 0.085) * 0.25;
+        sizeScale = 0.94;
+      } else if (mode < 0.78) {
+        // Intersecting fine tensor halo rings
+        const ax = ringAxes[Math.floor(rand() * ringAxes.length)];
+        const a = rand() * Math.PI * 2;
+        const rad = 0.14 + (Math.floor(rand() * 2) * 0.048);
+        [x, y, z] = rotate3D(
+          Math.cos(a) * rad,
+          (rand() - 0.5) * 0.006,
+          Math.sin(a) * rad,
+          ax[0],
+          ax[1],
+          ax[2]
+        );
+        lum = 0.54 + 0.38 * rand();
+        sizeScale = 0.72;
+      } else {
+        // 10 crisp synaptic satellite vectors
+        const nIdx = Math.floor(rand() * 10);
+        const ph = Math.acos(1 - (2 * (nIdx + 0.5)) / 10);
+        const th = Math.PI * (1 + Math.sqrt(5)) * nIdx;
         const u = rand();
-        const bend = Math.sin(u * Math.PI) * 0.05;
-        x = nx * u + bend * Math.cos(nTheta) + (rand() - 0.5) * 0.01;
-        y = ny * u + bend * Math.sin(nPhi) + (rand() - 0.5) * 0.01;
-        z = nz * u + (rand() - 0.5) * 0.01;
-        lum = 0.34 + u * 0.46;
+        const rad = 0.22 * u;
+        x = rad * Math.sin(ph) * Math.cos(th);
+        y = rad * Math.cos(ph);
+        z = rad * Math.sin(ph) * Math.sin(th);
+        lum = 0.35 + 0.60 * Math.pow(u, 1.5);
+        sizeScale = u > 0.88 ? 1.05 : 0.6;
       }
-
-      const p3 = cursor * 3;
-      rawPos[p3] = cx + x;
-      rawPos[p3 + 1] = cy + y;
-      rawPos[p3 + 2] = cz + z;
-
-      const p4 = cursor * 4;
-      rawMeta[p4] = lum;
-      rawMeta[p4 + 1] = 0.74 + rand() * 0.36;
-      rawMeta[p4 + 2] = 0.5;
-      rawMeta[p4 + 3] = 0.5;
-      cursor++;
+      emitOrbiterParticle(1, x, y, z, lum, sizeScale);
     }
   }
 
-  // 3. Cluster 3 — Emerging Technologies (Kinetic Double-Helix & Wave Surface)
-  // Positioned lower-right foreground: (0.94, -0.44, 0.42)
-  {
-    const cx = 0.94;
-    const cy = -0.44;
-    const cz = 0.42;
+  // 4. Orbit 3 — Modular Software Stack & Node Discs (clusterId = 0.72)
+  for (let i = 0; i < cOrbit3; i++) {
+    let lx = 0;
+    let ly = 0;
+    let lz = 0;
+    let lum = 0.65;
+    let sizeScale = 0.76;
+    const mode = rand();
+    if (mode < 0.68) {
+      // 4 tiered octagonal architecture discs separated vertically
+      const tier = Math.floor(rand() * 4);
+      const yBase = (tier - 1.5) * 0.052;
+      const radBase = 0.17 - Math.abs(tier - 1.5) * 0.025;
+      const ringBias = rand() < 0.65 ? radBase : radBase * Math.sqrt(rand());
+      const a = rand() * Math.PI * 2;
+      // Subtle octagonal chamfer modulation
+      const snapA = Math.cos(a * 4) * 0.06;
+      const r = ringBias * (0.94 + snapA);
+      lx = Math.cos(a) * r;
+      lz = Math.sin(a) * r;
+      ly = yBase + (rand() - 0.5) * 0.004;
+      const rim = ringBias / radBase;
+      lum = 0.36 + 0.56 * Math.pow(rim, 1.8);
+      sizeScale = 0.62 + 0.36 * rim;
+    } else {
+      // 6 vertical modular compute columns joining layers
+      const col = Math.floor(rand() * 6);
+      const a = (col / 6) * Math.PI * 2 + 0.2;
+      lx = Math.cos(a) * 0.125 + (rand() - 0.5) * 0.005;
+      lz = Math.sin(a) * 0.125 + (rand() - 0.5) * 0.005;
+      ly = (rand() - 0.5) * 0.175;
+      lum = 0.56 + 0.36 * rand();
+      sizeScale = 0.74;
+    }
+    const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.24, -0.32, 0.14);
+    emitOrbiterParticle(2, rx, ry, rz, lum, sizeScale);
+  }
 
-    for (let i = 0; i < cEmerging; i++) {
+  // 5. Orbit 4 — Signal & Data Harmonic Ring Resonator (clusterId = 0.86)
+  for (let i = 0; i < cOrbit4; i++) {
+    let lx = 0;
+    let ly = 0;
+    let lz = 0;
+    let lum = 0.64;
+    let sizeScale = 0.76;
+    const ring = Math.floor(rand() * 3);
+    const a = rand() * Math.PI * 2;
+    if (rand() < 0.78) {
+      const r = 0.12 + ring * 0.055;
+      const harmonic = 0.022 * Math.sin(a * (4 + ring * 2) + ring);
+      lx = Math.cos(a) * r;
+      lz = Math.sin(a) * r;
+      ly = harmonic + (rand() - 0.5) * 0.005;
+      lum = 0.48 + 0.44 * (0.5 + 0.5 * Math.cos(a * 6));
+      sizeScale = 0.68 + 0.26 * (1 - ring * 0.2);
+    } else {
+      // Dense central signal emitter node
+      const r = Math.pow(rand(), 0.8) * 0.055;
+      const ph = Math.acos(2 * rand() - 1);
+      lx = r * Math.sin(ph) * Math.cos(a);
+      ly = r * Math.cos(ph);
+      lz = r * Math.sin(ph) * Math.sin(a);
+      lum = 0.78 + 0.22 * rand();
+      sizeScale = 0.96;
+    }
+    const [rx, ry, rz] = rotate3D(lx, ly, lz, -0.34, 0.28, 0.26);
+    emitOrbiterParticle(3, rx, ry, rz, lum, sizeScale);
+  }
+
+  // 6. Orbit 5 — Product & Frontier Geodesic Core (clusterId = 1.00)
+  {
+    const verts: [number, number, number][] = [
+      [0, 0.17, 0],
+      [0, -0.17, 0],
+      [0.16, 0, 0],
+      [-0.16, 0, 0],
+      [0, 0, 0.16],
+      [0, 0, -0.16],
+    ];
+    const edges: [number, number][] = [
+      [0, 2], [0, 3], [0, 4], [0, 5],
+      [1, 2], [1, 3], [1, 4], [1, 5],
+      [2, 4], [4, 3], [3, 5], [5, 2],
+    ];
+    for (let i = 0; i < cOrbit5; i++) {
       let lx = 0;
       let ly = 0;
       let lz = 0;
-      let lum = 0.6;
-
+      let lum = 0.68;
+      let sizeScale = 0.8;
       const mode = rand();
-      if (mode < 0.62) {
-        // Intertwined triple-ribbon parametric torus-helix
-        const strand = Math.floor(rand() * 3);
-        const u = (rand() * 2 - 1) * Math.PI * 1.15;
-        const rad = 0.28 + 0.07 * Math.cos(u * 2.0);
-        const phase = (strand * Math.PI * 2) / 3;
-        lx = u * 0.145 + (rand() - 0.5) * 0.012;
-        ly = Math.sin(u * 2.2 + phase) * rad * 0.75 + (rand() - 0.5) * 0.012;
-        lz = Math.cos(u * 2.2 + phase) * rad * 0.75 + (rand() - 0.5) * 0.012;
-        lum = 0.52 + 0.42 * (0.5 + 0.5 * Math.cos(u * 1.4));
+      if (mode < 0.56) {
+        // Faceted octahedron crystal lattice edges + nested inner prism
+        const scale = rand() < 0.7 ? 1.0 : 0.56;
+        const edge = edges[Math.floor(rand() * edges.length)];
+        const v0 = verts[edge[0]];
+        const v1 = verts[edge[1]];
+        const t = rand();
+        lx = (v0[0] + (v1[0] - v0[0]) * t) * scale + (rand() - 0.5) * 0.005;
+        ly = (v0[1] + (v1[1] - v0[1]) * t) * scale + (rand() - 0.5) * 0.005;
+        lz = (v0[2] + (v1[2] - v0[2]) * t) * scale + (rand() - 0.5) * 0.005;
+        lum = 0.62 + 0.34 * Math.abs(t - 0.5) * 2.0;
+        sizeScale = scale > 0.8 ? 0.84 : 0.7;
       } else {
-        // Delicate wave-interference parametric lattice
-        const gx = (rand() * 2 - 1) * 0.42;
-        const line = (Math.floor(rand() * 9) - 4) * 0.08;
-        const gy = Math.sin(gx * 7.5 + line * 6.0) * 0.085 + line * 0.35;
-        const gz = Math.cos(gx * 6.0 - line * 5.0) * 0.16;
-        lx = gx;
-        ly = gy + (rand() - 0.5) * 0.008;
-        lz = gz + (rand() - 0.5) * 0.008;
-        lum = 0.36 + rand() * 0.42;
+        // Counter-tilted precision gimbal rings framing the crystal
+        const r = rand() < 0.5 ? 0.21 : 0.25;
+        const a = rand() * Math.PI * 2;
+        const rx = r < 0.23 ? 0.45 : -0.45;
+        const rz = r < 0.23 ? -0.35 : 0.35;
+        [lx, ly, lz] = rotate3D(Math.cos(a) * r, 0, Math.sin(a) * r, rx, 0, rz);
+        lum = 0.44 + 0.36 * rand();
+        sizeScale = 0.64;
       }
-
-      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.28, -0.44, 0.38);
-      const p3 = cursor * 3;
-      rawPos[p3] = cx + rx;
-      rawPos[p3 + 1] = cy + ry;
-      rawPos[p3 + 2] = cz + rz;
-
-      const p4 = cursor * 4;
-      rawMeta[p4] = lum;
-      rawMeta[p4 + 1] = 0.72 + rand() * 0.38;
-      rawMeta[p4 + 2] = 0.75;
-      rawMeta[p4 + 3] = 0.78;
-      cursor++;
+      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.28, -0.42, 0.16);
+      emitOrbiterParticle(4, rx, ry, rz, lum, sizeScale);
     }
   }
 
-  // 4. Cluster 4 — Product Imagination (Unfolding Kinetic Parabolic Ribbons & Core)
-  // Positioned lower-mid center: (-0.08, -0.26, 0.16) keeping lower-left free for text
-  {
-    const cx = -0.08;
-    const cy = -0.26;
-    const cz = 0.16;
-    const shellCount = 6;
-
-    for (let i = 0; i < cProduct; i++) {
-      let lx = 0;
-      let ly = 0;
-      let lz = 0;
-      let lum = 0.62;
-
-      const mode = rand();
-      if (mode < 0.68) {
-        // Layered cantilevered hyperbolic/elliptical architectural ribbon shells
-        const sIdx = Math.floor(rand() * shellCount);
-        const u = rand() * Math.PI * 2;
-        const v = (rand() - 0.5) * 0.18;
-        const shellScale = 0.16 + sIdx * 0.044;
-        const tiltX = 0.42 * (sIdx - 2.5);
-        const tiltY = 0.52 * sIdx;
-        const twist = 0.5 * u + sIdx * 0.6;
-        const sx = Math.cos(u) * shellScale + v * Math.cos(twist) * 0.35;
-        const sy = Math.sin(u) * shellScale * 0.64 + v * Math.sin(twist) * 0.35;
-        const sz = Math.sin(u * 2.0 + sIdx) * 0.085;
-        [lx, ly, lz] = rotate3D(sx, sy, sz, tiltX, tiltY, sIdx * 0.35);
-        lx += (rand() - 0.5) * 0.008;
-        ly += (rand() - 0.5) * 0.008;
-        lz += (rand() - 0.5) * 0.008;
-        lum = 0.44 + (shellCount - sIdx) * 0.08 + (Math.abs(v) > 0.06 ? 0.14 : 0);
-      } else {
-        // Fine golden-spiral volumetric filaments radiating into a sculptural dome
-        const k = rand() * Math.PI * 5.2;
-        const growth = k / (Math.PI * 5.2);
-        const rad = 0.04 + growth * 0.38;
-        const h = (growth - 0.4) * 0.24;
-        const angOffset = Math.floor(rand() * 3) * ((Math.PI * 2) / 3);
-        lx = Math.cos(k + angOffset) * rad + (rand() - 0.5) * 0.01;
-        ly = Math.sin(k + angOffset) * rad * 0.78 + h + (rand() - 0.5) * 0.01;
-        lz = Math.sin(k * 0.5 + angOffset) * 0.14 + (rand() - 0.5) * 0.01;
-        lum = 0.46 + (1 - growth * 0.45) * 0.44;
-      }
-
-      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.32, 0.28, -0.16);
-      const p3 = cursor * 3;
-      rawPos[p3] = cx + rx;
-      rawPos[p3 + 1] = cy + ry;
-      rawPos[p3 + 2] = cz + rz;
-
-      const p4 = cursor * 4;
-      rawMeta[p4] = Math.min(1, lum);
-      rawMeta[p4 + 1] = 0.7 + rand() * 0.38;
-      rawMeta[p4 + 2] = 1.0;
-      rawMeta[p4 + 3] = 0.66;
-      cursor++;
-    }
-  }
-
-  // Deterministic Fisher-Yates shuffle across particle indices so particles disperse
-  // organically across the entire Exploration universe instead of teleporting in chunks.
+  // Deterministic Fisher-Yates shuffle across particle indices for organic Mind -> Solar dispersion
   const perm = new Uint32Array(targetCount);
   for (let i = 0; i < targetCount; i++) perm[i] = i;
   for (let i = targetCount - 1; i > 0; i--) {
@@ -406,9 +478,9 @@ export function buildExplorationFormation(
   return {
     id: "exploration",
     count: targetCount,
-    aspect: 5.4 / 3.2,
-    worldWidth: 5.4,
-    worldHeight: 3.2,
+    aspect: 5.2 / 3.0,
+    worldWidth: 5.2,
+    worldHeight: 3.0,
     positions,
     meta,
   };
