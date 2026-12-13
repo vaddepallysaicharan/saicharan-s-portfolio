@@ -7,6 +7,7 @@ export default function Page() {
       mindRefSrc={
         process.env.MIND_REF_SRC ?? "/028dc0d8a715ce7272ea22074220b40f.jpg"
       }
+      narrationSrc={process.env.NARRATION_SRC}
     />
   );
 }

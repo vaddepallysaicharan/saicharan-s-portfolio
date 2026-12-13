@@ -151,13 +151,34 @@ export function samplePortraitPixels(
 
     const p4 = i * 4;
     const tone = Math.min(1, 0.14 + 0.86 * Math.pow(lum, 0.78) + 0.14 * ridge);
+    const pSeed = rand();
     rawMeta[p4] = escapeAmount > 0 ? tone * (0.45 + 0.35 * (1 - escapeAmount)) : tone;
     rawMeta[p4 + 1] =
       escapeAmount > 0
         ? 0.58 + rand() * 0.28
         : 0.74 + 0.48 * Math.pow(lum, 0.9) + 0.22 * ridge;
     rawMeta[p4 + 2] = escapeAmount;
-    rawMeta[p4 + 3] = rand();
+
+    // Smooth, overlapping anatomical formation hierarchy (0..1) using continuous radial/elliptical fields
+    // so facial regions coalesce organically with zero hard rectangular boundaries:
+    // silhouette/hair -> cheeks/nose -> eyes -> mouth -> neck/shoulders -> escaping details
+    const crownDist = Math.hypot(wx / 0.62, (wy - 0.16) / 0.68);
+    const leftEye = Math.exp(-(((wx + 0.23) ** 2) / 0.032 + ((wy - 0.15) ** 2) / 0.018));
+    const rightEye = Math.exp(-(((wx - 0.23) ** 2) / 0.032 + ((wy - 0.15) ** 2) / 0.018));
+    const mouthRegion = Math.exp(-((wx ** 2) / 0.042 + ((wy + 0.14) ** 2) / 0.022));
+    const shoulderBlend = smoothstep(-0.14, -0.72, wy);
+    const rimBias = broad < 0.16 && wy > -0.22 ? (0.16 - broad) / 0.16 : 0;
+
+    let hierarchy = 0.28 + 0.14 * Math.max(0, 1 - crownDist * 0.65);
+    hierarchy -= 0.18 * rimBias;
+    hierarchy -= 0.1 * smoothstep(0.24, 0.68, wy);
+    hierarchy += 0.14 * Math.max(leftEye, rightEye);
+    hierarchy += 0.2 * mouthRegion;
+    hierarchy += 0.34 * shoulderBlend;
+    if (escapeAmount > 0) {
+      hierarchy = 0.82 + 0.12 * escapeAmount;
+    }
+    rawMeta[p4 + 3] = Math.max(0, Math.min(1, hierarchy + (pSeed - 0.5) * 0.24));
 
     order[i] = i;
   }

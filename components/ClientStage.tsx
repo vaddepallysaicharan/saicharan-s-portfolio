@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   prefersReducedMotion,
   probeWebGL,
@@ -8,13 +8,16 @@ import {
 } from "../lib/deviceTier";
 import type { QualityTier, SceneFormationsBundle } from "../lib/formationTypes";
 import { loadSceneFormations } from "../lib/loadSceneFormations";
+import { buildVoidFormation } from "../lib/voidBuilder";
+import { IntroOverlay } from "./IntroOverlay";
 import { MindTypography } from "./MindTypography";
-import { phaseAtProgress, PortraitScene } from "./PortraitScene";
+import { PortraitScene } from "./PortraitScene";
 import { WebGLFallback } from "./WebGLFallback";
 
 export interface ClientStageProps {
   portraitSrc: string;
   mindRefSrc: string;
+  narrationSrc?: string;
 }
 
 function readNormalizedScroll(): number {
@@ -34,9 +37,16 @@ function readNormalizedScroll(): number {
   return Math.max(0, Math.min(1, window.scrollY / maxScroll));
 }
 
+function readSkipParam(): boolean {
+  if (typeof window === "undefined") return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("skipIntro") === "1" || params.has("progress");
+}
+
 export default function ClientStage({
   portraitSrc,
   mindRefSrc,
+  narrationSrc,
 }: ClientStageProps) {
   const [tier] = useState<QualityTier>(() =>
     selectQualityTier(window.innerWidth, window.location.search)
@@ -49,10 +59,29 @@ export default function ClientStage({
     if (params.get("fallback") === "canvas2d") return true;
     return !probeWebGL().webgl;
   });
+  const [introCompleted, setIntroCompleted] = useState<boolean>(() =>
+    readSkipParam()
+  );
   const [bundle, setBundle] = useState<SceneFormationsBundle | null>(null);
 
+  const voidFormation = useMemo(
+    () => buildVoidFormation(tier.particleCount),
+    [tier.particleCount]
+  );
+
+  const skipRequestedRef = useRef<boolean>(readSkipParam());
+  const introTimeSharedRef = useRef<number>(readSkipParam() ? 12 : 0);
   const targetProgressRef = useRef<number>(readNormalizedScroll());
+  const introOverlayRef = useRef<HTMLDivElement | null>(null);
   const typographyRef = useRef<HTMLDivElement | null>(null);
+
+  const handleSkipIntro = useCallback(() => {
+    skipRequestedRef.current = true;
+  }, []);
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroCompleted(true);
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -67,6 +96,10 @@ export default function ClientStage({
     window.addEventListener("resize", onScroll, { passive: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !skipRequestedRef.current) {
+        skipRequestedRef.current = true;
+        return;
+      }
       const step = window.innerHeight * 0.45;
       if (e.key === "ArrowDown" || e.key === "PageDown") {
         e.preventDefault();
@@ -120,62 +153,52 @@ export default function ClientStage({
     };
   }, [portraitSrc, mindRefSrc, tier]);
 
-  useEffect(() => {
-    if (useFallback && bundle) {
-      const updateFallbackPerf = () => {
-        const p = targetProgressRef.current;
-        window.__BTC_PERF__ = {
-          backend: "canvas2d",
-          tier: tier.name,
-          particleCount: bundle.portrait.count,
-          filamentSegments: bundle.filaments.segmentCount,
-          drawCalls: 1,
-          dpr: Math.min(window.devicePixelRatio || 1, 1.5),
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-          fps: 0,
-          avgFrameMs: 0,
-          p95FrameMs: 0,
-          framesMeasured: 1,
-          emergence: 1,
-          scrollProgress: Number(p.toFixed(3)),
-          phase: phaseAtProgress(p),
-          reducedMotion,
-        };
-      };
-      updateFallbackPerf();
-      window.addEventListener("scroll", updateFallbackPerf, { passive: true });
-      return () => window.removeEventListener("scroll", updateFallbackPerf);
-    }
-  }, [useFallback, bundle, tier, reducedMotion]);
-
   return (
     <div className="scroll-runway">
       <main
         className="stage"
         tabIndex={0}
-        aria-label="Beyond the Code: Portrait emergence into The Mind"
+        aria-label="Beyond the Code: Origin and The Mind"
       >
         <p className="sr-only">
-          Scroll to transition from Scene 1 (particle portrait of Saicharan) into Scene 2 (The Mind).
+          Cinematic introduction of Saicharan emerging from space particles, transitioning on scroll into The Mind.
         </p>
-        {bundle && !useFallback && (
+        {!useFallback && (
           <PortraitScene
+            voidFormation={voidFormation}
             bundle={bundle}
             tier={tier}
             reducedMotion={reducedMotion}
+            introCompleted={introCompleted}
+            introTimeSharedRef={introTimeSharedRef}
+            skipRequestedRef={skipRequestedRef}
             targetProgressRef={targetProgressRef}
+            introOverlayRef={introOverlayRef}
             typographyRef={typographyRef}
+            onIntroComplete={handleIntroComplete}
             onWebGLFailure={() => setUseFallback(true)}
           />
         )}
         {useFallback && (
           <WebGLFallback
+            voidFormation={voidFormation}
             bundle={bundle}
             reducedMotion={reducedMotion}
+            introCompleted={introCompleted}
+            introTimeSharedRef={introTimeSharedRef}
+            skipRequestedRef={skipRequestedRef}
             targetProgressRef={targetProgressRef}
+            introOverlayRef={introOverlayRef}
             typographyRef={typographyRef}
+            onIntroComplete={handleIntroComplete}
           />
         )}
+        <IntroOverlay
+          containerRef={introOverlayRef}
+          introCompleted={introCompleted}
+          narrationSrc={narrationSrc}
+          onSkip={handleSkipIntro}
+        />
         <MindTypography containerRef={typographyRef} />
       </main>
     </div>

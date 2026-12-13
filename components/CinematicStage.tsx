@@ -14,8 +14,19 @@ const ClientStage = dynamic(() => import("./ClientStage"), {
 export interface CinematicStageProps {
   portraitSrc: string;
   mindRefSrc: string;
+  narrationSrc?: string;
 }
 
-export function CinematicStage({ portraitSrc, mindRefSrc }: CinematicStageProps) {
-  return <ClientStage portraitSrc={portraitSrc} mindRefSrc={mindRefSrc} />;
+export function CinematicStage({
+  portraitSrc,
+  mindRefSrc,
+  narrationSrc,
+}: CinematicStageProps) {
+  return (
+    <ClientStage
+      portraitSrc={portraitSrc}
+      mindRefSrc={mindRefSrc}
+      narrationSrc={narrationSrc}
+    />
+  );
 }

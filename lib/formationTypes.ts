@@ -11,10 +11,9 @@ export interface ParticleFormation {
   readonly positions: Float32Array;
   /**
    * Per-particle metadata (length = count * 4):
-   * [0] luminance (0..1 silver-white intensity)
-   * [1] sizeScale (relative point size multiplier)
-   * [2] roleWeight (Scene 1: >0 escaping silhouette; Scene 2: 0..1 coreWeight)
-   * [3] seed (deterministic 0..1 phase/delay value)
+   * - Void:     [voidLum, voidSize, depthFactor, seed]
+   * - Portrait: [luminance, sizeScale, escapeWeight, hierarchy]
+   * - Mind:     [luminance, sizeScale, coreWeight, arcU]
    */
   readonly meta: Float32Array;
 }
@@ -38,6 +37,13 @@ export interface SceneFormationsBundle {
   readonly mind: ParticleFormation;
   readonly filaments: NeuralFilamentData;
 }
+
+export type IntroPhase =
+  | "void"
+  | "introduction"
+  | "convergence"
+  | "formation"
+  | "revealed";
 
 export type Scene2Phase =
   | "portrait-hold"
