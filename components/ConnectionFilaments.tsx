@@ -14,6 +14,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { CinematicController } from "../lib/cinematicController";
+import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
 import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface ConnectionFilamentsProps {
@@ -21,6 +22,8 @@ export interface ConnectionFilamentsProps {
   controller: CinematicController;
   reducedMotion: boolean;
 }
+
+const f = (n: number) => n.toFixed(3);
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec4 aConnFilamentMeta;
@@ -37,11 +40,11 @@ void main() {
   float flowU = aConnFilamentMeta.z;
   float curveSeed = aConnFilamentMeta.w;
 
-  // Map revealOrder [0..1] cleanly across Scene 4 and yield smoothly into Scene 5 Creation:
-  float edgeStart = mix(74.4, 87.8, revealOrder);
-  float edgeEnd   = edgeStart + mix(2.2, 2.0, revealOrder);
+  // Map revealOrder [0..1] cleanly across Scene 4 Connection and yield into Scene 5 Creation:
+  float edgeStart = mix(${f(TIMELINE_MARKERS.connectionRealizationStart + 0.35)}, ${f(TIMELINE_MARKERS.connectionPurposeStart + 1.05)}, revealOrder);
+  float edgeEnd   = edgeStart + mix(2.1, 1.85, revealOrder);
   float grow = smoothstep(edgeStart, edgeEnd, uTimeline);
-  float fadeToCreate = 1.0 - smoothstep(93.8, 100.2, uTimeline);
+  float fadeToCreate = 1.0 - smoothstep(${f(TIMELINE_MARKERS.creationExperimentsStart + 0.7)}, ${f(TIMELINE_MARKERS.creationLearnIterateStart + 1.4)}, uTimeline);
   float tipMask = smoothstep(flowU - 0.10, flowU + 0.02, grow);
 
   if (grow * fadeToCreate <= 0.002) {
@@ -50,7 +53,7 @@ void main() {
     return;
   }
 
-  float purposeBoost = smoothstep(86.2, 91.5, uTimeline);
+  float purposeBoost = smoothstep(${f(TIMELINE_MARKERS.connectionPurposeStart - 0.2)}, ${f(TIMELINE_MARKERS.creationExperimentsStart - 0.8)}, uTimeline);
   float isConvergence = smoothstep(0.66, 0.90, revealOrder);
 
   // Subtle organic neural sway so pathways feel alive without mesh wobble

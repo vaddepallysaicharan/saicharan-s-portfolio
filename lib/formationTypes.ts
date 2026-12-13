@@ -110,8 +110,21 @@ export interface DialogueCue {
   readonly text: string;
   readonly startSec: number;
   readonly endSec: number;
+  readonly origAudioStartSec: number;
+  readonly origAudioEndSec: number;
+  readonly typingEndSec: number;
+  readonly holdEndSec: number;
   readonly placementMode: TextPlacementMode;
   readonly provisional: boolean;
+}
+
+export interface SilentIntervalSpec {
+  readonly id: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly durationSec: number;
+  readonly origAnchorSec: number;
+  readonly purpose: string;
 }
 
 export type QualityTierName = "mobile" | "desktop-standard" | "desktop-high";

@@ -122,6 +122,16 @@ export function PortfolioShell({
             </a>
 
             <a
+              href={contactMeta.linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="portfolio-footer-link"
+              aria-label="LinkedIn profile (opens in new tab)"
+            >
+              LinkedIn
+            </a>
+
+            <a
               href={contactMeta.githubUrl}
               target="_blank"
               rel="noopener noreferrer"

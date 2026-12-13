@@ -12,6 +12,7 @@ export interface PersonalInfo {
   readonly roleSummary: string;
   readonly location: string;
   readonly githubUrl: string;
+  readonly linkedinUrl: string;
 }
 
 export interface HeroAction {
@@ -26,6 +27,7 @@ export interface HeroContent {
   readonly statement: string;
   readonly primaryAction: HeroAction;
   readonly secondaryAction: HeroAction;
+  readonly socialProfiles: readonly SocialLinkRecord[];
 }
 
 export interface AboutContent {
@@ -45,6 +47,8 @@ export type TechCategoryId =
   | "backend"
   | "databases"
   | "ai-apis"
+  | "ai-dev"
+  | "automation"
   | "tools";
 
 export type TechBasis = "core-skill" | "project-usage" | "core-and-project";
@@ -52,6 +56,7 @@ export type TechBasis = "core-skill" | "project-usage" | "core-and-project";
 export type TechShapeKind =
   | "python-helix"
   | "js-logic-arcs"
+  | "java-architecture"
   | "html-strata"
   | "css-grid-layers"
   | "nextjs-bridge"
@@ -65,8 +70,11 @@ export type TechShapeKind =
   | "turso-edge"
   | "gemini-neural"
   | "tavily-branches"
-  | "github-tree"
-  | "antigravity-triad";
+  | "codex-syntax-matrix"
+  | "claude-reasoning-web"
+  | "antigravity-triad"
+  | "n8n-workflow-graph"
+  | "github-tree";
 
 export interface TechCategoryMeta {
   readonly id: TechCategoryId;
@@ -291,6 +299,8 @@ export interface ContactSectionContent {
   readonly location: string;
   readonly githubUrl: string;
   readonly githubLabel: string;
+  readonly linkedinUrl: string;
+  readonly linkedinLabel: string;
   readonly optionalSocials: readonly SocialLinkRecord[];
   readonly closingStatement: string;
   readonly copyrightName: string;
@@ -486,6 +496,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       "Computer Science & Design Student | Aspiring Software Developer | AI & Web Project Builder",
     location: "Hyderabad, Telangana, India",
     githubUrl: "https://github.com/vaddepallysaicharan",
+    linkedinUrl: "https://www.linkedin.com/in/saicharan-vaddepally-1a0a0739a/",
   },
   hero: {
     eyebrow: "Developer Portfolio",
@@ -502,6 +513,18 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       label: "Get in Touch",
       href: "#contact",
     },
+    socialProfiles: [
+      {
+        platform: "LinkedIn",
+        label: "LinkedIn",
+        href: "https://www.linkedin.com/in/saicharan-vaddepally-1a0a0739a/",
+      },
+      {
+        platform: "GitHub",
+        label: "GitHub",
+        href: "https://github.com/vaddepallysaicharan",
+      },
+    ],
   },
   navigation: [
     { id: "home", label: "Home", href: "#home" },
@@ -544,7 +567,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         filterLabel: "Languages",
         groupCode: "A",
         title: "Programming Languages",
-        orbitRadius: 0.94,
+        orbitRadius: 0.86,
         orbitSpeed: 0.044,
       },
       {
@@ -552,7 +575,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         filterLabel: "Frontend",
         groupCode: "B",
         title: "Frontend and Web Development",
-        orbitRadius: 1.42,
+        orbitRadius: 1.28,
         orbitSpeed: 0.034,
       },
       {
@@ -560,7 +583,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         filterLabel: "Backend",
         groupCode: "C",
         title: "Backend Development",
-        orbitRadius: 1.88,
+        orbitRadius: 1.66,
         orbitSpeed: 0.027,
       },
       {
@@ -568,7 +591,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         filterLabel: "Databases",
         groupCode: "D",
         title: "Databases and Data Platforms",
-        orbitRadius: 2.32,
+        orbitRadius: 2.04,
         orbitSpeed: 0.022,
       },
       {
@@ -576,16 +599,32 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         filterLabel: "AI & APIs",
         groupCode: "E",
         title: "Artificial Intelligence and APIs",
-        orbitRadius: 2.72,
+        orbitRadius: 2.40,
         orbitSpeed: 0.018,
+      },
+      {
+        id: "ai-dev",
+        filterLabel: "AI Dev",
+        groupCode: "F",
+        title: "AI-Assisted Development",
+        orbitRadius: 2.74,
+        orbitSpeed: 0.015,
+      },
+      {
+        id: "automation",
+        filterLabel: "Automation",
+        groupCode: "G",
+        title: "Workflow Automation",
+        orbitRadius: 3.05,
+        orbitSpeed: 0.013,
       },
       {
         id: "tools",
         filterLabel: "Tools",
-        groupCode: "F",
-        title: "Development Tools",
-        orbitRadius: 3.10,
-        orbitSpeed: 0.014,
+        groupCode: "H",
+        title: "Development and Collaboration",
+        orbitRadius: 3.34,
+        orbitSpeed: 0.011,
       },
     ],
     projectRelations: {
@@ -622,7 +661,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         explanation:
           "General-purpose programming language in my core toolkit for problem solving, scripting, and planned machine learning research workflows.",
         orbitIndex: 0,
-        baseAzimuthRad: 0.55,
+        baseAzimuthRad: 0.45,
         orbitEccentricity: 0.05,
         tiltX: 0.08,
         tiltZ: -0.05,
@@ -640,7 +679,25 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         explanation:
           "Primary language for interactive browser behavior, asynchronous workflows, and full-stack web application development.",
         orbitIndex: 0,
-        baseAzimuthRad: 3.69,
+        baseAzimuthRad: 2.54,
+        orbitEccentricity: 0.05,
+        tiltX: 0.08,
+        tiltZ: -0.05,
+        relatedProjectIds: [],
+      },
+      {
+        id: "java",
+        name: "Java",
+        categoryId: "languages",
+        categoryLabel: "Programming Languages",
+        basis: "core-skill",
+        basisLabel: "Core Technical Skill",
+        shapeKind: "java-architecture",
+        visualConcept: "Layered object-oriented class hierarchies",
+        explanation:
+          "Object-oriented programming language explored as part of my structured software development and computer science fundamentals.",
+        orbitIndex: 0,
+        baseAzimuthRad: 4.64,
         orbitEccentricity: 0.05,
         tiltX: 0.08,
         tiltZ: -0.05,
@@ -884,41 +941,97 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
         tiltZ: 0.07,
         relatedProjectIds: ["ai-social-os"],
       },
-      // Group F — Development Tools (Orbit 5)
+      // Group F — AI-Assisted Development (Orbit 5)
+      {
+        id: "openai-codex",
+        name: "OpenAI Codex",
+        categoryId: "ai-dev",
+        categoryLabel: "AI-Assisted Development",
+        basis: "core-skill",
+        basisLabel: "AI-Assisted Development Toolset",
+        shapeKind: "codex-syntax-matrix",
+        visualConcept: "Synchronized code-generation syntax matrix",
+        explanation:
+          "AI-assisted coding environment explored to understand code generation, architectural decomposition, and interactive software iteration.",
+        orbitIndex: 5,
+        baseAzimuthRad: 0.68,
+        orbitEccentricity: 0.06,
+        tiltX: -0.08,
+        tiltZ: 0.07,
+        relatedProjectIds: [],
+      },
+      {
+        id: "claude",
+        name: "Claude",
+        categoryId: "ai-dev",
+        categoryLabel: "AI-Assisted Development",
+        basis: "core-skill",
+        basisLabel: "AI-Assisted Development Toolset",
+        shapeKind: "claude-reasoning-web",
+        visualConcept: "Interconnected reasoning and problem-solving web",
+        explanation:
+          "AI assistant explored for technical reasoning, problem breakdown, architectural reflection, and code comprehension workflows.",
+        orbitIndex: 5,
+        baseAzimuthRad: 2.77,
+        orbitEccentricity: 0.06,
+        tiltX: -0.08,
+        tiltZ: 0.07,
+        relatedProjectIds: [],
+      },
+      {
+        id: "antigravity",
+        name: "Antigravity",
+        categoryId: "ai-dev",
+        categoryLabel: "AI-Assisted Development",
+        basis: "core-skill",
+        basisLabel: "AI-Assisted Development Toolset",
+        shapeKind: "antigravity-triad",
+        visualConcept: "Coordinated development workflow structures",
+        explanation:
+          "AI-assisted development environment used step by step while keeping direct focus on architecture, code clarity, and decisions.",
+        orbitIndex: 5,
+        baseAzimuthRad: 4.86,
+        orbitEccentricity: 0.06,
+        tiltX: -0.08,
+        tiltZ: 0.07,
+        relatedProjectIds: [],
+      },
+      // Group G — Workflow Automation (Orbit 6)
+      {
+        id: "n8n",
+        name: "n8n",
+        categoryId: "automation",
+        categoryLabel: "Workflow Automation",
+        basis: "core-skill",
+        basisLabel: "Workflow Automation Toolset",
+        shapeKind: "n8n-workflow-graph",
+        visualConcept: "Multi-node branching automation pipelines",
+        explanation:
+          "Visual workflow automation toolset explored to design multi-step triggers, API integrations, and branching event pipelines.",
+        orbitIndex: 6,
+        baseAzimuthRad: 1.92,
+        orbitEccentricity: 0.05,
+        tiltX: 0.06,
+        tiltZ: -0.07,
+        relatedProjectIds: [],
+      },
+      // Group H — Development and Collaboration (Orbit 7)
       {
         id: "github",
         name: "GitHub",
         categoryId: "tools",
-        categoryLabel: "Development Tools",
+        categoryLabel: "Development and Collaboration",
         basis: "core-skill",
         basisLabel: "Core Technical Skill",
         shapeKind: "github-tree",
         visualConcept: "Interconnected version-history branches",
         explanation:
           "Version control hosting and repository collaboration platform used to track code iterations and share open experiments.",
-        orbitIndex: 5,
-        baseAzimuthRad: 0.94,
-        orbitEccentricity: 0.06,
-        tiltX: -0.08,
-        tiltZ: 0.08,
-        relatedProjectIds: [],
-      },
-      {
-        id: "antigravity",
-        name: "Antigravity",
-        categoryId: "tools",
-        categoryLabel: "Development Tools",
-        basis: "core-skill",
-        basisLabel: "Core Technical Skill",
-        shapeKind: "antigravity-triad",
-        visualConcept: "Coordinated development workflow structures",
-        explanation:
-          "AI-assisted development environment used step by step while keeping direct focus on architecture, code clarity, and decisions.",
-        orbitIndex: 5,
-        baseAzimuthRad: 4.08,
-        orbitEccentricity: 0.06,
-        tiltX: -0.08,
-        tiltZ: 0.08,
+        orbitIndex: 7,
+        baseAzimuthRad: 4.45,
+        orbitEccentricity: 0.04,
+        tiltX: -0.05,
+        tiltZ: 0.06,
         relatedProjectIds: [],
       },
     ],
@@ -928,7 +1041,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     {
       category: "Programming Languages",
       basis: "core-skill",
-      items: ["Python", "JavaScript"],
+      items: ["Python", "JavaScript", "Java"],
     },
     {
       category: "Frontend and Web Development",
@@ -951,9 +1064,19 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       items: ["Gemini API", "Tavily"],
     },
     {
-      category: "Development Tools",
+      category: "AI-Assisted Development",
       basis: "core-skill",
-      items: ["GitHub", "Antigravity"],
+      items: ["OpenAI Codex", "Claude", "Antigravity"],
+    },
+    {
+      category: "Workflow Automation",
+      basis: "core-skill",
+      items: ["n8n"],
+    },
+    {
+      category: "Development and Collaboration",
+      basis: "core-skill",
+      items: ["GitHub"],
     },
   ],
   projectExhibition: {
@@ -1179,6 +1302,8 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     location: "Hyderabad, Telangana, India",
     githubUrl: "https://github.com/vaddepallysaicharan",
     githubLabel: "github.com/vaddepallysaicharan",
+    linkedinUrl: "https://www.linkedin.com/in/saicharan-vaddepally-1a0a0739a/",
+    linkedinLabel: "linkedin.com/in/saicharan-vaddepally-1a0a0739a",
     optionalSocials: [],
     closingStatement: "Always curious. Always creating.",
     copyrightName: "Vaddepally Saicharan",
@@ -1187,6 +1312,11 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     location: "Hyderabad, Telangana, India",
     email: "vaddepallysaicharan938@gmail.com",
     socialLinks: [
+      {
+        platform: "LinkedIn",
+        label: "linkedin.com/in/saicharan-vaddepally-1a0a0739a",
+        href: "https://www.linkedin.com/in/saicharan-vaddepally-1a0a0739a/",
+      },
       {
         platform: "GitHub",
         label: "github.com/vaddepallysaicharan",

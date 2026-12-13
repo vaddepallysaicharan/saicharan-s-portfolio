@@ -63,16 +63,17 @@ void main() {
 
   gl_Position = vec4(projX, projY, 0.0, 1.0);
 
-  // Subtle particle-level size pulse without altering silhouette outline
-  float sizeLife = 1.0 + 0.035 * cos(uTime * 0.65 + seed * 12.566) * uMotionScale;
-  float refinedSize = pow(clamp(sizeScale, 0.3, 1.5), 1.18);
-  float basePx = mix(0.95, 2.55, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
-  gl_PointSize = clamp(basePx * (camZ / dist), 0.9, 5.4);
+  // High-definition 4-tier particle size distribution + optical pinpoint life
+  float focalTier = smoothstep(0.93, 0.995, fract(seed * 17.89));
+  float sizeLife = 1.0 + (0.032 + 0.025 * focalTier) * cos(uTime * 0.68 + seed * 12.566) * uMotionScale;
+  float refinedSize = pow(clamp(sizeScale, 0.28, 1.5), 1.2) * (1.0 + 0.12 * focalTier);
+  float basePx = mix(0.90, 2.52, clamp(refinedSize * 0.60, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
+  gl_PointSize = clamp(basePx * (camZ / dist), 0.88, 5.2);
 
-  // Living silver optical shimmer inside settled portrait (slow, gentle, never noisy)
-  float innerLife = 1.0 + 0.075 * sin(uTime * 0.72 + seed * 18.8495 + aPos.y * 1.4) * uMotionScale;
+  // Calm, luminous silver optical shimmer inside settled portrait (strictly bounded, never noisy)
+  float innerLife = 1.0 + (0.085 + 0.065 * focalTier) * sin(uTime * 0.78 + seed * 18.8495 + aPos.y * 1.45) * uMotionScale;
   float depthCue = clamp(0.86 + r2.z * 0.48, 0.72, 1.08);
-  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * uReveal, 0.0, 1.0);
+  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.07 * focalTier) * uReveal, 0.0, 1.0);
 }
 `;
 
@@ -86,12 +87,12 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float core = exp(-r * r * 8.4);
-  float corona = exp(-r * r * 2.2) * 0.22;
-  float edge = 1.0 - smoothstep(0.68, 1.0, r);
-  float silver = vIntensity * (core + corona) * edge;
+  float pinpoint = exp(-r * r * 14.5) * 0.92;
+  float disc = exp(-r * r * 4.8) * 0.34;
+  float corona = exp(-r * r * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, r);
+  float silver = vIntensity * min(1.0, (pinpoint + disc + corona) * edge);
 
-  // Premultiplied white output matching transparent canvas integration over #000000 backdrop
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;
@@ -106,10 +107,11 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float core = exp(-r * r * 8.4);
-  float corona = exp(-r * r * 2.2) * 0.22;
-  float edge = 1.0 - smoothstep(0.68, 1.0, r);
-  float silver = vIntensity * (core + corona) * edge;
+  float pinpoint = exp(-r * r * 14.5) * 0.92;
+  float disc = exp(-r * r * 4.8) * 0.34;
+  float corona = exp(-r * r * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, r);
+  float silver = vIntensity * min(1.0, (pinpoint + disc + corona) * edge);
 
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
@@ -180,7 +182,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
     null
   );
   const [particleBudget] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768 ? 22000 : 38000
+    typeof window !== "undefined" && window.innerWidth < 768 ? 26000 : 46000
   );
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import type { ParticleFormation } from "../lib/formationTypes";
 import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
 import { CinematicTypedText } from "./CinematicTypedText";
 import { HeroPortraitCanvas } from "./HeroPortraitCanvas";
+import { MonochromeGithubIcon, MonochromeLinkedInIcon } from "./SocialIcons";
 
 export interface PortfolioHeroProps {
   content: HeroContent;
@@ -112,6 +113,32 @@ export function PortfolioHero({
                 →
               </span>
             </a>
+          </div>
+
+          <div
+            className={`portfolio-hero-socials${actionsReady ? " is-revealed" : ""}`}
+            aria-label="Developer profiles"
+          >
+            {content.socialProfiles.map((profile) => {
+              const isLinkedIn = profile.platform.toLowerCase() === "linkedin";
+              return (
+                <a
+                  key={profile.platform}
+                  href={profile.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="portfolio-social-link"
+                  aria-label={`Vaddepally Saicharan on ${profile.platform} (opens in new tab)`}
+                >
+                  {isLinkedIn ? (
+                    <MonochromeLinkedInIcon size={14} />
+                  ) : (
+                    <MonochromeGithubIcon size={14} />
+                  )}
+                  <span>{profile.label}</span>
+                </a>
+              );
+            })}
           </div>
         </div>
 

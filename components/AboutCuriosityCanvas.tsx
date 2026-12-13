@@ -101,10 +101,11 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float core = exp(-r * r * 8.4);
-  float corona = exp(-r * r * 2.2) * 0.22;
-  float edge = 1.0 - smoothstep(0.68, 1.0, r);
-  float silver = vIntensity * (core + corona) * edge;
+  float pinpoint = exp(-r * r * 14.5) * 0.92;
+  float disc = exp(-r * r * 4.8) * 0.34;
+  float corona = exp(-r * r * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, r);
+  float silver = vIntensity * min(1.0, (pinpoint + disc + corona) * edge);
 
   gl_FragColor = vec4(silver, silver, silver, silver);
 }

@@ -17,6 +17,7 @@ import {
   dialogueCueAtTime,
   phaseAtTimelineTime,
   phaseProgressAtTime,
+  TIMELINE_MARKERS,
   TIMELINE_TOTAL_DURATION,
 } from "../lib/cinematicTimeline";
 import type {
@@ -230,7 +231,8 @@ function CinematicSimulation({
     const syncChromeVars = (t: number, introDone: boolean) => {
       if (!introOverlayRef.current) return;
       const blackoutMask =
-        (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
+        (1 - smoothstep(TIMELINE_MARKERS.voidFadeStart, TIMELINE_MARKERS.voidFadeEnd, t)) +
+        smoothstep(TIMELINE_MARKERS.blackoutControlsEnd, TIMELINE_MARKERS.blackoutControlsEnd + 0.55, t);
       const skipOpacity = introDone
         ? 0
         : (0.68 + 0.32 * smoothstep(0.4, 1.1, t)) * Math.min(1, blackoutMask);
@@ -294,21 +296,22 @@ function CinematicSimulation({
     const snap = controller.getSnapshot();
 
     // 2. Smooth Continuous Camera Choreography across Scenes 1-6
-    const voidToBlackout = smoothstep(0.0, 9.0, t);
-    const voidGlide = (1 - smoothstep(14.1, 20.6, t)) * (0.65 - 0.30 * voidToBlackout);
+    const M = TIMELINE_MARKERS;
+    const voidToBlackout = smoothstep(0.0, M.voidFadeEnd, t);
+    const voidGlide = (1 - smoothstep(M.edgeEntryStart, M.portraitHoldStart, t)) * (0.65 - 0.30 * voidToBlackout);
     const fracturePullback =
-      Math.sin(smoothstep(29.8, 39.8, t) * Math.PI) * 0.58;
-    const mindBlend = smoothstep(33.4, 39.8, t);
-    const exploreBlend = smoothstep(48.2, 55.2, t);
+      Math.sin(smoothstep(M.portraitFractureStart, M.mindHoldStart, t) * Math.PI) * 0.58;
+    const mindBlend = smoothstep(M.fragmentUnravelStart + 0.3, M.mindHoldStart, t);
+    const exploreBlend = smoothstep(M.neuralExpansionStart, M.explorationDiscoveryStart, t);
     const exploreGlideZ = reducedMotion
       ? 0
-      : -0.32 * Math.sin(smoothstep(49.5, 62.0, t) * Math.PI);
-    const connectBlend = smoothstep(74.2, 85.0, t);
-    const purposeDollyZ = -0.34 * smoothstep(86.0, 92.2, t) * (1 - smoothstep(93.0, 99.0, t));
-    const createBlend = smoothstep(93.2, 104.0, t);
-    const createFinalDolly = -0.18 * smoothstep(107.6, 113.0, t);
-    const sparkOpenBlend = smoothstep(115.0, 125.0, t);
-    const sparkFocusBlend = smoothstep(134.5, 147.8, t);
+      : -0.32 * Math.sin(smoothstep(M.neuralExpansionStart + 1.1, M.explorationDiscoveryStart + 5.2, t) * Math.PI);
+    const connectBlend = smoothstep(M.connectionRealizationStart + 0.2, M.connectionPurposeStart + 2.2, t);
+    const purposeDollyZ = -0.34 * smoothstep(M.connectionPurposeStart - 0.2, M.creationExperimentsStart - 0.6, t) * (1 - smoothstep(M.creationExperimentsStart, M.creationProjectsStart + 2.0, t));
+    const createBlend = smoothstep(M.creationExperimentsStart + 0.2, M.creationLearnIterateStart + 3.2, t);
+    const createFinalDolly = -0.18 * smoothstep(M.creationLearnIterateStart + 2.0, M.sparkLearningStart - 0.8, t);
+    const sparkOpenBlend = smoothstep(M.sparkLearningStart + 0.4, M.sparkCuriosityStart + 3.0, t);
+    const sparkFocusBlend = smoothstep(M.sparkTomorrowStart + 2.6, M.sparkIdentityStart + 0.8, t);
     const sparkOpenPullback = 0.56 * sparkOpenBlend * (1 - sparkFocusBlend);
 
     const mindStageCamZ = portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend;
@@ -332,17 +335,17 @@ function CinematicSimulation({
     state.camera.position.z = baseCamZ;
 
     if (groupRef.current) {
-      if (reducedMotion || (t >= 9.0 && t <= 14.1)) {
+      if (reducedMotion || (t >= M.voidFadeEnd && t <= M.blackoutControlsEnd)) {
         groupRef.current.rotation.set(0, 0, 0);
       } else {
-        const inVoid = 1 - smoothstep(7.6, 9.0, t);
-        const inPortrait = smoothstep(16.4, 20.8, t);
+        const inVoid = 1 - smoothstep(M.voidFadeStart - 0.15, M.voidFadeEnd, t);
+        const inPortrait = smoothstep(M.portraitFormStart, M.portraitHoldStart, t);
         const settleWeight = Math.max(inVoid * 0.45, inPortrait) * (1 - sparkFocusBlend * 0.75);
         const voidDriftYaw = Math.sin(animSec * 0.16) * 0.032 * inVoid;
-        const mindArc = Math.sin(smoothstep(30.2, 39.6, t) * Math.PI) * 0.085;
-        const exploreArc = Math.sin(smoothstep(48.2, 68.5, t) * Math.PI) * 0.11;
-        const connectArc = Math.sin(smoothstep(74.5, 91.5, t) * Math.PI) * 0.075;
-        const createArc = Math.sin(smoothstep(93.2, 112.0, t) * Math.PI) * -0.095;
+        const mindArc = Math.sin(smoothstep(M.portraitFractureStart + 0.3, M.mindHoldStart, t) * Math.PI) * 0.085;
+        const exploreArc = Math.sin(smoothstep(M.neuralExpansionStart, M.explorationCuriosityStart + 1.0, t) * Math.PI) * 0.11;
+        const connectArc = Math.sin(smoothstep(M.connectionRealizationStart + 0.3, M.connectionPurposeStart + 2.6, t) * Math.PI) * 0.075;
+        const createArc = Math.sin(smoothstep(M.creationExperimentsStart + 0.2, M.creationLearnIterateStart + 4.2, t) * Math.PI) * -0.095;
         const sparkArc = Math.sin(sparkOpenBlend * (1 - sparkFocusBlend) * Math.PI) * 0.07;
         const ambientYaw =
           Math.sin(animSec * 0.30) *
@@ -393,7 +396,8 @@ function CinematicSimulation({
     // 3. Drive Skip button CSS opacity outside React
     if (introOverlayRef.current) {
       const blackoutMask =
-        (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
+        (1 - smoothstep(TIMELINE_MARKERS.voidFadeStart, TIMELINE_MARKERS.voidFadeEnd, t)) +
+        smoothstep(TIMELINE_MARKERS.blackoutControlsEnd, TIMELINE_MARKERS.blackoutControlsEnd + 0.55, t);
       const skipOpacity = snap.introCompleted
         ? 0
         : smoothstep(0.6, 1.3, t) * Math.min(1, blackoutMask);

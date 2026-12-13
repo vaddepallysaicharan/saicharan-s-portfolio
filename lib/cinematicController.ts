@@ -1,6 +1,7 @@
 import {
   phaseAtTimelineTime,
   phaseProgressAtTime,
+  TIMELINE_MARKERS,
   TIMELINE_TOTAL_DURATION,
 } from "./cinematicTimeline";
 import type { PlaybackMode, TimelinePhaseId } from "./formationTypes";
@@ -27,13 +28,10 @@ type Listener = (snapshot: CinematicPlaybackSnapshot) => void;
 
 function isTypingWindow(t: number): boolean {
   return (
-    (t >= 1.35 && t <= 8.15) ||
-    (t >= 10.35 && t <= 14.05) ||
-    (t >= 21.1 && t <= 29.85) ||
-    (t >= 39.8 && t <= 48.3) ||
-    (t >= 52.0 && t <= 58.3) ||
-    (t >= 58.8 && t <= 67.4) ||
-    (t >= 67.9 && t <= 155.2)
+    (t >= TIMELINE_MARKERS.introDialogueStart - 0.1 && t <= TIMELINE_MARKERS.introDialogueEnd + 0.2) ||
+    (t >= TIMELINE_MARKERS.identityStart - 0.1 && t <= TIMELINE_MARKERS.identityFadeEnd + 0.1) ||
+    (t >= TIMELINE_MARKERS.portraitHoldStart - 0.1 && t <= TIMELINE_MARKERS.portraitFractureStart + 0.1) ||
+    (t >= TIMELINE_MARKERS.mindFormStart && t <= TIMELINE_MARKERS.pageFormationStart + 0.15)
   );
 }
 
@@ -265,7 +263,9 @@ export class CinematicController {
    */
   addManualScrollDelta(deltaSeconds: number): void {
     if (this.mode !== "PAUSED_MANUAL") return;
-    const maxAllowed = this.bundleReady ? TIMELINE_TOTAL_DURATION : 7.5;
+    const maxAllowed = this.bundleReady
+      ? TIMELINE_TOTAL_DURATION
+      : TIMELINE_MARKERS.blackoutStart - 0.25;
     this.targetTimelineSec = Math.max(
       0,
       Math.min(maxAllowed, this.targetTimelineSec + deltaSeconds)
@@ -337,17 +337,23 @@ export class CinematicController {
     if (this.mode === "AUTO_PLAYING") {
       const audioEl = this.audioEl;
       const audioSynced = Boolean(
-        audioEl && !this.muted && !audioEl.paused && !audioEl.ended
+        audioEl &&
+          !this.muted &&
+          !audioEl.paused &&
+          !audioEl.ended &&
+          audioEl.readyState >= 2
       );
 
       if (audioSynced && audioEl) {
         const targetT = Math.min(TIMELINE_TOTAL_DURATION, audioEl.currentTime);
-        if (targetT > this.timelineSec || this.timelineSec - targetT > 0.25) {
+        if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
           this.timelineSec = targetT;
         }
       } else {
         const rate = this.reducedMotion ? 1.85 : 1.0;
-        const maxAllowed = this.bundleReady ? TIMELINE_TOTAL_DURATION : 7.5;
+        const maxAllowed = this.bundleReady
+          ? TIMELINE_TOTAL_DURATION
+          : TIMELINE_MARKERS.blackoutStart - 0.25;
         this.timelineSec = Math.min(maxAllowed, this.timelineSec + dtSec * rate);
       }
 

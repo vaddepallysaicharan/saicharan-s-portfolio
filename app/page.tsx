@@ -20,7 +20,7 @@ export default function Page() {
       "@type": "CollegeOrUniversity",
       name: education[0]?.institution,
     },
-    sameAs: [personal.githubUrl],
+    sameAs: [personal.githubUrl, personal.linkedinUrl],
     knowsAbout: technologyUniverse.items.map((item) => item.name),
   };
 
@@ -36,7 +36,7 @@ export default function Page() {
         mindRefSrc={
           process.env.MIND_REF_SRC ?? "/028dc0d8a715ce7272ea22074220b40f.jpg"
         }
-        narrationSrc={process.env.NARRATION_SRC}
+        narrationSrc={process.env.NARRATION_SRC ?? "/audio/intro-voiceover.wav"}
       />
 
       {/* Semantic SSR portfolio summary accessible to search engines before intro completion */}
@@ -100,6 +100,9 @@ export default function Page() {
           <p>
             Email:{" "}
             <a href={`mailto:${contactSection.email}`}>{contactSection.email}</a>
+          </p>
+          <p>
+            LinkedIn: <a href={personal.linkedinUrl}>{personal.linkedinUrl}</a>
           </p>
           <p>
             GitHub: <a href={personal.githubUrl}>{personal.githubUrl}</a>

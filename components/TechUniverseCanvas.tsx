@@ -37,13 +37,17 @@ interface LabelPlacement {
   visible: boolean;
 }
 
+const MAX_TECH_SLOTS = 24;
+const MAX_PROMINENCE_SLOTS = 36;
+
 const VERTEX_LINE_SHADER = `
   attribute vec3 aPosition;
   attribute vec4 aMeta; // x=alpha, y=slot, z=phase, w=role
   uniform mat4 uViewProj;
-  uniform vec4 uTechCenters[18]; // 0=nucleus, 1..17=techs
-  uniform float uTechProminence[25];
-  uniform float uTechScale[18];
+  uniform vec4 uTechCenters[${MAX_TECH_SLOTS}]; // 0=nucleus, 1..N=techs
+  uniform float uTechProminence[${MAX_PROMINENCE_SLOTS}];
+  uniform float uTechScale[${MAX_TECH_SLOTS}];
+  uniform float uMaxTechSlot;
   uniform float uTime;
 
   varying float vAlpha;
@@ -53,13 +57,13 @@ const VERTEX_LINE_SHADER = `
     int slot = int(slotF);
     vec3 pos = aPosition;
 
-    if (slot >= 1 && slot <= 17) {
+    if (slot >= 1 && slotF <= uMaxTechSlot) {
       float sc = uTechScale[slot];
       pos = aPosition * sc + uTechCenters[slot].xyz;
     }
 
     float prom = 1.0;
-    if (slot >= 0 && slot <= 24) {
+    if (slot >= 0 && slot < ${MAX_PROMINENCE_SLOTS}) {
       prom = uTechProminence[slot];
     }
 
@@ -95,9 +99,10 @@ const VERTEX_PARTICLE_SHADER = `
   attribute vec3 aPosition;
   attribute vec4 aMeta; // x=lum, y=sizeScale, z=slot, w=phase
   uniform mat4 uViewProj;
-  uniform vec4 uTechCenters[18];
-  uniform float uTechProminence[25];
-  uniform float uTechScale[18];
+  uniform vec4 uTechCenters[${MAX_TECH_SLOTS}];
+  uniform float uTechProminence[${MAX_PROMINENCE_SLOTS}];
+  uniform float uTechScale[${MAX_TECH_SLOTS}];
+  uniform float uMaxTechSlot;
   uniform float uTime;
   uniform float uDpr;
   uniform float uViewportHeight;
@@ -114,7 +119,7 @@ const VERTEX_PARTICLE_SHADER = `
     float motionScale = mix(1.0, 0.0, uReducedMotion);
     float phase = aMeta.w * 6.28318;
 
-    if (slot >= 1 && slot <= 17) {
+    if (slot >= 1 && slotF <= uMaxTechSlot) {
       float sc = uTechScale[slot];
       vec3 drift = vec3(
         sin(uTime * 0.9 + phase) * 0.006,
@@ -134,7 +139,7 @@ const VERTEX_PARTICLE_SHADER = `
     }
 
     float prom = 1.0;
-    if (slot >= 0 && slot <= 24) {
+    if (slot >= 0 && slot < ${MAX_PROMINENCE_SLOTS}) {
       prom = uTechProminence[slot];
     }
 
@@ -142,13 +147,14 @@ const VERTEX_PARTICLE_SHADER = `
     gl_Position = clip;
 
     float invW = 1.0 / max(0.35, clip.w);
-    float shimmer = mix(0.86 + 0.14 * sin(uTime * 1.6 + phase), 1.0, uReducedMotion);
-    float baseSize = aMeta.y * (1.55 + 1.05 * aMeta.x) * (uViewportHeight / 620.0) * invW * uDpr;
-    float focusBoost = (slot >= 1 && slot <= 17) ? (0.92 + 0.14 * uTechScale[slot]) : 1.0;
+    float shimmer = mix(0.88 + 0.12 * sin(uTime * 1.45 + phase), 1.0, uReducedMotion);
+    float focalBoost = smoothstep(0.92, 0.99, aMeta.w);
+    float baseSize = aMeta.y * (1.42 + 0.98 * aMeta.x + 0.16 * focalBoost) * (uViewportHeight / 620.0) * invW * uDpr;
+    float focusBoost = (slot >= 1 && slotF <= uMaxTechSlot) ? (0.92 + 0.14 * uTechScale[slot]) : 1.0;
 
-    gl_PointSize = clamp(baseSize * focusBoost, 1.05 * uDpr, 6.2 * uDpr);
-    vAlpha = clamp(aMeta.x * prom * shimmer * (0.62 + 0.38 * invW * 4.5), 0.0, 1.0);
-    vTone = 0.80 + 0.20 * aMeta.x;
+    gl_PointSize = clamp(baseSize * focusBoost, 1.0 * uDpr, 6.0 * uDpr);
+    vAlpha = clamp(aMeta.x * prom * shimmer * (0.64 + 0.36 * invW * 4.5), 0.0, 1.0);
+    vTone = 0.82 + 0.18 * aMeta.x;
   }
 `;
 
@@ -161,11 +167,13 @@ const FRAGMENT_PARTICLE_SHADER = `
     vec2 p = gl_PointCoord - 0.5;
     float r2 = dot(p, p) * 4.0;
     if (r2 > 1.0) discard;
-    float core = exp(-r2 * 8.2);
-    float halo = 0.22 * exp(-r2 * 2.1);
-    float a = (core + halo) * vAlpha;
+    float pinpoint = exp(-r2 * 14.5) * 0.92;
+    float disc = exp(-r2 * 4.8) * 0.34;
+    float corona = exp(-r2 * 1.95) * 0.13;
+    float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
+    float a = (pinpoint + disc + corona) * edge * vAlpha;
     if (a < 0.01) discard;
-    float c = min(1.0, vTone + core * 0.16);
+    float c = min(1.0, vTone + pinpoint * 0.16);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
   }
 `;
@@ -529,10 +537,10 @@ export function TechUniverseCanvas({
     }
 
     // Mutable continuous simulation state
-    const curCenters = new Float32Array(18 * 4); // [x,y,z,scale] * 18
-    const curProminence = new Float32Array(25);
+    const curCenters = new Float32Array(MAX_TECH_SLOTS * 4);
+    const curProminence = new Float32Array(MAX_PROMINENCE_SLOTS);
     curProminence.fill(0.95);
-    const curScale = new Float32Array(18);
+    const curScale = new Float32Array(MAX_TECH_SLOTS);
     curScale.fill(1.0);
 
     let orbitTime = 0;
@@ -541,7 +549,7 @@ export function TechUniverseCanvas({
     let camTargetX = 0;
     let camTargetY = 0;
     let camTargetZ = 0;
-    let camZoom = isMobileViewport ? 6.95 : 6.15;
+    let camZoom = isMobileViewport ? 7.45 : 6.55;
     let pointerX = 0;
     let pointerY = 0;
     let curPtrX = 0;
@@ -639,8 +647,10 @@ export function TechUniverseCanvas({
       curProminence[0] += ((selectedIdx >= 0 ? 0.68 : 0.94) - curProminence[0]) * damp;
       curScale[0] = 1.0;
 
-      // Update orbital track slots 18..23 & background slot 24
-      for (let o = 0; o < 6; o++) {
+      // Update orbital track slots & ambient dust slot
+      const ringCount = geometryData.orbitTrackCount;
+      const trackBase = geometryData.orbitTrackSlotBase;
+      for (let o = 0; o < ringCount; o++) {
         const catMeta = categories.find((c, ci) => ci > 0 && ci - 1 === o);
         const matchesCat = cat === "all" || (catMeta && catMeta.id === cat);
         const targetTrackProm =
@@ -653,9 +663,9 @@ export function TechUniverseCanvas({
               : matchesCat
                 ? 0.88
                 : 0.14;
-        curProminence[18 + o] += (targetTrackProm - curProminence[18 + o]) * damp;
+        curProminence[trackBase + o] += (targetTrackProm - curProminence[trackBase + o]) * damp;
       }
-      curProminence[24] = 0.72;
+      curProminence[geometryData.ambientDustSlot] = 0.72;
 
       // Update each technology position, scale & prominence
       for (let i = 0; i < items.length; i++) {
@@ -716,11 +726,11 @@ export function TechUniverseCanvas({
         focusIdx >= 0 ? curCenters[(focusIdx + 1) * 4 + 2] * 0.34 : 0;
       const desiredZoom = isMobileViewport
         ? focusIdx >= 0
-          ? 6.1
-          : 7.0
+          ? 6.3
+          : 7.45
         : focusIdx >= 0
-          ? 5.25
-          : 6.15;
+          ? 5.35
+          : 6.55;
 
       camTargetX += (desiredTx - camTargetX) * damp;
       camTargetY += (desiredTy - camTargetY) * damp;
@@ -967,6 +977,7 @@ export function TechUniverseCanvas({
         gl.uniform4fv(gl.getUniformLocation(lineProg, "uTechCenters"), curCenters);
         gl.uniform1fv(gl.getUniformLocation(lineProg, "uTechProminence"), curProminence);
         gl.uniform1fv(gl.getUniformLocation(lineProg, "uTechScale"), curScale);
+        gl.uniform1f(gl.getUniformLocation(lineProg, "uMaxTechSlot"), geometryData.maxTechSlot);
         gl.uniform1f(gl.getUniformLocation(lineProg, "uTime"), simTime);
         gl.drawArrays(gl.LINES, 0, geometryData.lineVertexCount);
 
@@ -1006,6 +1017,7 @@ export function TechUniverseCanvas({
         gl.uniform4fv(gl.getUniformLocation(partProg, "uTechCenters"), curCenters);
         gl.uniform1fv(gl.getUniformLocation(partProg, "uTechProminence"), curProminence);
         gl.uniform1fv(gl.getUniformLocation(partProg, "uTechScale"), curScale);
+        gl.uniform1f(gl.getUniformLocation(partProg, "uMaxTechSlot"), geometryData.maxTechSlot);
         gl.uniform1f(gl.getUniformLocation(partProg, "uTime"), simTime);
         gl.uniform1f(gl.getUniformLocation(partProg, "uDpr"), dpr);
         gl.uniform1f(gl.getUniformLocation(partProg, "uViewportHeight"), h);
@@ -1059,7 +1071,7 @@ export function TechUniverseCanvas({
           let px = pos[i * 3];
           let py = pos[i * 3 + 1];
           let pz = pos[i * 3 + 2];
-          if (slot >= 1 && slot <= 17) {
+          if (slot >= 1 && slot <= geometryData.maxTechSlot) {
             const sc = curScale[slot];
             px = px * sc + curCenters[slot * 4];
             py = py * sc + curCenters[slot * 4 + 1];
@@ -1067,7 +1079,7 @@ export function TechUniverseCanvas({
           }
           const pr = projectToScreen(viewProj, px, py, pz, cssWidth, cssHeight);
           if (!pr.inFront) continue;
-          const prom = slot >= 0 && slot <= 24 ? curProminence[slot] : 0.7;
+          const prom = slot >= 0 && slot < MAX_PROMINENCE_SLOTS ? curProminence[slot] : 0.7;
           const a = Math.min(0.95, meta[i * 4] * prom * 0.85);
           if (a < 0.03) continue;
           const r = 0.6 + meta[i * 4 + 1] * 0.75;

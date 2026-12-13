@@ -366,9 +366,7 @@ export function PortfolioTechnologies({
 
               <div className="tech-basis-legend">
                 <p className="tech-legend-line">
-                  <strong>Core Technical Skills:</strong> Foundation stack listed
-                  in profile & CV (Python, JavaScript, HTML, CSS, Node.js,
-                  Express.js, MySQL, MongoDB, Gemini API, GitHub, Antigravity).
+                  <strong>Core Stack & Explored Toolsets:</strong> Foundation languages, frameworks, databases, and AI/automation workflows (including Java, OpenAI Codex, Claude, Antigravity, and n8n).
                 </p>
                 <p className="tech-legend-line">
                   <strong>Documented Project Stacks:</strong> Connected orbital

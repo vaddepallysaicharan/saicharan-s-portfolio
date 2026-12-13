@@ -14,6 +14,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { CinematicController } from "../lib/cinematicController";
+import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
 import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface CreationFilamentsProps {
@@ -21,6 +22,8 @@ export interface CreationFilamentsProps {
   controller: CinematicController;
   reducedMotion: boolean;
 }
+
+const f = (n: number) => n.toFixed(3);
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec4 aCreateFilamentMeta;
@@ -37,13 +40,10 @@ void main() {
   float moduleRole = aCreateFilamentMeta.z;
   float curveSeed = aCreateFilamentMeta.w;
 
-  // Phase A (93.4s - 98.8s): early frameworks
-  // Phase B (98.8s - 104.8s): modular architecture spans
-  // Phase C (104.8s - 114.5s): learn -> subtle fail loosening -> improve -> create
-  // Scene 6 Phase A (116.5s - 125.5s): gracefully dissolve threads into quiet simplicity
-  float startT = mix(93.4, 103.5, buildOrder);
-  float sparkFade = 1.0 - smoothstep(116.5, 124.8, uTimeline);
-  float reveal = smoothstep(startT, startT + 2.6, uTimeline) * sparkFade;
+  // Scene 5 Creation -> Scene 6 Spark graceful dissolve
+  float startT = mix(${f(TIMELINE_MARKERS.creationExperimentsStart + 0.3)}, ${f(TIMELINE_MARKERS.creationLearnIterateStart + 0.6)}, buildOrder);
+  float sparkFade = 1.0 - smoothstep(${f(TIMELINE_MARKERS.sparkLearningStart + 1.5)}, ${f(TIMELINE_MARKERS.sparkCuriosityStart + 1.8)}, uTimeline);
+  float reveal = smoothstep(startT, startT + 2.3, uTimeline) * sparkFade;
 
   if (reveal <= 0.002) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -52,8 +52,8 @@ void main() {
   }
 
   float isFailWing = step(0.78, moduleRole) * (1.0 - step(0.92, moduleRole));
-  float failBell = sin(smoothstep(106.1, 108.5, uTimeline) * 3.14159265) * isFailWing;
-  float improveGlow = smoothstep(108.0, 111.2, uTimeline);
+  float failBell = sin(smoothstep(${f(TIMELINE_MARKERS.creationLearnIterateStart + 0.8)}, ${f(TIMELINE_MARKERS.creationLearnIterateStart + 2.8)}, uTimeline) * 3.14159265) * isFailWing;
+  float improveGlow = smoothstep(${f(TIMELINE_MARKERS.creationLearnIterateStart + 2.2)}, ${f(TIMELINE_MARKERS.sparkLearningStart - 1.5)}, uTimeline);
 
   vec3 failDrift = vec3(
     sin(curveSeed * 19.7 + 0.4),

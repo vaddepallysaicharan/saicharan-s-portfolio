@@ -8,6 +8,7 @@ import type {
 import {
   activeTypedDialogueCueAtTime,
   IDENTITY_TYPED_CUE,
+  TIMELINE_MARKERS,
 } from "../lib/cinematicTimeline";
 import type { TextPlacementMode } from "../lib/formationTypes";
 import { CinematicTypedText } from "./CinematicTypedText";
@@ -73,7 +74,9 @@ export function IntroOverlay({
     ? null
     : activeTypedDialogueCueAtTime(timelineSec);
   const captionMode: TextPlacementMode = activeCaptionCue?.placementMode ?? "centeredIntro";
-  const inBlackout = timelineSec >= 8.8 && timelineSec < 14.1;
+  const inBlackout =
+    timelineSec >= TIMELINE_MARKERS.blackoutControlsStart &&
+    timelineSec < TIMELINE_MARKERS.blackoutControlsEnd;
 
   return (
     <>

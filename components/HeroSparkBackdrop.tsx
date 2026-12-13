@@ -9,57 +9,154 @@ export interface HeroSparkBackdropProps {
   reducedMotion: boolean;
 }
 
-interface AmbientMote {
-  nx: number;
-  ny: number;
-  depth: number;
-  layer: 0 | 1 | 2;
-  sizePx: number;
-  alpha: number;
+interface FallbackMote {
+  x: number;
+  y: number;
+  z: number;
+  lum: number;
+  size: number;
   vx: number;
   vy: number;
   phase: number;
 }
 
-/**
- * Generates a razor-sharp 24x24 optical white-silver point sprite once offscreen
- * so every background particle renders with crisp pinpoint peak + clean anti-aliased edge.
- */
-function createOpticalSprite(): HTMLCanvasElement {
-  const size = 24;
-  const sprite = document.createElement("canvas");
-  sprite.width = size;
-  sprite.height = size;
-  const sCtx = sprite.getContext("2d");
-  if (!sCtx) return sprite;
+const VERTEX_SHADER = /* glsl */ `
+attribute vec3 aPos;
+attribute vec4 aMeta; // x=lum, y=size, z=depthWeight(0..1), w=seed
 
-  const img = sCtx.createImageData(size, size);
-  const half = size * 0.5;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (x + 0.5 - half) / half;
-      const dy = (y + 0.5 - half) / half;
-      const r = Math.hypot(dx, dy);
-      if (r >= 1) continue;
+uniform float uTime;
+uniform float uMotionScale;
+uniform float uScrollNorm;
+uniform vec2 uPointer;
+uniform float uPixelRatio;
+uniform float uAspect;
+uniform float uReveal;
+uniform float uBridgeSparkT; // 0..1 when entering from Spark completion, -1 otherwise
 
-      const core = Math.exp(-r * r * 9.5);
-      const corona = Math.exp(-r * r * 2.4) * 0.24;
-      const edge = r <= 0.65 ? 1 : 1 - (r - 0.65) / 0.35;
-      const intensity = Math.min(1, (core + corona) * Math.max(0, edge));
-      const idx = (y * size + x) * 4;
-      img.data[idx] = 255;
-      img.data[idx + 1] = 255;
-      img.data[idx + 2] = 255;
-      img.data[idx + 3] = Math.round(intensity * 255);
+varying float vAlpha;
+varying float vTone;
+
+void main() {
+  float lum = aMeta.x;
+  float size = aMeta.y;
+  float depthW = aMeta.z;
+  float seed = aMeta.w;
+
+  // Dedicated hero bridge spark particle (vertex 0 when seeded with negative lum marker)
+  if (seed < 0.0) {
+    if (uBridgeSparkT < 0.0 || uBridgeSparkT >= 1.0) {
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      gl_PointSize = 0.0;
+      vAlpha = 0.0;
+      vTone = 1.0;
+      return;
     }
+    float ease = 1.0 - pow(1.0 - uBridgeSparkT, 3.0);
+    float targetX = uAspect < 0.85 ? 0.0 : 0.44;
+    float targetY = uAspect < 0.85 ? 0.5 : 0.16;
+    vec2 bp = mix(vec2(0.0, 0.04), vec2(targetX, targetY), ease) + uPointer * 0.025;
+    gl_Position = vec4(bp, 0.0, 1.0);
+    gl_PointSize = (6.8 - 2.6 * ease) * uPixelRatio;
+    vAlpha = max(0.0, (1.0 - smoothstep(0.68, 1.0, uBridgeSparkT)) * 0.94);
+    vTone = 1.0;
+    return;
   }
-  sCtx.putImageData(img, 0, 0);
-  return sprite;
+
+  // Smooth, continuous 3D curved organic motion (zero falling-snow or starfield jumpiness)
+  float phase = seed * 6.283185;
+  float driftX = sin(uTime * (0.09 + 0.08 * depthW) + phase + aPos.y * 1.3) * (0.09 + 0.08 * depthW);
+  float driftY = cos(uTime * (0.08 + 0.07 * depthW) + phase * 1.17 + aPos.x * 1.1) * (0.07 + 0.07 * depthW);
+  float driftZ = sin(uTime * 0.11 + phase * 1.43) * 0.12;
+
+  // Seamless wrapping continuous parallax displacement during vertical website scrolling
+  float parallaxShiftY = uScrollNorm * (0.28 + 0.72 * depthW) * 0.35;
+  float rawX = aPos.x + driftX * uMotionScale;
+  float rawY = aPos.y + driftY * uMotionScale + parallaxShiftY;
+  float wrappedY = mod(rawY + 1.35, 2.70) - 1.35;
+  float wrappedX = mod(rawX + 1.45, 2.90) - 1.45;
+  float worldZ = aPos.z + driftZ * uMotionScale;
+
+  // Restrained 3D cursor depth parallax
+  vec3 pos = vec3(
+    wrappedX * (uAspect < 0.85 ? 1.15 : 1.42) + uPointer.x * (0.022 + 0.048 * depthW) * uMotionScale,
+    wrappedY + uPointer.y * (0.018 + 0.036 * depthW) * uMotionScale,
+    worldZ
+  );
+
+  float camZ = 2.6;
+  float dist = max(0.85, camZ - pos.z);
+  float focal = 2.25;
+  float projX = (pos.x * focal) / (dist * max(0.5, uAspect));
+  float projY = (pos.y * focal) / dist;
+
+  gl_Position = vec4(projX, projY, 0.0, 1.0);
+
+  // Perspective attenuation + 4-tier optical sizing (microscopic dust -> bright foreground accents)
+  float perspScale = camZ / dist;
+  float focalAccent = smoothstep(0.92, 0.992, fract(seed * 23.41));
+  float basePt = mix(0.88, 2.72, clamp(size * (1.0 + 0.25 * focalAccent), 0.15, 1.5)) * uPixelRatio * perspScale;
+  gl_PointSize = clamp(basePt, 0.85, 5.4 * uPixelRatio);
+
+  // Reading-safe editorial contrast mask: preserve generous crisp luminance in margins & inter-section space
+  // while keeping central text lanes restful and non-distracting.
+  float centerBandDist = abs(projX);
+  float verticalCenter = abs(projY);
+  float readingCalm = mix(0.44, 1.0, smoothstep(0.18, 0.76, centerBandDist) * 0.78 + smoothstep(0.32, 0.88, verticalCenter) * 0.22);
+
+  float twinkle = 0.86 + 0.14 * sin(uTime * (0.65 + 0.45 * depthW) + phase * 2.0) * uMotionScale;
+  float wrapFade = 1.0 - smoothstep(1.12, 1.35, abs(wrappedY));
+  float alpha = lum * readingCalm * twinkle * wrapFade * uReveal * (0.62 + 0.38 * depthW);
+
+  vAlpha = clamp(alpha, 0.0, 0.92);
+  vTone = 0.78 + 0.22 * lum;
+}
+`;
+
+const FRAGMENT_SHADER = /* glsl */ `
+precision mediump float;
+varying float vAlpha;
+varying float vTone;
+
+void main() {
+  if (vAlpha <= 0.005) discard;
+  vec2 centered = gl_PointCoord - vec2(0.5);
+  float r2 = dot(centered, centered) * 4.0;
+  if (r2 >= 1.0) discard;
+
+  // High-definition 3-tier optical profile: sharp pinpoint core + silver disc + subtle halo
+  float pinpoint = exp(-r2 * 14.5) * 0.92;
+  float disc = exp(-r2 * 4.8) * 0.34;
+  float corona = exp(-r2 * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
+  float a = (pinpoint + disc + corona) * edge * vAlpha;
+  if (a < 0.006) discard;
+
+  float silver = min(1.0, vTone + pinpoint * 0.16);
+  gl_FragColor = vec4(silver * a, silver * a, silver * a, a);
+}
+`;
+
+function compileShader(
+  gl: WebGLRenderingContext,
+  type: number,
+  source: string
+): WebGLShader | null {
+  const s = gl.createShader(type);
+  if (!s) return null;
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    gl.deleteShader(s);
+    return null;
+  }
+  return s;
 }
 
 /**
- * High-definition, multi-layered monochrome particle atmosphere behind the Hero.
- * Complements the denser particle portrait without competing with Hero typography.
+ * Shared persistent 3D WebGL living particle universe fixed behind every section
+ * of the interactive portfolio (`Hero`, `About`, `Technology Universe`, `Projects`,
+ * `My Journey`, `Contact`, and `Footer`), with Canvas2D graceful fallback and
+ * automatic hidden-tab / reduced-motion power throttling.
  */
 export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
   fromSparkCompletion,
@@ -70,59 +167,91 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
 
-    const sprite = createOpticalSprite();
-    const isNarrow = window.innerWidth < 900;
-    const count = isNarrow ? 120 : 230;
+    const params = new URLSearchParams(window.location.search);
+    const force2d = params.get("fallback") === "canvas2d";
+    const width = window.innerWidth;
+    const isMobile = width < 768;
+    const hardwareThreads =
+      typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4;
+    const particleCount = isMobile
+      ? 960
+      : hardwareThreads >= 8
+        ? 2350
+        : 1650;
+
+    // Vertex 0 reserved for optional Hero handoff spark, remaining 1..particleCount for 3D cosmos
+    const totalVertices = particleCount + 1;
+    const positions = new Float32Array(totalVertices * 3);
+    const meta = new Float32Array(totalVertices * 4);
+
+    positions[0] = 0;
+    positions[1] = 0;
+    positions[2] = 0;
+    meta[0] = 1;
+    meta[1] = 1.5;
+    meta[2] = 1;
+    meta[3] = -1; // Marker for bridge spark vertex
+
     const rand = createPrng(9041);
+    const fallbackMotes: FallbackMote[] = [];
 
-    const motes: AmbientMote[] = [];
-    for (let i = 0; i < count; i++) {
-      const roll = rand();
-      const layer: 0 | 1 | 2 = roll < 0.48 ? 0 : roll < 0.84 ? 1 : 2;
-      const depth =
-        layer === 0
-          ? 0.22 + rand() * 0.28
-          : layer === 1
-            ? 0.52 + rand() * 0.28
-            : 0.82 + rand() * 0.18;
+    for (let i = 1; i < totalVertices; i++) {
+      const tierRoll = rand();
+      // 4-tier hierarchy: distant dust (45%), mid ambient (36%), luminous drifting (13%), bright foreground accents (6%)
+      const depthW =
+        tierRoll < 0.45
+          ? 0.14 + rand() * 0.24
+          : tierRoll < 0.81
+            ? 0.42 + rand() * 0.28
+            : tierRoll < 0.94
+              ? 0.72 + rand() * 0.18
+              : 0.91 + rand() * 0.09;
 
-      const nx = rand();
-      const ny = rand();
+      const x = (rand() - 0.5) * 2.8;
+      const y = (rand() - 0.5) * 2.6;
+      const z = (depthW - 0.5) * 2.2;
+      const lum =
+        tierRoll < 0.45
+          ? 0.16 + rand() * 0.18
+          : tierRoll < 0.81
+            ? 0.34 + rand() * 0.24
+            : tierRoll < 0.94
+              ? 0.58 + rand() * 0.26
+              : 0.82 + rand() * 0.18;
+      const size =
+        tierRoll < 0.45
+          ? 0.28 + rand() * 0.22
+          : tierRoll < 0.81
+            ? 0.48 + rand() * 0.26
+            : tierRoll < 0.94
+              ? 0.72 + rand() * 0.28
+              : 0.95 + rand() * 0.32;
+      const seed = rand();
 
-      // Keep left text reading band calmer (~38% attenuation) while framing hero & right stage richly
-      const inLeftReadingZone = isNarrow
-        ? ny > 0.42 && ny < 0.84
-        : nx < 0.48 && ny > 0.22 && ny < 0.80;
-      const textSafeFactor = inLeftReadingZone ? 0.36 : 1.0;
+      const p3 = i * 3;
+      positions[p3] = x;
+      positions[p3 + 1] = y;
+      positions[p3 + 2] = z;
 
-      const baseAlpha =
-        layer === 0
-          ? 0.16 + rand() * 0.14
-          : layer === 1
-            ? 0.32 + rand() * 0.24
-            : 0.58 + rand() * 0.30;
+      const p4 = i * 4;
+      meta[p4] = lum;
+      meta[p4 + 1] = size;
+      meta[p4 + 2] = depthW;
+      meta[p4 + 3] = seed;
 
-      const sizePx =
-        layer === 0
-          ? 2.2 + rand() * 1.1
-          : layer === 1
-            ? 3.4 + rand() * 1.6
-            : 4.8 + rand() * 2.2;
-
-      motes.push({
-        nx,
-        ny,
-        depth,
-        layer,
-        sizePx,
-        alpha: baseAlpha * textSafeFactor,
-        vx: (rand() - 0.5) * 0.0042 * depth,
-        vy: (-0.0016 - rand() * 0.0032) * depth,
-        phase: rand() * Math.PI * 2,
-      });
+      if (i <= 240) {
+        fallbackMotes.push({
+          x: rand(),
+          y: rand(),
+          z: depthW,
+          lum,
+          size: 1.6 + size * 2.8,
+          vx: (rand() - 0.5) * 0.004 * depthW,
+          vy: (-0.0014 - rand() * 0.0028) * depthW,
+          phase: seed * Math.PI * 2,
+        });
+      }
     }
 
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -135,25 +264,197 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
       window.addEventListener("pointermove", onPointerMove, { passive: true });
     }
 
+    const gl = !force2d
+      ? ((canvas.getContext("webgl2", {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          powerPreference: isMobile ? "default" : "low-power",
+        }) ??
+          canvas.getContext("webgl", {
+            alpha: true,
+            premultipliedAlpha: true,
+            antialias: false,
+            depth: false,
+            stencil: false,
+            powerPreference: isMobile ? "default" : "low-power",
+          })) as WebGL2RenderingContext | WebGLRenderingContext | null)
+      : null;
+
     let rafId = 0;
+    let disposed = false;
     let lastNow = performance.now();
     const mountNow = lastNow;
-    let disposed = false;
-    let frameParity = 0;
+    let simTime = 0;
+    let smoothScrollY = window.scrollY || 0;
 
-    const render = (now: number) => {
+    if (gl) {
+      const isWebGL2 =
+        typeof WebGL2RenderingContext !== "undefined" &&
+        gl instanceof WebGL2RenderingContext;
+      const blendMinMax = isWebGL2 ? null : gl.getExtension("EXT_blend_minmax");
+      const supportsMax = isWebGL2 || Boolean(blendMinMax);
+      const MAX_ENUM = isWebGL2
+        ? (gl as WebGL2RenderingContext).MAX
+        : blendMinMax
+          ? blendMinMax.MAX_EXT
+          : gl.FUNC_ADD;
+
+      const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      const program = gl.createProgram();
+
+      if (vs && fs && program) {
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+
+        if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const posBuf = gl.createBuffer();
+          const metaBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, meta, gl.STATIC_DRAW);
+
+          const aPosLoc = gl.getAttribLocation(program, "aPos");
+          const aMetaLoc = gl.getAttribLocation(program, "aMeta");
+          const uTimeLoc = gl.getUniformLocation(program, "uTime");
+          const uMotionLoc = gl.getUniformLocation(program, "uMotionScale");
+          const uScrollLoc = gl.getUniformLocation(program, "uScrollNorm");
+          const uPtrLoc = gl.getUniformLocation(program, "uPointer");
+          const uDprLoc = gl.getUniformLocation(program, "uPixelRatio");
+          const uAspectLoc = gl.getUniformLocation(program, "uAspect");
+          const uRevealLoc = gl.getUniformLocation(program, "uReveal");
+          const uBridgeLoc = gl.getUniformLocation(program, "uBridgeSparkT");
+
+          const renderWebGL = (now: number) => {
+            if (disposed) return;
+            if (document.hidden && !reducedMotion) {
+              rafId = 0;
+              return;
+            }
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+            lastNow = now;
+            if (!reducedMotion) {
+              simTime += dt;
+            }
+            const elapsedSec = (now - mountNow) / 1000;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+            const cssW = Math.max(1, window.innerWidth);
+            const cssH = Math.max(1, window.innerHeight);
+            const targetW = Math.round(cssW * dpr);
+            const targetH = Math.round(cssH * dpr);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
+            }
+
+            pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.5);
+            pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.5);
+
+            const targetScroll = window.scrollY || 0;
+            smoothScrollY += (targetScroll - smoothScrollY) * Math.min(1, dt * 9.0);
+            const scrollNorm = smoothScrollY / Math.max(420, cssH);
+
+            gl.viewport(0, 0, targetW, targetH);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            gl.useProgram(program);
+            gl.enable(gl.BLEND);
+            if (supportsMax) {
+              gl.blendEquation(MAX_ENUM);
+              gl.blendFunc(gl.ONE, gl.ONE);
+            } else {
+              gl.blendEquation(gl.FUNC_ADD);
+              gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            }
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+            gl.enableVertexAttribArray(aPosLoc);
+            gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, metaBuf);
+            gl.enableVertexAttribArray(aMetaLoc);
+            gl.vertexAttribPointer(aMetaLoc, 4, gl.FLOAT, false, 0, 0);
+
+            const reveal = reducedMotion ? 1 : Math.min(1, Math.max(0.25, elapsedSec / 1.1));
+            const bridgeT = fromSparkCompletion
+              ? reducedMotion
+                ? 1
+                : Math.min(1, elapsedSec / 1.55)
+              : -1;
+
+            gl.uniform1f(uTimeLoc, reducedMotion ? 0 : simTime);
+            gl.uniform1f(uMotionLoc, reducedMotion ? 0 : 1);
+            gl.uniform1f(uScrollLoc, scrollNorm);
+            gl.uniform2f(uPtrLoc, pointer.x, -pointer.y);
+            gl.uniform1f(uDprLoc, dpr);
+            gl.uniform1f(uAspectLoc, cssW / Math.max(1, cssH));
+            gl.uniform1f(uRevealLoc, reveal);
+            gl.uniform1f(uBridgeLoc, bridgeT);
+
+            gl.drawArrays(gl.POINTS, 0, totalVertices);
+
+            if (!reducedMotion) {
+              rafId = requestAnimationFrame(renderWebGL);
+            }
+          };
+
+          const onVisibilityChange = () => {
+            if (!document.hidden && !disposed && !reducedMotion && rafId === 0) {
+              lastNow = performance.now();
+              rafId = requestAnimationFrame(renderWebGL);
+            }
+          };
+          const onResize = () => {
+            if (reducedMotion) renderWebGL(performance.now());
+          };
+
+          document.addEventListener("visibilitychange", onVisibilityChange);
+          window.addEventListener("resize", onResize, { passive: true });
+          rafId = requestAnimationFrame(renderWebGL);
+
+          return () => {
+            disposed = true;
+            cancelAnimationFrame(rafId);
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+            window.removeEventListener("resize", onResize);
+            if (!reducedMotion) {
+              window.removeEventListener("pointermove", onPointerMove);
+            }
+            gl.deleteBuffer(posBuf);
+            gl.deleteBuffer(metaBuf);
+            gl.deleteProgram(program);
+            gl.deleteShader(vs);
+            gl.deleteShader(fs);
+          };
+        }
+        gl.deleteProgram(program);
+      }
+      if (vs) gl.deleteShader(vs);
+      if (fs) gl.deleteShader(fs);
+    }
+
+    // Graceful Canvas2D persistent particle fallback when WebGL is unavailable
+    const ctx2d = canvas.getContext("2d", { alpha: false });
+    if (!ctx2d) return;
+
+    const render2D = (now: number) => {
       if (disposed) return;
-      frameParity = (frameParity + 1) & 1;
-      // When scrolled past Hero, halve redraw cadence so lower 3D stages retain full GPU budget
-      if (window.scrollY > window.innerHeight * 0.85 && frameParity === 1 && now - mountNow > 1800) {
-        rafId = requestAnimationFrame(render);
+      if (document.hidden && !reducedMotion) {
+        rafId = 0;
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-      const elapsedSec = (now - mountNow) / 1000;
       lastNow = now;
+      if (!reducedMotion) simTime += dt;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const cssW = window.innerWidth;
       const cssH = window.innerHeight;
       const targetW = Math.max(1, Math.round(cssW * dpr));
@@ -163,83 +464,34 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
         canvas.height = targetH;
       }
 
-      pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3.2);
-      pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 3.2);
+      ctx2d.fillStyle = "#000000";
+      ctx2d.fillRect(0, 0, targetW, targetH);
 
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, targetW, targetH);
-
-      const fieldReveal = reducedMotion
-        ? 1
-        : Math.min(1, Math.max(0.2, elapsedSec / 1.15));
-
-      for (let i = 0; i < motes.length; i++) {
-        const m = motes[i];
+      const scrollFrac = ((window.scrollY || 0) / Math.max(1, cssH)) * 0.25;
+      for (let i = 0; i < fallbackMotes.length; i++) {
+        const m = fallbackMotes[i];
         if (!reducedMotion) {
-          m.nx = (m.nx + m.vx * dt + 1) % 1;
-          m.ny = (m.ny + m.vy * dt + 1) % 1;
+          m.x = (m.x + m.vx * dt + 1) % 1;
+          m.y = (m.y + m.vy * dt + 1) % 1;
         }
-        const parX = pointer.x * 18 * dpr * m.depth;
-        const parY = pointer.y * 12 * dpr * m.depth;
-        const px = m.nx * targetW + parX;
-        const py = m.ny * targetH + parY;
-
-        const twinkle = reducedMotion
-          ? 1
-          : 0.88 + 0.12 * Math.sin(elapsedSec * 0.85 + m.phase);
-        const alpha = m.alpha * twinkle * fieldReveal;
-        if (alpha < 0.025) continue;
-
-        const drawSize = m.sizePx * dpr;
-        ctx.globalAlpha = Math.min(1, alpha);
-        ctx.drawImage(
-          sprite,
-          px - drawSize * 0.5,
-          py - drawSize * 0.5,
-          drawSize,
-          drawSize
-        );
+        const pyFrac = (m.y + scrollFrac * m.z) % 1;
+        const px = m.x * targetW + pointer.x * 14 * dpr * m.z;
+        const py = pyFrac * targetH + pointer.y * 10 * dpr * m.z;
+        const v = Math.round(255 * m.lum);
+        const s = m.size * dpr;
+        ctx2d.fillStyle = `rgba(${v},${v},${v},0.85)`;
+        ctx2d.fillRect(px - s * 0.5, py - s * 0.5, s, s);
       }
 
-      // Bridge spark coming continuously from final Next Spark particle into the portrait atmosphere
-      if (fromSparkCompletion) {
-        const travel = reducedMotion ? 1 : Math.min(1, elapsedSec / 1.55);
-        const ease = 1 - Math.pow(1 - travel, 3);
-        const startX = targetW * 0.5;
-        const startY = targetH * 0.48;
-        const restX = targetW * (isNarrow ? 0.5 : 0.72);
-        const restY = targetH * (isNarrow ? 0.25 : 0.42);
-        const bx = startX + (restX - startX) * ease + pointer.x * 20 * dpr;
-        const by = startY + (restY - startY) * ease + pointer.y * 14 * dpr;
-        const settleAlpha = Math.max(0.42, 0.96 - 0.50 * ease);
-        const bSize = (7.2 - 2.4 * ease) * dpr;
-        ctx.globalAlpha = settleAlpha;
-        ctx.drawImage(
-          sprite,
-          bx - bSize * 0.5,
-          by - bSize * 0.5,
-          bSize,
-          bSize
-        );
-      }
-
-      ctx.globalAlpha = 1;
-      if (!reducedMotion || elapsedSec < 0.2) {
-        rafId = requestAnimationFrame(render);
+      if (!reducedMotion) {
+        rafId = requestAnimationFrame(render2D);
       }
     };
 
-    const onResize = () => {
-      if (reducedMotion) render(performance.now());
-    };
-    rafId = requestAnimationFrame(render);
-    window.addEventListener("resize", onResize);
-
+    rafId = requestAnimationFrame(render2D);
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", onResize);
       if (!reducedMotion) {
         window.removeEventListener("pointermove", onPointerMove);
       }
@@ -249,8 +501,8 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
   return (
     <canvas
       ref={canvasRef}
-      className="hero-spark-backdrop"
       aria-hidden="true"
+      className="hero-spark-backdrop"
     />
   );
 });

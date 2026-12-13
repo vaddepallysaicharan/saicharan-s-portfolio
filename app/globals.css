@@ -595,9 +595,44 @@ body.portfolio-unlocked {
 
 .portfolio-hero-identity.is-revealed,
 .portfolio-hero-statement.is-revealed,
-.portfolio-hero-actions.is-revealed {
+.portfolio-hero-actions.is-revealed,
+.portfolio-hero-socials.is-revealed {
   opacity: 1;
   transform: translateY(0);
+}
+
+.portfolio-hero-socials {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+  margin-top: 22px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.6s ease 0.22s, transform 0.6s ease 0.22s;
+}
+
+.portfolio-social-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: rgba(232, 234, 238, 0.72);
+  text-decoration: none;
+  transition: color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.portfolio-social-link:hover,
+.portfolio-social-link:focus-visible {
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.72);
+  transform: translateY(-1px);
+  outline: none;
 }
 
 .portfolio-btn {
@@ -2715,6 +2750,7 @@ body.portfolio-unlocked {
   .portfolio-hero-identity,
   .portfolio-hero-statement,
   .portfolio-hero-actions,
+  .portfolio-hero-socials,
   .philosophy-item,
   .tech-orbit-label,
   .tech-filter-btn,
@@ -2731,6 +2767,7 @@ body.portfolio-unlocked {
   .portfolio-hero-identity,
   .portfolio-hero-statement,
   .portfolio-hero-actions,
+  .portfolio-hero-socials,
   .philosophy-item {
     opacity: 1;
     transform: none;

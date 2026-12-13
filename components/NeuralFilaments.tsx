@@ -14,6 +14,7 @@ import {
   ZeroFactor,
 } from "three";
 import type { CinematicController } from "../lib/cinematicController";
+import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
 import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface NeuralFilamentsProps {
@@ -21,6 +22,8 @@ export interface NeuralFilamentsProps {
   controller: CinematicController;
   reducedMotion: boolean;
 }
+
+const f = (n: number) => n.toFixed(3);
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec4 aFilamentMeta;
@@ -37,17 +40,15 @@ void main() {
   float arcU = aFilamentMeta.z;
   float curveSeed = aFilamentMeta.w;
 
-  // Phase 08-09: flowing threads weave in during fragment unravel (33.6s-36.2s)
-  // and resolve fully during Mind formation (36.2s-39.8s).
-  float startT = mix(34.8, 33.6, coreWeight);
-  float endT   = mix(39.4, 38.0, coreWeight);
+  // Flowing threads weave in during fragment unravel and resolve through Mind formation.
+  float startT = mix(${f(TIMELINE_MARKERS.fragmentUnravelStart + 1.2)}, ${f(TIMELINE_MARKERS.fragmentUnravelStart + 0.3)}, coreWeight);
+  float endT   = mix(${f(TIMELINE_MARKERS.mindHoldStart - 0.1)}, ${f(TIMELINE_MARKERS.mindFormStart + 1.4)}, coreWeight);
   float reveal = smoothstep(startT, endT, uTimeline);
 
-  // Scene 3 Phase B (48.2s - 55.6s): outer threads stretch outward first into the Exploration field
-  // while the central nexus threads linger briefly before dispersing cleanly.
-  float releaseStart = mix(49.8, 48.2, 1.0 - coreWeight) + curveSeed * 0.45;
-  float expandT = smoothstep(releaseStart, releaseStart + 5.2, uTimeline);
-  float expandFade = 1.0 - smoothstep(49.8 + coreWeight * 1.4, 54.6 + coreWeight * 1.2, uTimeline);
+  // Outer threads release first into Exploration space while central nexus threads follow cleanly.
+  float releaseStart = mix(${f(TIMELINE_MARKERS.neuralExpansionStart + 1.2)}, ${f(TIMELINE_MARKERS.neuralExpansionStart)}, 1.0 - coreWeight) + curveSeed * 0.45;
+  float expandT = smoothstep(releaseStart, releaseStart + 4.2, uTimeline);
+  float expandFade = 1.0 - smoothstep(${f(TIMELINE_MARKERS.neuralExpansionStart + 1.2)} + coreWeight * 1.2, ${f(TIMELINE_MARKERS.infiniteExplorationStart + 3.2)} + coreWeight * 1.1, uTimeline);
 
   vec3 radial = normalize(position + vec3(0.001, -0.04, 0.001));
   vec3 swirl = vec3(

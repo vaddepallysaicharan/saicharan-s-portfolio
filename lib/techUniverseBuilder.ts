@@ -26,6 +26,9 @@ export interface TechUniverseGeometryData {
   readonly lineMeta: Float32Array; // vec4(alpha, slot, phase, role)
   readonly orbits: readonly TechOrbitDescriptor[];
   readonly maxTechSlot: number;
+  readonly orbitTrackSlotBase: number;
+  readonly orbitTrackCount: number;
+  readonly ambientDustSlot: number;
 }
 
 function rotate3D(
@@ -318,6 +321,134 @@ function sampleShapePoint(
       const [rx, ry, rz] = rotate3D(Math.cos(a) * r, 0, Math.sin(a) * r, 0.62, tilt, 0.25);
       return { x: rx, y: ry, z: rz, lum: 0.64 + rand() * 0.34, size: 0.66 + rand() * 0.46 };
     }
+    case "java-architecture": {
+      // Multi-tiered orthogonal OOP class-inheritance stack joined by vertical structural columns
+      const p = rand();
+      let lx = 0, ly = 0, lz = 0, lum = 0.65, size = 0.72;
+      if (p < 0.72) {
+        const tier = Math.floor(rand() * 3) - 1;
+        const w = (0.52 - tier * 0.08) * s;
+        const h = (0.36 - tier * 0.04) * s;
+        const edge = Math.floor(rand() * 4);
+        const u = (rand() - 0.5) * 2;
+        lx = edge < 2 ? u * w : (edge === 2 ? -w : w);
+        lz = edge >= 2 ? u * h : (edge === 0 ? -h : h);
+        ly = tier * 0.32 * s + (rand() - 0.5) * 0.02 * s;
+        lum = rand() < 0.18 ? 0.96 : 0.62 + rand() * 0.28;
+        size = rand() < 0.18 ? 1.02 : 0.66 + rand() * 0.38;
+      } else {
+        const col = Math.floor(rand() * 4);
+        lx = (col % 2 === 0 ? -0.34 : 0.34) * s;
+        lz = (col < 2 ? -0.22 : 0.22) * s;
+        ly = (rand() - 0.5) * 0.68 * s;
+        lum = 0.86;
+        size = 0.78;
+      }
+      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.44, 0.52, -0.18);
+      return { x: rx, y: ry, z: rz, lum, size };
+    }
+    case "codex-syntax-matrix": {
+      // Interlocking code-completion syntax brackets & aligned token flow vectors
+      const p = rand();
+      let lx = 0, ly = 0, lz = 0, lum = 0.66, size = 0.72;
+      if (p < 0.46) {
+        // Twin facing code brackets "< >" framing core computation
+        const side = rand() < 0.5 ? -1 : 1;
+        const arm = rand() < 0.5 ? -1 : 1;
+        const u = rand();
+        lx = side * (0.28 + u * 0.32) * s;
+        ly = arm * (1 - u) * 0.46 * s;
+        lz = (rand() - 0.5) * 0.08 * s;
+        lum = 0.88;
+        size = 0.78 + rand() * 0.32;
+      } else {
+        // Horizontal token streaming tracks inside matrix planes
+        const line = Math.floor(rand() * 4) - 1.5;
+        lx = (rand() - 0.5) * 0.54 * s;
+        ly = line * 0.16 * s;
+        lz = (Math.floor(rand() * 3) - 1) * 0.14 * s;
+        lum = 0.54 + rand() * 0.4;
+        size = 0.6 + rand() * 0.44;
+      }
+      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.32, -0.42, 0.16);
+      return { x: rx, y: ry, z: rz, lum, size };
+    }
+    case "claude-reasoning-web": {
+      // Twin-lobed cognitive geodesic architecture with concentric reasoning chords
+      const p = rand();
+      const lobe = rand() < 0.5 ? -1 : 1;
+      let lx = 0, ly = 0, lz = 0, lum = 0.64, size = 0.7;
+      if (p < 0.66) {
+        const ring = Math.floor(rand() * 3);
+        const a = rand() * Math.PI * 2;
+        const r = (0.34 + ring * 0.08) * s;
+        const [bx, by, bz] = rotate3D(
+          Math.cos(a) * r * 0.85,
+          Math.sin(a) * r,
+          (rand() - 0.5) * 0.06 * s,
+          0.35 * lobe,
+          0.55 * ring,
+          0.2
+        );
+        lx = bx + lobe * 0.14 * s;
+        ly = by;
+        lz = bz;
+        lum = 0.6 + rand() * 0.36;
+      } else {
+        // Central associative corpus bridge
+        const u = rand() * 2 - 1;
+        lx = u * 0.42 * s;
+        ly = Math.sin(u * Math.PI) * 0.12 * s;
+        lz = (rand() - 0.5) * 0.18 * s;
+        lum = 0.92;
+        size = 0.9;
+      }
+      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.34, 0.36, -0.14);
+      return { x: rx, y: ry, z: rz, lum, size };
+    }
+    case "n8n-workflow-graph": {
+      // Multi-node branching workflow graph: trigger -> router -> dual branch nodes -> output sink
+      const p = rand();
+      const nodes: [number, number, number][] = [
+        [-0.56 * s, 0.04 * s, 0.08 * s],
+        [-0.16 * s, 0.0 * s, -0.06 * s],
+        [0.18 * s, 0.30 * s, 0.12 * s],
+        [0.20 * s, -0.28 * s, -0.12 * s],
+        [0.58 * s, 0.02 * s, 0.04 * s],
+      ];
+      let lx = 0, ly = 0, lz = 0, lum = 0.68, size = 0.72;
+      if (p < 0.54) {
+        const n = nodes[Math.floor(rand() * nodes.length)];
+        const a = rand() * Math.PI * 2;
+        const v = Math.acos(rand() * 2 - 1);
+        const rad = Math.pow(rand(), 0.55) * 0.13 * s;
+        lx = n[0] + rad * Math.sin(v) * Math.cos(a);
+        ly = n[1] + rad * Math.cos(v);
+        lz = n[2] + rad * Math.sin(v) * Math.sin(a);
+        lum = 0.82 + rand() * 0.18;
+        size = 0.78 + rand() * 0.34;
+      } else {
+        const edges: [number, number][] = [
+          [0, 1],
+          [1, 2],
+          [1, 3],
+          [2, 4],
+          [3, 4],
+        ];
+        const e = edges[Math.floor(rand() * edges.length)];
+        const na = nodes[e[0]];
+        const nb = nodes[e[1]];
+        const t = rand();
+        const bend = Math.sin(t * Math.PI) * 0.08 * s;
+        lx = na[0] + (nb[0] - na[0]) * t;
+        ly = na[1] + (nb[1] - na[1]) * t + bend;
+        lz = na[2] + (nb[2] - na[2]) * t;
+        lum = 0.54 + rand() * 0.36;
+        size = 0.58 + rand() * 0.32;
+      }
+      const [rx, ry, rz] = rotate3D(lx, ly, lz, 0.38, 0.28, -0.15);
+      return { x: rx, y: ry, z: rz, lum, size };
+    }
   }
 }
 
@@ -346,14 +477,19 @@ export function buildTechUniverseData(
     };
   });
 
-  const particleCount = isMobile ? 7400 : 14000;
+  const particleCount = isMobile ? 8400 : 16800;
   const particlePositions = new Float32Array(particleCount * 3);
   const particleMeta = new Float32Array(particleCount * 4);
 
-  const cNucleus = Math.round(particleCount * 0.19);
-  const cOrbitsAndDust = Math.round(particleCount * 0.21);
+  const cNucleus = Math.round(particleCount * 0.17);
+  const cOrbitsAndDust = Math.round(particleCount * 0.20);
   const cTechPool = particleCount - cNucleus - cOrbitsAndDust;
   const perTechCount = Math.floor(cTechPool / items.length);
+
+  const categoryRings = categories.filter((c) => c.id !== "all");
+  const orbitTrackSlotBase = items.length + 1; // e.g. 22 for 21 items
+  const orbitTrackCount = categoryRings.length; // 8 orbital categories
+  const ambientDustSlot = orbitTrackSlotBase + orbitTrackCount; // e.g. 30
 
   let pCursor = 0;
 
@@ -406,10 +542,9 @@ export function buildTechUniverseData(
     pCursor++;
   }
 
-  // 2. Orbital Trajectory Micro-Particles (slots 18..23 per category ring) & Deep Space Specks (slot 24)
-  const categoryRings = categories.filter((c) => c.id !== "all");
+  // 2. Orbital Trajectory Micro-Particles & Deep Space Specks
   for (let i = 0; i < cOrbitsAndDust; i++) {
-    let x = 0, y = 0, z = 0, lum = 0.22, size = 0.5, slot = 24;
+    let x = 0, y = 0, z = 0, lum = 0.22, size = 0.5, slot = ambientDustSlot;
     if (rand() < 0.78 && categoryRings.length > 0) {
       const ringIdx = i % categoryRings.length;
       const sampleOrbit = orbits.find((o) => o.orbitIndex === ringIdx) ?? orbits[0];
@@ -428,14 +563,14 @@ export function buildTechUniverseData(
       const dash = 0.48 + 0.52 * Math.sin(u * (16 + ringIdx * 4));
       lum = (0.16 + 0.28 * rand()) * dash;
       size = 0.4 + 0.34 * rand();
-      slot = 18 + ringIdx;
+      slot = orbitTrackSlotBase + ringIdx;
     } else {
-      x = (rand() - 0.5) * 7.6;
-      y = (rand() - 0.5) * 3.2;
-      z = (rand() - 0.5) * 6.8;
+      x = (rand() - 0.5) * 7.8;
+      y = (rand() - 0.5) * 3.4;
+      z = (rand() - 0.5) * 7.0;
       lum = 0.09 + rand() * 0.19;
       size = 0.36 + rand() * 0.34;
-      slot = 24;
+      slot = ambientDustSlot;
     }
 
     const p3 = pCursor * 3;
@@ -504,7 +639,7 @@ export function buildTechUniverseData(
     pushSegment(x1, y1, z1, x2, y2, z2, 0.24, 0, rand(), 0);
   }
 
-  // 6 Keplerian Orbital Trajectory Rings (slots 18..23)
+  // Keplerian Orbital Trajectory Rings
   const ringSegments = isMobile ? 72 : 108;
   for (let rIdx = 0; rIdx < categoryRings.length; rIdx++) {
     const orb = orbits.find((o) => o.orbitIndex === rIdx);
@@ -530,11 +665,11 @@ export function buildTechUniverseData(
         0,
         orb.tiltZ
       );
-      pushSegment(x1, y1, z1, x2, y2, z2, 0.17, 18 + rIdx, seg / ringSegments, 1);
+      pushSegment(x1, y1, z1, x2, y2, z2, 0.17, orbitTrackSlotBase + rIdx, seg / ringSegments, 1);
     }
   }
 
-  // Per-technology delicate internal filament links (slots 1..17)
+  // Per-technology delicate internal filament links (slots 1..items.length)
   const techSegCount = isMobile ? 14 : 22;
   for (let t = 0; t < items.length; t++) {
     const item = items[t];
@@ -558,5 +693,8 @@ export function buildTechUniverseData(
     lineMeta: new Float32Array(lineMetaArr),
     orbits,
     maxTechSlot: items.length,
+    orbitTrackSlotBase,
+    orbitTrackCount,
+    ambientDustSlot,
   };
 }

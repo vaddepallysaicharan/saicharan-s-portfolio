@@ -6,6 +6,7 @@ import {
   dialogueCueAtTime,
   phaseAtTimelineTime,
   phaseProgressAtTime,
+  TIMELINE_MARKERS,
   TIMELINE_TOTAL_DURATION,
 } from "../lib/cinematicTimeline";
 import type {
@@ -55,7 +56,8 @@ export const WebGLFallback = memo(function WebGLFallback({
     const syncChromeVars = (t: number, introDone: boolean) => {
       if (!introOverlayRef.current) return;
       const blackoutMask =
-        (1 - smoothstep(7.8, 8.6, t)) + smoothstep(14.1, 14.7, t);
+        (1 - smoothstep(TIMELINE_MARKERS.voidFadeStart, TIMELINE_MARKERS.voidFadeEnd, t)) +
+        smoothstep(TIMELINE_MARKERS.blackoutControlsEnd, TIMELINE_MARKERS.blackoutControlsEnd + 0.55, t);
       const skipOpacity = introDone
         ? 0
         : (0.68 + 0.32 * smoothstep(0.4, 1.1, t)) * Math.min(1, blackoutMask);
@@ -127,11 +129,12 @@ export const WebGLFallback = memo(function WebGLFallback({
           ? Math.min((targetW * 0.92) / 3.25, (targetH * 0.65) / crWorldH)
           : Math.min((targetW * 0.88) / crWorldW, (targetH * 0.84) / crWorldH);
 
-      const mindT = bundle ? smoothstep(36.2, 39.8, t) : 0;
-      const exploreCamT = bundle && exploration ? smoothstep(48.2, 55.2, t) : 0;
-      const connectCamT = bundle && connection ? smoothstep(74.2, 85.0, t) : 0;
-      const createCamT = bundle && creation ? smoothstep(93.2, 104.0, t) : 0;
-      const sparkFocusCamT = bundle && creation ? smoothstep(134.5, 147.8, t) : 0;
+      const M = TIMELINE_MARKERS;
+      const mindT = bundle ? smoothstep(M.mindFormStart, M.mindHoldStart, t) : 0;
+      const exploreCamT = bundle && exploration ? smoothstep(M.neuralExpansionStart, M.explorationDiscoveryStart, t) : 0;
+      const connectCamT = bundle && connection ? smoothstep(M.connectionRealizationStart + 0.2, M.connectionPurposeStart + 2.2, t) : 0;
+      const createCamT = bundle && creation ? smoothstep(M.creationExperimentsStart + 0.2, M.creationLearnIterateStart + 3.2, t) : 0;
+      const sparkFocusCamT = bundle && creation ? smoothstep(M.sparkTomorrowStart + 2.6, M.sparkIdentityStart + 0.8, t) : 0;
       const mindOrPortraitScale = portraitScale + (mindScale - portraitScale) * mindT;
       const preConnectScale =
         mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
@@ -144,10 +147,10 @@ export const WebGLFallback = memo(function WebGLFallback({
         targetH *
         (0.5 - (aspect < 1 ? (0.07 * mindT + 0.06 * exploreCamT) * (1 - sparkFocusCamT) : 0.01 * mindT * (1 - sparkFocusCamT)));
 
-      if (filaments && t > 33.6 && t < 56.5) {
-        const filReveal = smoothstep(33.6, 39.4, t);
-        const filFade = 1 - smoothstep(49.5, 55.8, t);
-        const filExpand = smoothstep(48.2, 54.0, t);
+      if (filaments && t > M.fragmentUnravelStart + 0.3 && t < M.infiniteExplorationStart + 4.0) {
+        const filReveal = smoothstep(M.fragmentUnravelStart + 0.3, M.mindHoldStart - 0.1, t);
+        const filFade = 1 - smoothstep(M.neuralExpansionStart + 1.2, M.infiniteExplorationStart + 3.2, t);
+        const filExpand = smoothstep(M.neuralExpansionStart, M.infiniteExplorationStart + 0.7, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const fStep = Math.max(1, Math.floor(filaments.segmentCount / 1800));
         for (let s = 0; s < filaments.segmentCount; s += fStep) {
@@ -172,8 +175,8 @@ export const WebGLFallback = memo(function WebGLFallback({
         }
       }
 
-      if (connFilaments && t >= 74.2 && t < 100.5) {
-        const fadeToCreate = 1 - smoothstep(93.8, 100.2, t);
+      if (connFilaments && t >= M.connectionRealizationStart + 0.2 && t < M.creationLearnIterateStart + 2.0) {
+        const fadeToCreate = 1 - smoothstep(M.creationExperimentsStart + 0.7, M.creationLearnIterateStart + 1.4, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const cStep = Math.max(1, Math.floor(connFilaments.segmentCount / 1600));
         for (let s = 0; s < connFilaments.segmentCount; s += cStep) {
@@ -181,7 +184,7 @@ export const WebGLFallback = memo(function WebGLFallback({
           const lum = connFilaments.meta[m0];
           const revOrder = connFilaments.meta[m0 + 1];
           const flowU = connFilaments.meta[m0 + 2];
-          const grow = smoothstep(74.4 + revOrder * 13.4, 76.6 + revOrder * 13.4, t);
+          const grow = smoothstep(M.connectionRealizationStart + 0.35 + revOrder * 7.5, M.connectionRealizationStart + 2.3 + revOrder * 7.5, t);
           if (grow <= 0.02 || flowU > grow) continue;
           const alpha = lum * (0.32 + 0.14 * revOrder) * grow * fadeToCreate;
           if (alpha < 0.015) continue;
@@ -199,8 +202,8 @@ export const WebGLFallback = memo(function WebGLFallback({
         }
       }
 
-      if (createFilaments && t >= 93.4 && t < 125.0) {
-        const sparkFade = 1 - smoothstep(116.5, 124.8, t);
+      if (createFilaments && t >= M.creationExperimentsStart + 0.2 && t < M.sparkCuriosityStart + 2.5) {
+        const sparkFade = 1 - smoothstep(M.sparkLearningStart + 1.5, M.sparkCuriosityStart + 1.8, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const crStep = Math.max(1, Math.floor(createFilaments.segmentCount / 1600));
         for (let s = 0; s < createFilaments.segmentCount; s += crStep) {
@@ -208,7 +211,7 @@ export const WebGLFallback = memo(function WebGLFallback({
           const lum = createFilaments.meta[m0];
           const buildOrder = createFilaments.meta[m0 + 1];
           const reveal =
-            smoothstep(93.4 + buildOrder * 10.1, 96.0 + buildOrder * 10.1, t) * sparkFade;
+            smoothstep(M.creationExperimentsStart + 0.3 + buildOrder * 5.7, M.creationExperimentsStart + 2.6 + buildOrder * 5.7, t) * sparkFade;
           if (reveal <= 0.02) continue;
           const alpha = lum * 0.24 * reveal;
           const v0 = s * 6;
@@ -225,9 +228,9 @@ export const WebGLFallback = memo(function WebGLFallback({
         }
       }
 
-      if (t < 9.1 || t >= 14.0) {
+      if (t < M.blackoutStart || t >= M.identityFadeEnd - 0.08) {
         const step = Math.max(1, Math.floor(voidFormation.count / 14000));
-        const postBlackout = t >= 14.0;
+        const postBlackout = t >= M.identityFadeEnd - 0.08;
 
         for (let i = 0; i < voidFormation.count; i += step) {
           const p3 = i * 3;
@@ -241,7 +244,7 @@ export const WebGLFallback = memo(function WebGLFallback({
           let size = 1;
 
           if (!postBlackout) {
-            const voidVis = 1 - smoothstep(7.85 + seed * 0.45, 9.05, t);
+            const voidVis = 1 - smoothstep(M.voidFadeStart + seed * 0.42, M.voidFadeEnd, t);
             if (voidVis <= 0.01) continue;
             const drift = reducedMotion ? 0 : Math.sin(animSec * 0.25 + seed * 30) * 0.12;
             px = voidFormation.positions[p3] + drift;
@@ -251,8 +254,8 @@ export const WebGLFallback = memo(function WebGLFallback({
             size = voidFormation.meta[p4 + 1];
           } else if (portrait && mind) {
             const hierarchy = portrait.meta[p4 + 3];
-            const eStart = Math.max(14.12, 14.18 + hierarchy * 1.47 + (seed - 0.5) * 0.42);
-            const eEnd = Math.max(eStart + 1.8, 16.9 + hierarchy * 3.55 + (seed - 0.5) * 0.35);
+            const eStart = Math.max(M.edgeEntryStart + 0.05, M.edgeEntryStart + 0.1 + hierarchy * 1.45 + (seed - 0.5) * 0.42);
+            const eEnd = Math.max(eStart + 1.75, M.portraitFormStart + hierarchy * 3.6 + (seed - 0.5) * 0.35);
             const entryT = smoothstep(eStart, eEnd, t);
             const entryVis = smoothstep(eStart - 0.04, eStart + 0.25, t);
             if (entryVis <= 0.01) continue;
@@ -283,17 +286,17 @@ export const WebGLFallback = memo(function WebGLFallback({
             const shardDelay = portrait.shardMeta ? portrait.shardMeta[p4 + 2] : 0.3;
             const shardPivotX = portrait.shardPivots ? portrait.shardPivots[p3] : 0;
             const shardPivotY = portrait.shardPivots ? portrait.shardPivots[p3 + 1] : 0;
-            const fracT = smoothstep(29.8 + shardDelay * 1.1, 32.95, t);
+            const fracT = smoothstep(M.portraitFractureStart + shardDelay * 0.98, M.fragmentUnravelStart - 0.05, t);
             const sepLen = Math.hypot(shardPivotX, shardPivotY) + 0.001;
             const fx = baseX + (shardPivotX / sepLen) * 0.55 * fracT;
             const fy = baseY + (shardPivotY / sepLen) * 0.55 * fracT;
 
             const pMindT = smoothstep(
-              36.3 - mind.meta[p4 + 2] * 0.9,
-              39.8 - mind.meta[p4 + 2] * 1.2,
+              M.mindFormStart - mind.meta[p4 + 2] * 0.7,
+              M.mindHoldStart - mind.meta[p4 + 2] * 0.9,
               t
             );
-            const threadBell = Math.sin(smoothstep(32.9, 39.8, t) * Math.PI);
+            const threadBell = Math.sin(smoothstep(M.fragmentUnravelStart - 0.1, M.mindHoldStart, t) * Math.PI);
             const mx =
               fx +
               (mind.positions[p3] - fx) * pMindT +
@@ -304,17 +307,17 @@ export const WebGLFallback = memo(function WebGLFallback({
               Math.cos(seed * 16 + pMindT * 3) * 0.24 * threadBell;
             const mz = baseZ + (mind.positions[p3 + 2] - baseZ) * pMindT;
 
-            if (exploration && t >= 48.25) {
+            if (exploration && t >= M.neuralExpansionStart) {
               const coreW = mind.meta[p4 + 2];
               const clusterId = exploration.meta[p4 + 2];
               const layerD = exploration.meta[p4 + 3];
-              const relStart = Math.max(48.25, 48.45 + (1 - coreW) * 1.35 + (seed - 0.5) * 0.42);
-              const expT = smoothstep(relStart, 53.8, t);
+              const relStart = Math.max(M.neuralExpansionStart, M.neuralExpansionStart + 0.15 + (1 - coreW) * 1.0 + (seed - 0.5) * 0.36);
+              const expT = smoothstep(relStart, M.infiniteExplorationStart + 0.7, t);
               const clStart =
                 clusterId < 0.1
-                  ? 57.6 + seed * 1.6
-                  : 58.8 + ((clusterId - 0.25) / 0.75) * 4.3 + seed * 0.6;
-              const clT = smoothstep(clStart, clStart + 3.6, t);
+                  ? M.explorationDiscoveryStart - 1.1 + seed * 1.3
+                  : M.explorationDiscoveryStart - 0.2 + ((clusterId - 0.25) / 0.75) * 3.4 + seed * 0.6;
+              const clT = smoothstep(clStart, clStart + 3.0, t);
               const streamAngle = seed * 12.566 + layerD * 6.283;
               const ux = mx + (Math.cos(streamAngle) * (1.85 + layerD) - mx) * expT;
               const uy = my + (Math.sin(streamAngle * 0.85) * 1.1 - my) * expT;
@@ -325,7 +328,7 @@ export const WebGLFallback = memo(function WebGLFallback({
               const ey = exploration.positions[p3 + 1];
               const ez = exploration.positions[p3 + 2];
               const orbSpd = clusterId < 0.18 ? 0.018 : clusterId < 0.32 ? 0.042 : 0.16 - clusterId * 0.11;
-              const orbA = (reducedMotion ? 0 : animSec * 0.52 * orbSpd) * (1 - smoothstep(73.2, 76.8, t));
+              const orbA = (reducedMotion ? 0 : animSec * 0.52 * orbSpd) * (1 - smoothstep(M.connectionRealizationStart - 0.65, M.connectionRealizationStart + 2.2, t));
               const sx = ex * Math.cos(orbA) - ez * Math.sin(orbA);
               const sz = ex * Math.sin(orbA) + ez * Math.cos(orbA);
               const txY = ey * 0.8473 - sz * 0.5312;
@@ -345,30 +348,30 @@ export const WebGLFallback = memo(function WebGLFallback({
                 mind.meta[p4 + 1] +
                 (exploration.meta[p4 + 1] - mind.meta[p4 + 1]) * expT;
 
-              if (connection && t >= 74.15) {
+              if (connection && t >= M.connectionRealizationStart) {
                 const rev = connection.meta[p4 + 2];
-                const cStart = Math.max(74.15, 74.55 + rev * 12.35 + (seed - 0.5) * 0.72);
-                const connT = smoothstep(cStart, cStart + 3.6, t);
+                const cStart = Math.max(M.connectionRealizationStart + 0.15, M.connectionRealizationStart + 0.4 + rev * 6.5 + (seed - 0.5) * 0.55);
+                const connT = smoothstep(cStart, cStart + 2.6, t);
                 px = px + (connection.positions[p3] - px) * connT;
                 py = py + (connection.positions[p3 + 1] - py) * connT;
                 pz = pz + (connection.positions[p3 + 2] - pz) * connT;
                 lum = lum + (connection.meta[p4] - lum) * connT;
                 size = size + (connection.meta[p4 + 1] - size) * connT;
 
-                if (creation && t >= 93.15) {
+                if (creation && t >= M.creationExperimentsStart) {
                   const buildOrd = creation.meta[p4 + 3];
-                  const crStart = Math.max(93.15, 93.45 + buildOrd * 8.75 + (seed - 0.5) * 0.65);
-                  const createT = smoothstep(crStart, crStart + 3.5, t);
+                  const crStart = Math.max(M.creationExperimentsStart + 0.15, M.creationExperimentsStart + 0.3 + buildOrd * 5.0 + (seed - 0.5) * 0.45);
+                  const createT = smoothstep(crStart, crStart + 2.5, t);
                   px = px + (creation.positions[p3] - px) * createT;
                   py = py + (creation.positions[p3 + 1] - py) * createT;
                   pz = pz + (creation.positions[p3 + 2] - pz) * createT;
                   lum = lum + (creation.meta[p4] - lum) * createT;
                   size = size + (creation.meta[p4 + 1] - size) * createT;
 
-                  if (t >= 114.5) {
+                  if (t >= M.sparkLearningStart) {
                     const isFinalSpark = seed < 0.0001;
-                    const spRelStart = Math.max(114.6, 115.2 + (1 - buildOrd) * 6.0);
-                    const spRelT = smoothstep(spRelStart, spRelStart + 4.4, t);
+                    const spRelStart = Math.max(M.sparkLearningStart + 0.1, M.sparkLearningStart + 0.45 + (1 - buildOrd) * 4.5);
+                    const spRelT = smoothstep(spRelStart, spRelStart + 3.4, t);
                     const rx =
                       px * (1.48 + seed * 0.42) + (fract(seed * 17.31) - 0.5) * 1.45;
                     const ry =
@@ -378,14 +381,14 @@ export const WebGLFallback = memo(function WebGLFallback({
                     const ly = py + (ry - py) * spRelT;
                     const lz = pz + (rz - pz) * spRelT;
 
-                    const convStart = 131.8 + seed * 8.0;
-                    const convT = smoothstep(convStart, convStart + 7.2, t);
+                    const convStart = M.sparkTomorrowStart + 1.4 + seed * 7.2;
+                    const convT = smoothstep(convStart, convStart + 5.6, t);
                     px = lx + (0 - lx) * convT;
                     py = ly + (0.06 - ly) * convT;
                     pz = lz + (0 - lz) * convT;
 
-                    const nonSparkFade = 1 - smoothstep(142.8 + seed * 3.1, 148.5, t);
-                    const holdT = smoothstep(145.5, 148.8, t);
+                    const nonSparkFade = 1 - smoothstep(M.sparkJourneyStart + 2.6 + seed * 2.4, M.sparkIdentityStart + 0.8, t);
+                    const holdT = smoothstep(M.sparkIdentityStart - 0.75, M.sparkIdentityStart + 1.85, t);
                     if (isFinalSpark) {
                       lum = lum + (0.94 - lum) * holdT;
                       size = size + (2.4 - size) * holdT;
@@ -393,8 +396,8 @@ export const WebGLFallback = memo(function WebGLFallback({
                       lum = (lum + (0.35 - lum) * spRelT * 0.65) * nonSparkFade;
                     }
 
-                    if (t >= 155.3) {
-                      const pageFormT = smoothstep(156.4 + seed * 0.95, 160.9, t);
+                    if (t >= M.pageFormationStart) {
+                      const pageFormT = smoothstep(M.pageFormationStart + 0.9 + seed * 0.8, M.totalDuration - 0.15, t);
                       const isHeroBg = seed >= 0.86;
                       const hScale = aspect >= 1 ? 0.72 : 0.66;
                       const hShiftX = aspect >= 1 ? 0.88 : 0.0;

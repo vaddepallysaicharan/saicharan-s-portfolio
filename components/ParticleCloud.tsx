@@ -14,7 +14,11 @@ import {
   ZeroFactor,
 } from "three";
 import type { CinematicController } from "../lib/cinematicController";
+import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
 import type { ParticleFormation } from "../lib/formationTypes";
+
+const M = TIMELINE_MARKERS;
+const f = (n: number) => n.toFixed(3);
 
 export interface ParticleCloudProps {
   voidFormation: ParticleFormation;
@@ -120,7 +124,7 @@ void main() {
   float buildOrder = aCreateMeta.w;
 
   // =====================================================================
-  // PHASE 01-02 (0.0s - 10.2s): Infinite Void -> Complete Disappearance
+  // PHASE 01-02 (0.0s - BLACKOUT): Infinite Void -> Complete Disappearance
   // Zero portrait silhouette during dialogue lines 1 & 2.
   // =====================================================================
   vec3 voidDrift = vec3(
@@ -130,10 +134,10 @@ void main() {
   ) * (0.14 + 0.18 * voidDepth) * uMotionScale;
 
   vec3 voidPos = aVoidPos + voidDrift;
-  float voidVis = 1.0 - smoothstep(7.85 + seed * 0.45, 9.05, uTimeline);
+  float voidVis = 1.0 - smoothstep(${f(M.voidFadeStart)} + seed * 0.42, ${f(M.voidFadeEnd)}, uTimeline);
 
   // =====================================================================
-  // PHASE 04-05 (14.1s - 20.8s): Edge Entry from All Sides -> Portrait
+  // PHASE 04-05: Edge Entry from All Sides -> Complete Portrait
   // Particles originate just outside top, bottom, left, right & 4 corners.
   // =====================================================================
   float zone = floor(fract(seed * 13.71) * 8.0);
@@ -157,8 +161,8 @@ void main() {
     edgeOrigin = vec3(sx * (2.65 + abs(along) * 0.95), sy * (1.85 + along2 * 0.75), edgeZ);
   }
 
-  float eStart = max(14.12, mix(14.18, 15.65, hierarchy) + (seed - 0.5) * 0.42);
-  float eEnd   = max(eStart + 1.8, mix(16.9, 20.45, hierarchy) + (seed - 0.5) * 0.35);
+  float eStart = max(${f(M.edgeEntryStart + 0.05)}, mix(${f(M.edgeEntryStart + 0.1)}, ${f(M.edgeEntryStart + 1.55)}, hierarchy) + (seed - 0.5) * 0.42);
+  float eEnd   = max(eStart + 1.75, mix(${f(M.portraitFormStart)}, ${f(M.portraitHoldStart - 0.25)}, hierarchy) + (seed - 0.5) * 0.35);
   float entryT = smoothstep(eStart, eEnd, uTimeline) * uHasPortrait;
   float entryVis = smoothstep(eStart - 0.04, eStart + 0.25, uTimeline) * uHasPortrait;
 
@@ -173,11 +177,11 @@ void main() {
   vec3 portraitEntryPos = mix(edgeOrigin, position, entryT) + entryArc;
 
   // =====================================================================
-  // PHASE 07 (29.8s - 33.0s): Chiseled 3D Sculptural Portrait Fracture
-  // Particles separate into 28 cohesive Voronoi fragments with subtle tilt.
+  // PHASE 07: Chiseled 3D Sculptural Portrait Fracture
+  // Particles separate into cohesive Voronoi fragments with subtle tilt.
   // =====================================================================
-  float fracStart = 29.8 + shardDelay * 1.1;
-  float fracT = smoothstep(fracStart, 32.95, uTimeline);
+  float fracStart = ${f(M.portraitFractureStart)} + shardDelay * 0.98;
+  float fracT = smoothstep(fracStart, ${f(M.fragmentUnravelStart - 0.05)}, uTimeline);
   float fracAngle = fracT * (0.16 + 0.26 * shardSeed) * (shardSeed > 0.5 ? 1.0 : -1.0) * uMotionScale;
   vec3 rotAxis = normalize(vec3(
     sin(shardSeed * 19.3 + 0.5),
@@ -191,18 +195,18 @@ void main() {
   vec3 fracturedPos = aShardPivot + rotatedOffset + sepPush;
 
   // =====================================================================
-  // PHASE 08-09 (33.0s - 39.8s): Fragment Unravel -> Flowing Threads -> Mind
+  // PHASE 08-09: Fragment Unravel -> Flowing Threads -> The Mind
   // =====================================================================
-  float unravelStart = 32.9 + shardSeed * 0.85;
-  float unravelEnd   = 36.2 + seed * 0.65;
+  float unravelStart = ${f(M.fragmentUnravelStart - 0.1)} + shardSeed * 0.75;
+  float unravelEnd   = ${f(M.mindFormStart)} + seed * 0.55;
   float unravelT = smoothstep(unravelStart, unravelEnd, uTimeline);
 
-  float mindStart = mix(36.3, 35.4, coreWeight);
-  float mindEnd   = mix(39.8, 38.6, coreWeight);
+  float mindStart = mix(${f(M.mindFormStart + 0.1)}, ${f(M.mindFormStart - 0.7)}, coreWeight);
+  float mindEnd   = mix(${f(M.mindHoldStart)}, ${f(M.mindHoldStart - 0.9)}, coreWeight);
   float mindT = smoothstep(mindStart, mindEnd, uTimeline);
 
   // Flowing 3D neural thread ribbon offset bridging fractured shards into Mind splines
-  float threadBell = sin(smoothstep(32.9, 39.8, uTimeline) * 3.14159265);
+  float threadBell = sin(smoothstep(${f(M.fragmentUnravelStart - 0.1)}, ${f(M.mindHoldStart)}, uTimeline) * 3.14159265);
   float streamId = floor(arcU * 18.0);
   float ribbonAngle = streamId * 0.628 + unravelT * 3.6 + shardSeed * 4.2;
   vec3 threadOffset = vec3(
@@ -214,12 +218,10 @@ void main() {
   vec3 mindFlowPos = mix(fracturedPos, aTargetPos, mindT) + threadOffset;
 
   // =====================================================================
-  // SCENE 3 (48.2s - 74.0s): Exploration — Technology Solar System
-  // Phase B Neural Expansion -> Phase C Infinite Space ->
-  // Phase D Discovery (Heliocentric Tech Domains) -> Phase E Curiosity Hold
+  // SCENE 3: Exploration — Technology Solar System
   // =====================================================================
-  float releaseStart = max(48.25, mix(49.8, 48.45, 1.0 - coreWeight) + (seed - 0.5) * 0.42);
-  float expandT = smoothstep(releaseStart, 53.8, uTimeline) * uHasExploration;
+  float releaseStart = max(${f(M.neuralExpansionStart)}, mix(${f(M.neuralExpansionStart + 1.15)}, ${f(M.neuralExpansionStart + 0.15)}, 1.0 - coreWeight) + (seed - 0.5) * 0.36);
+  float expandT = smoothstep(releaseStart, ${f(M.infiniteExplorationStart + 0.7)}, uTimeline) * uHasExploration;
 
   float streamAngle = seed * 12.566 + layerDepth * 6.283 + arcU * 3.14159;
   vec3 streamTarget = vec3(
@@ -233,7 +235,7 @@ void main() {
     sin(seed * 27.3)
   ) * 0.42 * sin(expandT * 3.14159265) * uMotionScale;
 
-  float inUniverse = smoothstep(49.2, 53.8, uTimeline) * (1.0 - smoothstep(59.4, 66.2, uTimeline)) * uHasExploration;
+  float inUniverse = smoothstep(${f(M.neuralExpansionStart + 0.7)}, ${f(M.infiniteExplorationStart + 0.7)}, uTimeline) * (1.0 - smoothstep(${f(M.explorationDiscoveryStart + 0.3)}, ${f(M.explorationCuriosityStart - 0.4)}, uTimeline)) * uHasExploration;
   vec3 universeDrift = vec3(
     sin(uTime * 0.19 + seed * 17.3 + streamTarget.y * 0.8),
     cos(uTime * 0.16 + seed * 13.9 + streamTarget.x * 0.7),
@@ -243,9 +245,9 @@ void main() {
   vec3 universePos = mix(mindFlowPos, streamTarget, expandT) + expandArc + universeDrift;
 
   float clusterStart = (clusterId < 0.1)
-    ? 57.6 + seed * 1.6
-    : mix(58.8, 63.1, (clusterId - 0.25) / 0.75) + (seed - 0.5) * 0.85;
-  float clusterEnd = clusterStart + mix(3.3, 4.1, seed);
+    ? ${f(M.explorationDiscoveryStart - 1.1)} + seed * 1.3
+    : mix(${f(M.explorationDiscoveryStart - 0.2)}, ${f(M.explorationDiscoveryStart + 3.2)}, (clusterId - 0.25) / 0.75) + (seed - 0.5) * 0.7;
+  float clusterEnd = clusterStart + mix(2.7, 3.4, seed);
   float clusterT = smoothstep(clusterStart, clusterEnd, uTimeline) * uHasExploration;
 
   vec3 settleArc = vec3(
@@ -254,29 +256,26 @@ void main() {
     cos(seed * 31.1)
   ) * 0.34 * sin(clusterT * 3.14159265) * uMotionScale;
 
-  // Authentic smooth Keplerian orbital speeds per solar ring (inner rings glide faster than outer)
   float orbitSpeed = 0.018;
   if (clusterId > 0.18 && clusterId < 0.32) {
-    orbitSpeed = 0.042; // Central Sun gyroscopic turn
+    orbitSpeed = 0.042;
   } else if (clusterId >= 0.32 && clusterId < 0.48) {
-    orbitSpeed = 0.135; // Orbit 1: Chip Satellite
+    orbitSpeed = 0.135;
   } else if (clusterId >= 0.48 && clusterId < 0.64) {
-    orbitSpeed = 0.098; // Orbit 2: AI Cluster
+    orbitSpeed = 0.098;
   } else if (clusterId >= 0.64 && clusterId < 0.79) {
-    orbitSpeed = 0.072; // Orbit 3: Modular Stack
+    orbitSpeed = 0.072;
   } else if (clusterId >= 0.79 && clusterId < 0.93) {
-    orbitSpeed = 0.052; // Orbit 4: Harmonic Telemetry
+    orbitSpeed = 0.052;
   } else if (clusterId >= 0.93) {
-    orbitSpeed = 0.036; // Orbit 5: Geodesic Innovation Lens
+    orbitSpeed = 0.036;
   }
 
-  // Calmly settle orbital phase before Scene 4 Connection begins so transitions stay silky smooth
-  float calmForConnect = 1.0 - smoothstep(73.2, 76.8, uTimeline);
-  float orbitPhase = smoothstep(58.5, 64.5, uTimeline) * (uTime * 0.52 + uTimeline * 0.10) * orbitSpeed * uMotionScale * calmForConnect;
+  float calmForConnect = 1.0 - smoothstep(${f(M.connectionRealizationStart - 0.65)}, ${f(M.connectionRealizationStart + 2.2)}, uTimeline);
+  float orbitPhase = smoothstep(${f(M.explorationDiscoveryStart - 0.4)}, ${f(M.explorationCuriosityStart)}, uTimeline) * (uTime * 0.52 + uTimeline * 0.10) * orbitSpeed * uMotionScale * calmForConnect;
   vec3 solarWorldPos = solarToWorld(aExplorePos, orbitPhase);
 
-  // Subtle ambient telemetry shimmer inside Sun & orbital dust without chaotic jitter
-  float curiosityLive = smoothstep(64.5, 69.0, uTimeline) * uHasExploration * uMotionScale * calmForConnect;
+  float curiosityLive = smoothstep(${f(M.explorationDiscoveryStart + 4.8)}, ${f(M.explorationCuriosityStart + 1.8)}, uTimeline) * uHasExploration * uMotionScale * calmForConnect;
   vec3 solarMicroMotion = vec3(0.0);
   if (clusterId < 0.1) {
     solarMicroMotion = vec3(0.0, sin(uTime * 0.35 + seed * 18.0) * 0.012, 0.0) * curiosityLive;
@@ -289,21 +288,19 @@ void main() {
   vec3 exploreFinalPos = mix(universePos, solarWorldPos + solarMicroMotion, clusterT) + settleArc;
 
   // =====================================================================
-  // SCENE 4 (74.0s - 93.0s): Connection
-  // Phase A Realization -> Phase B Connecting Ideas -> Phase C Purpose
+  // SCENE 4: Connection
   // =====================================================================
-  float connStart = max(74.15, mix(74.55, 86.9, revealOrder) + (seed - 0.5) * 0.72);
-  float connEnd   = connStart + mix(4.2, 3.4, revealOrder);
+  float connStart = max(${f(M.connectionRealizationStart + 0.15)}, mix(${f(M.connectionRealizationStart + 0.4)}, ${f(M.connectionPurposeStart + 0.4)}, revealOrder) + (seed - 0.5) * 0.55);
+  float connEnd   = connStart + mix(2.7, 2.3, revealOrder);
   float connT = smoothstep(connStart, connEnd, uTimeline) * uHasConnection;
 
-  // Quiet Exploration motion as Connection realization stabilizes into purposeful direction
-  float realignCalm = smoothstep(74.0, 77.5, uTimeline);
+  float realignCalm = smoothstep(${f(M.connectionRealizationStart)}, ${f(M.connectionRealizationStart + 2.4)}, uTimeline);
   vec3 calmedExplorePos = mix(exploreFinalPos, solarWorldPos, realignCalm * uHasConnection);
 
   vec3 connArcDir = normalize(cross(normalize(aConnectPos - calmedExplorePos + vec3(0.0001)), vec3(0.18, 0.92, 0.34)) + vec3(0.0001));
   vec3 connArc = connArcDir * length(aConnectPos - calmedExplorePos) * 0.14 * sin(connT * 3.14159265) * uMotionScale;
 
-  float connLive = smoothstep(76.5, 84.0, uTimeline) * uHasConnection * uMotionScale;
+  float connLive = smoothstep(${f(M.connectionRealizationStart + 1.8)}, ${f(M.connectionPurposeStart + 0.2)}, uTimeline) * uHasConnection * uMotionScale;
   vec3 connBreath = vec3(
     sin(uTime * 0.44 + seed * 15.7 + aConnectPos.y * 2.1),
     cos(uTime * 0.38 + seed * 11.3 + aConnectPos.x * 2.0),
@@ -313,16 +310,15 @@ void main() {
   vec3 connectFinalPos = mix(calmedExplorePos, aConnectPos + connBreath, connT) + connArc;
 
   // =====================================================================
-  // SCENE 5 (93.0s - 114.5s): Creation
-  // Phase A Experiments -> Phase B Projects -> Phase C Learn / Fail / Improve / Create
+  // SCENE 5: Creation
   // =====================================================================
-  float createStart = max(93.15, mix(93.45, 102.2, buildOrder) + (seed - 0.5) * 0.65);
-  float createEnd   = createStart + mix(3.8, 3.2, buildOrder);
+  float createStart = max(${f(M.creationExperimentsStart + 0.15)}, mix(${f(M.creationExperimentsStart + 0.3)}, ${f(M.creationLearnIterateStart + 0.5)}, buildOrder) + (seed - 0.5) * 0.45);
+  float createEnd   = createStart + mix(2.7, 2.3, buildOrder);
   float createT = smoothstep(createStart, createEnd, uTimeline) * uHasCreation;
 
   float isFailWing = step(0.78, moduleRole) * (1.0 - step(0.92, moduleRole));
-  float failBell = sin(smoothstep(106.1, 108.5, uTimeline) * 3.14159265) * isFailWing * uHasCreation;
-  float improveSettle = smoothstep(107.6, 111.0, uTimeline) * uHasCreation;
+  float failBell = sin(smoothstep(${f(M.creationLearnIterateStart + 0.8)}, ${f(M.creationLearnIterateStart + 2.8)}, uTimeline) * 3.14159265) * isFailWing * uHasCreation;
+  float improveSettle = smoothstep(${f(M.creationLearnIterateStart + 2.2)}, ${f(M.sparkLearningStart - 1.5)}, uTimeline) * uHasCreation;
 
   vec3 failOffset = vec3(
     sin(seed * 23.1 + 0.4),
@@ -333,7 +329,7 @@ void main() {
   vec3 createArcDir = normalize(cross(normalize(aCreatePos - connectFinalPos + vec3(0.0001)), vec3(-0.22, 0.90, 0.38)) + vec3(0.0001));
   vec3 createArc = createArcDir * length(aCreatePos - connectFinalPos) * 0.11 * sin(createT * 3.14159265) * uMotionScale;
 
-  float createLive = smoothstep(101.0, 108.5, uTimeline) * uHasCreation * uMotionScale;
+  float createLive = smoothstep(${f(M.creationProjectsStart + 1.5)}, ${f(M.creationLearnIterateStart + 2.4)}, uTimeline) * uHasCreation * uMotionScale;
   vec3 createBreath = vec3(
     sin(uTime * 0.36 + seed * 14.3 + aCreatePos.y * 2.2),
     cos(uTime * 0.32 + seed * 10.9 + aCreatePos.x * 2.1),
@@ -343,12 +339,12 @@ void main() {
   vec3 createFinalPos = mix(connectFinalPos, aCreatePos + failOffset + createBreath, createT) + createArc;
 
   // =====================================================================
-  // SCENE 6 (114.5s - 158.0s): The Next Spark
+  // SCENE 6: The Next Spark
   // Continuous release -> Open reflection -> Spiral return -> Single luminous particle
   // =====================================================================
   float isFinalSpark = 1.0 - step(0.0001, seed);
-  float sparkReleaseStart = max(114.6, mix(115.2, 121.4, 1.0 - buildOrder) + (seed - 0.5) * 0.55);
-  float sparkReleaseT = smoothstep(sparkReleaseStart, sparkReleaseStart + 4.4, uTimeline) * uHasCreation;
+  float sparkReleaseStart = max(${f(M.sparkLearningStart + 0.1)}, mix(${f(M.sparkLearningStart + 0.45)}, ${f(M.sparkCuriosityStart + 0.8)}, 1.0 - buildOrder) + (seed - 0.5) * 0.42);
+  float sparkReleaseT = smoothstep(sparkReleaseStart, sparkReleaseStart + 3.4, uTimeline) * uHasCreation;
 
   vec3 sparkReleaseTarget = aCreatePos * vec3(1.48 + seed * 0.42, 1.28 + (seed - 0.35) * 0.48, 1.35)
     + vec3(
@@ -356,7 +352,7 @@ void main() {
       (fract(seed * 23.79) - 0.38) * 0.95,
       (seed - 0.5) * 1.65
     );
-  float openDriftMask = sparkReleaseT * (1.0 - smoothstep(139.0, 146.5, uTimeline)) * uMotionScale;
+  float openDriftMask = sparkReleaseT * (1.0 - smoothstep(${f(M.sparkJourneyStart - 0.8)}, ${f(M.sparkIdentityStart - 0.3)}, uTimeline)) * uMotionScale;
   vec3 sparkOpenDrift = vec3(
     sin(uTime * 0.16 + seed * 19.3),
     cos(uTime * 0.13 + seed * 14.7),
@@ -365,8 +361,8 @@ void main() {
 
   vec3 sparkLoosePos = mix(createFinalPos, sparkReleaseTarget, sparkReleaseT) + sparkOpenDrift;
 
-  float convergeStart = max(131.5, mix(131.8, 139.8, seed));
-  float convergeT = smoothstep(convergeStart, convergeStart + 7.2, uTimeline) * uHasCreation;
+  float convergeStart = max(${f(M.sparkTomorrowStart + 1.2)}, mix(${f(M.sparkTomorrowStart + 1.4)}, ${f(M.sparkJourneyStart + 0.6)}, seed));
+  float convergeT = smoothstep(convergeStart, convergeStart + 5.6, uTimeline) * uHasCreation;
   vec3 sparkFocalCenter = vec3(0.0, 0.06, 0.0);
   vec3 toCenter = sparkFocalCenter - sparkLoosePos;
   vec3 spiralTan = normalize(cross(normalize(toCenter + vec3(0.0001)), vec3(0.0, 1.0, 0.25)) + vec3(0.0001));
@@ -379,11 +375,11 @@ void main() {
   vec3 sparkFinalPos = mix(sparkLoosePos, sparkFocalCenter + finalSparkHover, convergeT) + convergeArc;
 
   // =====================================================================
-  // PHASE F (155.3s - 161.2s): Particle Closing & Main Page Hero Formation
-  // Only begins after "Is just the beginning." (ends 155.0s) is completely finished.
+  // PHASE F: Particle Closing & Main Page Hero Formation
+  // Only begins after "Is just the beginning." finishes cleanly.
   // =====================================================================
-  float inPageForm = smoothstep(155.25, 155.45, uTimeline) * uHasPortrait * uHasCreation;
-  float closeInT = smoothstep(155.3, 156.5, uTimeline) * uHasPortrait * uHasCreation;
+  float inPageForm = smoothstep(${f(M.pageFormationStart - 0.05)}, ${f(M.pageFormationStart + 0.15)}, uTimeline) * uHasPortrait * uHasCreation;
+  float closeInT = smoothstep(${f(M.pageFormationStart)}, ${f(M.pageFormationStart + 1.05)}, uTimeline) * uHasPortrait * uHasCreation;
   float closeRingR = 0.06 + 0.14 * fract(seed * 37.3);
   float closeAng = seed * 31.4159;
   vec3 closedSeedPos = sparkFocalCenter + vec3(
@@ -392,8 +388,8 @@ void main() {
     sin(seed * 19.7) * 0.08
   );
 
-  float pageFormStart = 156.4 + seed * 0.95;
-  float pageFormT = smoothstep(pageFormStart, min(161.0, pageFormStart + 3.4), uTimeline) * uHasPortrait * uHasCreation;
+  float pageFormStart = ${f(M.pageFormationStart + 0.9)} + seed * 0.8;
+  float pageFormT = smoothstep(pageFormStart, min(${f(M.totalDuration - 0.15)}, pageFormStart + 2.9), uTimeline) * uHasPortrait * uHasCreation;
 
   float isHeroBg = step(0.86, seed);
   float isDesktopAspect = step(1.0, uAspect);
@@ -409,7 +405,6 @@ void main() {
     sin(seed * 29.1)
   ) * 0.22 * sin(pageFormT * 3.14159265) * uMotionScale;
 
-  // Match settled portrait micro-life ("moving particles, still portrait")
   float heroStillBreath = sin(uTime * 0.48 + seed * 9.4247 + position.y * 1.1) * 0.0014 * uMotionScale * pageFormT;
   heroPageTarget.z += heroStillBreath;
 
@@ -417,11 +412,11 @@ void main() {
   vec3 pageFormationPos = mix(closedOrSeedPos, heroPageTarget, pageFormT) + heroSweepArc;
 
   // Select Void vs Portrait->Mind->Exploration->Connection->Creation->NextSpark->PageFormation seamlessly
-  float postBlackout = step(14.0, uTimeline);
-  float inExplore = smoothstep(48.15, 48.25, uTimeline) * uHasExploration;
-  float inConnect = smoothstep(73.95, 74.15, uTimeline) * uHasConnection;
-  float inCreate  = smoothstep(93.0, 93.15, uTimeline) * uHasCreation;
-  float inSpark   = smoothstep(114.45, 114.65, uTimeline) * uHasCreation;
+  float postBlackout = step(${f(M.identityFadeEnd - 0.08)}, uTimeline);
+  float inExplore = smoothstep(${f(M.neuralExpansionStart - 0.08)}, ${f(M.neuralExpansionStart + 0.04)}, uTimeline) * uHasExploration;
+  float inConnect = smoothstep(${f(M.connectionRealizationStart - 0.08)}, ${f(M.connectionRealizationStart + 0.08)}, uTimeline) * uHasConnection;
+  float inCreate  = smoothstep(${f(M.creationExperimentsStart - 0.08)}, ${f(M.creationExperimentsStart + 0.08)}, uTimeline) * uHasCreation;
+  float inSpark   = smoothstep(${f(M.sparkLearningStart - 0.08)}, ${f(M.sparkLearningStart + 0.08)}, uTimeline) * uHasCreation;
   vec3 scene3OrEarlier = mix(mindFlowPos, exploreFinalPos, inExplore);
   vec3 scene4OrEarlier = mix(scene3OrEarlier, connectFinalPos, inConnect);
   vec3 scene5OrEarlier = mix(scene4OrEarlier, createFinalPos, inCreate);
@@ -432,8 +427,8 @@ void main() {
   // =====================================================================
   // Ambient Micro-Motion (settled Portrait & Mind Hold)
   // =====================================================================
-  float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(29.8, 31.0, uTimeline));
-  float mindState = smoothstep(38.4, 39.8, uTimeline) * (1.0 - smoothstep(48.1, 50.5, uTimeline));
+  float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(${f(M.portraitFractureStart)}, ${f(M.portraitFractureStart + 1.1)}, uTimeline));
+  float mindState = smoothstep(${f(M.mindFormStart + 1.4)}, ${f(M.mindHoldStart)}, uTimeline) * (1.0 - smoothstep(${f(M.neuralExpansionStart - 0.1)}, ${f(M.neuralExpansionStart + 2.0)}, uTimeline));
   float coreBreath = sin(uTime * 0.55 + pos.y * 1.7 + seed * 6.2831) * 0.0026 * uMotionScale * max(settledPortrait, mindState);
   float escapeDrift = settledPortrait * escape1 * (
     0.012 * sin(uTime * 0.75 + seed * 12.566) +
@@ -458,15 +453,17 @@ void main() {
   targetSize = mix(targetSize, size5 * 0.96, createT);
   float sparkOpenSize = mix(0.55, 0.95, 1.0 - seed);
   targetSize = mix(targetSize, sparkOpenSize, sparkReleaseT);
-  float finalSparkHoldT = smoothstep(145.5, 148.8, uTimeline) * uHasCreation;
+  float finalSparkHoldT = smoothstep(${f(M.sparkIdentityStart - 0.75)}, ${f(M.sparkIdentityStart + 1.85)}, uTimeline) * uHasCreation;
   targetSize = mix(targetSize, mix(0.32, 2.55, isFinalSpark), finalSparkHoldT);
   targetSize = mix(targetSize, mix(size1 * 0.92, 0.56, isHeroBg), pageFormT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
-  // High-definition size stratification: whisper-fine ambient grain (~0.95px) vs luminous focal points (~2.9px+)
-  float refinedSize = pow(clamp(activeSize, 0.22, 1.85), 1.24);
-  float basePx = mix(0.96, 2.96, clamp(refinedSize * 0.62, 0.0, 1.25)) * uPixelRatio * uPointScale * flowShrink;
-  gl_PointSize = clamp(basePx * perspectiveScale, 0.9, 7.6);
+
+  // 4-tier optical size stratification (micro-grain, fine ambient, medium structural, crisp focal accents)
+  float focalTier = smoothstep(0.935, 0.995, fract(seed * 17.89));
+  float refinedSize = pow(clamp(activeSize, 0.22, 1.85), 1.24) * (1.0 + 0.14 * focalTier);
+  float basePx = mix(0.92, 2.86, clamp(refinedSize * 0.60, 0.0, 1.25)) * uPixelRatio * uPointScale * flowShrink;
+  gl_PointSize = clamp(basePx * perspectiveScale, 0.9, 7.2);
 
   // =====================================================================
   // Luminance & Strict Blackout Visibility
@@ -475,25 +472,22 @@ void main() {
   float preBlackoutLum = voidLum * voidVis * voidFadeIn;
 
   float basePortraitLum = lum1 * entryVis;
-  float crackGlow = crackProx * smoothstep(29.8, 30.7, uTimeline) * (1.0 - smoothstep(32.2, 33.8, uTimeline)) * 0.24;
+  float crackGlow = crackProx * smoothstep(${f(M.portraitFractureStart)}, ${f(M.portraitFractureStart + 0.85)}, uTimeline) * (1.0 - smoothstep(${f(M.fragmentUnravelStart - 0.6)}, ${f(M.fragmentUnravelStart + 0.8)}, uTimeline)) * 0.24;
   float signalPulse = mindState * smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.35 + seed * 25.13)) * 0.24 * uMotionScale;
   float threadSpark = threadBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
   float mindAndPortraitLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;
 
   float universeLum = mix(0.20, 0.64, layerDepth) * (0.72 + 0.28 * sin(seed * 41.2));
-  // Subtle Keplerian sun/node telemetry pulse across Solar System orbits
   float solarPulse = (clusterId >= 0.20)
     ? smoothstep(0.76, 1.0, sin(uTime * 1.25 - length(aExplorePos) * 6.5 + clusterId * 18.85)) * 0.16 * uMotionScale
     : 0.0;
   float exploreTargetLum = mix(universeLum, lum3 + solarPulse, clusterT);
 
-  // Directed inward luminous signal traveling toward central focal nexus in Scene 4
-  float connPurpose = smoothstep(86.2, 91.5, uTimeline) * uHasConnection;
+  float connPurpose = smoothstep(${f(M.connectionPurposeStart)}, ${f(M.creationExperimentsStart - 0.9)}, uTimeline) * uHasConnection;
   float connPulse = smoothstep(0.72, 1.0, sin(flowU * 8.4 - uTime * mix(1.3, 2.1, connPurpose) + seed * 25.13)) * (0.14 + 0.14 * connPurpose * revealOrder) * uMotionScale;
   float nexusGlow = smoothstep(0.78, 1.0, revealOrder) * connPurpose * 0.14;
   float connectTargetLum = lum4 + connPulse + nexusGlow;
 
-  // Scene 5 architectural vertical pulse & fail/improve modulation
   float createPulse = smoothstep(0.70, 1.0, sin(aCreatePos.y * 5.0 - uTime * 1.55 + seed * 18.85)) * (0.10 + 0.12 * improveSettle) * uMotionScale;
   float createTargetLum = lum5 * (1.0 - 0.42 * failBell) + createPulse;
 
@@ -501,22 +495,20 @@ void main() {
   float upToConnectLum = mix(upToExploreLum, connectTargetLum, connT);
   float upToCreateLum = mix(upToConnectLum, createTargetLum, createT);
 
-  // Scene 6 fade down smoothly to pure silence + ONE single restrained white/silver spark
   float sparkAmbientLum = mix(0.18, 0.62, 1.0 - seed);
-  float nonSparkFade = 1.0 - smoothstep(142.8 + seed * 3.1, 148.5, uTimeline);
-  float finalSparkGlow = (0.92 + 0.07 * sin(uTime * 1.45) * uMotionScale) * isFinalSpark;
+  float nonSparkFade = 1.0 - smoothstep(${f(M.sparkJourneyStart + 2.6)}, ${f(M.sparkIdentityStart + 0.8)}, uTimeline);
+  float finalSparkGlow = (0.94 + 0.06 * sin(uTime * 1.45) * uMotionScale) * isFinalSpark;
   float sparkTargetLum = mix(
     mix(upToCreateLum, sparkAmbientLum, sparkReleaseT * 0.72) * nonSparkFade,
     finalSparkGlow,
     finalSparkHoldT * isFinalSpark
   );
 
-  // Page Formation Luminance (155.3s - 161.2s): subtle seed condensation -> calm Hero Portrait + quiet Hero space
-  float closeSeedPulse = sin(smoothstep(155.3, 156.7, uTimeline) * 3.14159265) * 0.34 * (1.0 - step(0.18, seed));
+  float closeSeedPulse = sin(smoothstep(${f(M.pageFormationStart)}, ${f(M.pageFormationStart + 1.2)}, uTimeline) * 3.14159265) * 0.34 * (1.0 - step(0.18, seed));
   float heroEdgeDist = length(vec2(position.x / 1.48, (position.y + 0.04) / 0.88));
   float heroEdgeMask = 1.0 - smoothstep(0.76, 1.08, heroEdgeDist);
-  float heroPortraitLum = lum1 * heroEdgeMask * 0.92;
-  float heroBgLum = mix(0.08, 0.28, fract(seed * 53.7));
+  float heroPortraitLum = lum1 * heroEdgeMask * 0.94;
+  float heroBgLum = mix(0.09, 0.32, fract(seed * 53.7));
   float heroFinalLum = mix(heroPortraitLum, heroBgLum, isHeroBg);
   float pageLum = mix(
     sparkTargetLum + closeSeedPulse,
@@ -525,10 +517,10 @@ void main() {
   );
   float postBlackoutLum = mix(upToCreateLum, mix(sparkTargetLum, pageLum, inPageForm), inSpark);
 
-  // Subtle depth attenuation + gentle restrained shimmer for crisp high-definition polish
   float depthClarity = mix(0.84, 1.06, clamp(1.0 - (dist - uRefDist) * 0.16, 0.0, 1.0));
-  float shimmer = 1.0 + 0.018 * sin(uTime * 1.05 + seed * 19.3) * uMotionScale;
-  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout) * depthClarity;
+  float shimmer = 1.0 + (0.022 + 0.04 * focalTier) * sin(uTime * 1.08 + seed * 19.3) * uMotionScale;
+  float focalBoost = 1.0 + 0.08 * focalTier;
+  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer * focalBoost, postBlackout) * depthClarity;
 
   vIntensity = clamp(finalLum, 0.0, 1.0);
 }
@@ -544,11 +536,12 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  // Dual-zone high-definition optical point profile: crisp pinpoint core + ultra-clean anti-aliased falloff
-  float core = exp(-r * r * 8.2);
-  float corona = exp(-r * r * 2.15) * 0.24;
-  float edge = 1.0 - smoothstep(0.68, 1.0, r);
-  float spot = (core + corona) * edge;
+  // High-definition 3-tier optical profile: crisp specular pinpoint core + clean silver disc + whisper corona
+  float pinpoint = exp(-r * r * 14.5) * 0.92;
+  float disc = exp(-r * r * 4.8) * 0.34;
+  float corona = exp(-r * r * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, r);
+  float spot = min(1.0, (pinpoint + disc + corona) * edge);
   float silver = vIntensity * spot;
 
   gl_FragColor = vec4(silver, silver, silver, 1.0);
@@ -565,10 +558,11 @@ void main() {
   float r = length(centered) * 2.0;
   if (r >= 1.0) discard;
 
-  float core = exp(-r * r * 8.2);
-  float corona = exp(-r * r * 2.15) * 0.24;
-  float edge = 1.0 - smoothstep(0.68, 1.0, r);
-  float spot = (core + corona) * edge;
+  float pinpoint = exp(-r * r * 14.5) * 0.92;
+  float disc = exp(-r * r * 4.8) * 0.34;
+  float corona = exp(-r * r * 1.95) * 0.13;
+  float edge = 1.0 - smoothstep(0.72, 1.0, r);
+  float spot = min(1.0, (pinpoint + disc + corona) * edge);
   gl_FragColor = vec4(vec3(vIntensity), spot * vIntensity);
 }
 `;
