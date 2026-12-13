@@ -3,6 +3,7 @@
 import { PORTFOLIO_CONTENT } from "../config/portfolioContent";
 import type { ParticleFormation } from "../lib/formationTypes";
 import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
+import { PortfolioAbout } from "./PortfolioAbout";
 import { PortfolioHero } from "./PortfolioHero";
 import { PortfolioNav } from "./PortfolioNav";
 import { SectionFoundation } from "./SectionFoundation";
@@ -53,6 +54,11 @@ export function PortfolioShell({
         />
 
         <div className="portfolio-sections-stack">
+          <PortfolioAbout
+            content={PORTFOLIO_CONTENT.about}
+            reducedMotion={reducedMotion}
+          />
+
           {PORTFOLIO_CONTENT.sectionFoundations.map((sec) => (
             <SectionFoundation key={sec.id} section={sec} />
           ))}

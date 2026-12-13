@@ -646,9 +646,141 @@ body.portfolio-unlocked {
 }
 
 .portfolio-sections-stack {
-  max-width: 1120px;
+  max-width: 1220px;
   margin: 0 auto;
-  padding: 0 clamp(24px, 6vw, 84px);
+  padding: 0 clamp(24px, 5.5vw, 76px);
+}
+
+/* 01 / ABOUT ME */
+.portfolio-about-section {
+  padding: clamp(72px, 11vh, 132px) 0 clamp(76px, 11vh, 136px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  scroll-margin-top: calc(74px + env(safe-area-inset-top, 0px));
+}
+
+.portfolio-about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  align-items: center;
+  gap: clamp(32px, 4.8vw, 76px);
+}
+
+.portfolio-about-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.about-sculpture-stage {
+  position: relative;
+  width: 100%;
+  max-width: 490px;
+  height: clamp(340px, 52vh, 520px);
+}
+
+.about-sculpture-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.portfolio-about-copy {
+  min-width: 0;
+  max-width: 58ch;
+}
+
+.portfolio-about-identifier {
+  margin: 0 0 18px;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: rgba(215, 215, 215, 0.56);
+}
+
+.portfolio-about-headline-wrap {
+  margin-bottom: 24px;
+  min-height: 1.3em;
+}
+
+.portfolio-about-headline {
+  margin: 0;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(24px, 2.75vw, 38px);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+}
+
+.portfolio-about-intro {
+  margin: 0 0 18px;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(15px, 1.3vw, 18.5px);
+  font-weight: 400;
+  line-height: 1.68;
+  letter-spacing: 0.015em;
+  color: #dedede;
+}
+
+.portfolio-about-body {
+  margin: 0 0 36px;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(13.5px, 1.08vw, 15.5px);
+  font-weight: 400;
+  line-height: 1.82;
+  letter-spacing: 0.018em;
+  color: #9c9c9c;
+}
+
+.portfolio-about-philosophy {
+  list-style: none;
+  margin: 0;
+  padding: 24px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+
+.philosophy-item {
+  opacity: 0.25;
+  transform: translateY(4px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.philosophy-item.is-revealed {
+  opacity: 0.66;
+  transform: translateY(0);
+}
+
+.philosophy-item.is-active {
+  opacity: 1;
+}
+
+.philosophy-btn {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(14px, 1.2vw, 17px);
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: #f2f2f2;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.philosophy-btn:hover {
+  color: #ffffff;
+}
+
+.philosophy-btn:focus-visible {
+  color: #ffffff;
+  outline: 1px solid rgba(220, 220, 220, 0.55);
+  outline-offset: 4px;
 }
 
 .portfolio-section-foundation {
@@ -743,6 +875,16 @@ body.portfolio-unlocked {
     max-width: 400px;
     height: clamp(220px, 34vh, 330px);
   }
+
+  .portfolio-about-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .about-sculpture-stage {
+    max-width: 380px;
+    height: clamp(230px, 34vh, 320px);
+  }
 }
 
 @media (max-width: 768px) {
@@ -779,14 +921,16 @@ body.portfolio-unlocked {
   .portfolio-shell,
   .portfolio-hero-identity,
   .portfolio-hero-statement,
-  .portfolio-hero-actions {
+  .portfolio-hero-actions,
+  .philosophy-item {
     animation: none;
     transition: none;
   }
 
   .portfolio-hero-identity,
   .portfolio-hero-statement,
-  .portfolio-hero-actions {
+  .portfolio-hero-actions,
+  .philosophy-item {
     opacity: 1;
     transform: none;
   }

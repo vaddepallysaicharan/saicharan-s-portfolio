@@ -25,6 +25,15 @@ export interface HeroContent {
   readonly secondaryAction: HeroAction;
 }
 
+export interface AboutContent {
+  readonly id: "about";
+  readonly identifier: string;
+  readonly headline: string;
+  readonly introduction: string;
+  readonly supportingParagraph: string;
+  readonly philosophyWords: readonly string[];
+}
+
 export interface NavigationItem {
   readonly id: string;
   readonly label: string;
@@ -85,6 +94,7 @@ export interface SectionFoundationConfig {
 export interface PortfolioContentConfig {
   readonly personal: PersonalInfo;
   readonly hero: HeroContent;
+  readonly about: AboutContent;
   readonly navigation: readonly NavigationItem[];
   readonly sectionFoundations: readonly SectionFoundationConfig[];
   readonly skills: readonly SkillGroupPlaceholder[];
@@ -124,13 +134,17 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     { id: "journey", label: "Journey", href: "#journey" },
     { id: "contact", label: "Contact", href: "#contact" },
   ],
+  about: {
+    id: "about",
+    identifier: "01 / ABOUT ME",
+    headline: "Curiosity is where it all begins.",
+    introduction:
+      "I'm Saicharan, someone who enjoys exploring technology, understanding how things work, and turning ideas into meaningful creations.",
+    supportingParagraph:
+      "I'm fascinated by software development, artificial intelligence, emerging technologies, and the possibilities that emerge when different ideas come together. For me, building something is not just about reaching the final result. It's also about discovering, experimenting, learning, and improving along the way.",
+    philosophyWords: ["Explore.", "Learn.", "Experiment.", "Create."],
+  },
   sectionFoundations: [
-    {
-      id: "about",
-      indexLabel: "01",
-      title: "About",
-      architecturalNote: "Section layout foundation ready for editorial biography.",
-    },
     {
       id: "skills",
       indexLabel: "02",
