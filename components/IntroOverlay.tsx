@@ -13,6 +13,7 @@ const PLACEMENT_CONTAINER_CLASSES: Record<TextPlacementMode, string> = {
   portraitSideMinimal: "dialogue-caption-region dialogue-slot--portraitSideMinimal",
   mindSideMinimal: "dialogue-caption-region dialogue-slot--mindSideMinimal",
   explorationSideMinimal: "dialogue-caption-region dialogue-slot--explorationSideMinimal",
+  connectionSideMinimal: "dialogue-caption-region dialogue-slot--connectionSideMinimal",
 };
 
 const PLACEMENT_TEXT_CLASSES: Record<TextPlacementMode, string> = {
@@ -21,6 +22,7 @@ const PLACEMENT_TEXT_CLASSES: Record<TextPlacementMode, string> = {
   portraitSideMinimal: "dialogue-caption dialogue-caption--portraitSideMinimal",
   mindSideMinimal: "dialogue-caption dialogue-caption--mindSideMinimal",
   explorationSideMinimal: "dialogue-caption dialogue-caption--explorationSideMinimal",
+  connectionSideMinimal: "dialogue-caption dialogue-caption--connectionSideMinimal",
 };
 
 export interface IntroOverlayProps {

@@ -1,3 +1,4 @@
+import { buildConnectionFormation } from "./connectionBuilder";
 import { buildExplorationFormation } from "./explorationBuilder";
 import { buildMindFormation, type ReferenceDensityField } from "./mindBuilder";
 import { samplePortraitPixels } from "./portraitSampler";
@@ -33,6 +34,11 @@ export interface SceneWorkerResponse {
   readonly explorationMeta?: ArrayBuffer;
   readonly explorationWorldWidth?: number;
   readonly explorationWorldHeight?: number;
+  readonly connectionPositions?: ArrayBuffer;
+  readonly connectionMeta?: ArrayBuffer;
+  readonly connectionFilamentSegments?: number;
+  readonly connectionFilamentPositions?: ArrayBuffer;
+  readonly connectionFilamentMeta?: ArrayBuffer;
   readonly filamentSegments?: number;
   readonly filamentPositions?: ArrayBuffer;
   readonly filamentMeta?: ArrayBuffer;
@@ -75,6 +81,12 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
     );
 
     const exploration = buildExplorationFormation(targetCount, seed + 5606);
+    const { connection, connectionFilaments } = buildConnectionFormation(
+      targetCount,
+      filamentBudgetScale,
+      exploration,
+      seed + 7106
+    );
 
     const portraitPositions = portrait.positions.buffer as ArrayBuffer;
     const portraitMeta = portrait.meta.buffer as ArrayBuffer;
@@ -84,6 +96,10 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
     const mindMeta = mind.meta.buffer as ArrayBuffer;
     const explorationPositions = exploration.positions.buffer as ArrayBuffer;
     const explorationMeta = exploration.meta.buffer as ArrayBuffer;
+    const connectionPositions = connection.positions.buffer as ArrayBuffer;
+    const connectionMeta = connection.meta.buffer as ArrayBuffer;
+    const connectionFilamentPositions = connectionFilaments.positions.buffer as ArrayBuffer;
+    const connectionFilamentMeta = connectionFilaments.meta.buffer as ArrayBuffer;
     const filamentPositions = filaments.positions.buffer as ArrayBuffer;
     const filamentMeta = filaments.meta.buffer as ArrayBuffer;
 
@@ -107,6 +123,11 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
         explorationMeta,
         explorationWorldWidth: exploration.worldWidth,
         explorationWorldHeight: exploration.worldHeight,
+        connectionPositions,
+        connectionMeta,
+        connectionFilamentSegments: connectionFilaments.segmentCount,
+        connectionFilamentPositions,
+        connectionFilamentMeta,
         filamentSegments: filaments.segmentCount,
         filamentPositions,
         filamentMeta,
@@ -120,6 +141,10 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
         mindMeta,
         explorationPositions,
         explorationMeta,
+        connectionPositions,
+        connectionMeta,
+        connectionFilamentPositions,
+        connectionFilamentMeta,
         filamentPositions,
         filamentMeta,
       ]

@@ -1,3 +1,4 @@
+import { buildConnectionFormation } from "./connectionBuilder";
 import { buildExplorationFormation } from "./explorationBuilder";
 import type { SceneFormationsBundle } from "./formationTypes";
 import { buildMindFormation, type ReferenceDensityField } from "./mindBuilder";
@@ -137,6 +138,11 @@ export async function loadSceneFormations(
           !msg.mindMeta ||
           !msg.explorationPositions ||
           !msg.explorationMeta ||
+          !msg.connectionPositions ||
+          !msg.connectionMeta ||
+          !msg.connectionFilamentPositions ||
+          !msg.connectionFilamentMeta ||
+          !msg.connectionFilamentSegments ||
           !msg.filamentPositions ||
           !msg.filamentMeta ||
           !msg.filamentSegments
@@ -178,10 +184,24 @@ export async function loadSceneFormations(
             positions: new Float32Array(msg.explorationPositions),
             meta: new Float32Array(msg.explorationMeta),
           },
+          connection: {
+            id: "connection",
+            count: msg.count,
+            aspect: 3.6 / 2.2,
+            worldWidth: 3.6,
+            worldHeight: 2.2,
+            positions: new Float32Array(msg.connectionPositions),
+            meta: new Float32Array(msg.connectionMeta),
+          },
           filaments: {
             segmentCount: msg.filamentSegments,
             positions: new Float32Array(msg.filamentPositions),
             meta: new Float32Array(msg.filamentMeta),
+          },
+          connectionFilaments: {
+            segmentCount: msg.connectionFilamentSegments,
+            positions: new Float32Array(msg.connectionFilamentPositions),
+            meta: new Float32Array(msg.connectionFilamentMeta),
           },
         });
       };
@@ -203,7 +223,20 @@ export async function loadSceneFormations(
             1703 + 2506
           );
           const exploration = buildExplorationFormation(targetCount, 1703 + 5606);
-          resolve({ portrait, mind, exploration, filaments });
+          const { connection, connectionFilaments } = buildConnectionFormation(
+            targetCount,
+            filamentBudgetScale,
+            exploration,
+            1703 + 7106
+          );
+          resolve({
+            portrait,
+            mind,
+            exploration,
+            connection,
+            filaments,
+            connectionFilaments,
+          });
         } catch (err) {
           reject(err);
         }
@@ -242,5 +275,18 @@ export async function loadSceneFormations(
     1703 + 2506
   );
   const exploration = buildExplorationFormation(targetCount, 1703 + 5606);
-  return { portrait, mind, exploration, filaments };
+  const { connection, connectionFilaments } = buildConnectionFormation(
+    targetCount,
+    filamentBudgetScale,
+    exploration,
+    1703 + 7106
+  );
+  return {
+    portrait,
+    mind,
+    exploration,
+    connection,
+    filaments,
+    connectionFilaments,
+  };
 }

@@ -20,6 +20,7 @@ export interface ParticleCloudProps {
   portraitFormation?: ParticleFormation;
   mindFormation?: ParticleFormation;
   explorationFormation?: ParticleFormation;
+  connectionFormation?: ParticleFormation;
   timelineRef: React.RefObject<number>;
   timeRef: React.RefObject<number>;
   referenceDistance: number;
@@ -37,11 +38,14 @@ attribute vec3 aTargetPos;
 attribute vec4 aTargetMeta;
 attribute vec3 aExplorePos;
 attribute vec4 aExploreMeta;
+attribute vec3 aConnectPos;
+attribute vec4 aConnectMeta;
 
 uniform float uTime;
 uniform float uTimeline;
 uniform float uHasPortrait;
 uniform float uHasExploration;
+uniform float uHasConnection;
 uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
@@ -79,6 +83,11 @@ void main() {
   float size3 = aExploreMeta.y;
   float clusterId = aExploreMeta.z;
   float layerDepth = aExploreMeta.w;
+
+  float lum4 = aConnectMeta.x;
+  float size4 = aConnectMeta.y;
+  float revealOrder = aConnectMeta.z;
+  float flowU = aConnectMeta.w;
 
   // =====================================================================
   // PHASE 01-02 (0.0s - 10.2s): Infinite Void -> Complete Disappearance
@@ -253,10 +262,36 @@ void main() {
 
   vec3 exploreFinalPos = mix(universePos, aExplorePos + clusterBreath, clusterT) + settleArc;
 
-  // Select Void vs Portrait->Mind->Exploration seamlessly
+  // =====================================================================
+  // SCENE 4 (74.0s - 93.0s): Connection
+  // Phase A Realization -> Phase B Connecting Ideas -> Phase C Purpose
+  // =====================================================================
+  float connStart = mix(74.2, 86.8, revealOrder) + (seed - 0.5) * 0.8;
+  float connEnd   = connStart + mix(4.2, 3.4, revealOrder);
+  float connT = smoothstep(connStart, connEnd, uTimeline) * uHasConnection;
+
+  // Quiet Exploration motion as Connection realization stabilizes into purposeful direction
+  float realignCalm = smoothstep(74.0, 77.5, uTimeline);
+  vec3 calmedExplorePos = mix(exploreFinalPos, aExplorePos + clusterBreath * 0.25, realignCalm * uHasConnection);
+
+  vec3 connArcDir = normalize(cross(normalize(aConnectPos - calmedExplorePos + vec3(0.0001)), vec3(0.18, 0.92, 0.34)) + vec3(0.0001));
+  vec3 connArc = connArcDir * length(aConnectPos - calmedExplorePos) * 0.14 * sin(connT * 3.14159265) * uMotionScale;
+
+  float connLive = smoothstep(76.5, 84.0, uTimeline) * uHasConnection * uMotionScale;
+  vec3 connBreath = vec3(
+    sin(uTime * 0.44 + seed * 15.7 + aConnectPos.y * 2.1),
+    cos(uTime * 0.38 + seed * 11.3 + aConnectPos.x * 2.0),
+    sin(uTime * 0.40 + seed * 19.1)
+  ) * (0.006 + 0.012 * (1.0 - flowU)) * connLive;
+
+  vec3 connectFinalPos = mix(calmedExplorePos, aConnectPos + connBreath, connT) + connArc;
+
+  // Select Void vs Portrait->Mind->Exploration->Connection seamlessly
   float postBlackout = step(14.0, uTimeline);
   float inExplore = step(48.15, uTimeline) * uHasExploration;
-  vec3 postBlackoutPos = mix(mindFlowPos, exploreFinalPos, inExplore);
+  float inConnect = step(73.95, uTimeline) * uHasConnection;
+  vec3 scene3OrEarlier = mix(mindFlowPos, exploreFinalPos, inExplore);
+  vec3 postBlackoutPos = mix(scene3OrEarlier, connectFinalPos, inConnect);
   vec3 pos = mix(voidPos, postBlackoutPos, postBlackout);
 
   // =====================================================================
@@ -284,6 +319,7 @@ void main() {
   float targetSize = mix(size1, size2 * 0.84, mindT);
   float exploreSize = mix(0.68 + 0.35 * layerDepth, size3 * 0.92, clusterT);
   targetSize = mix(targetSize, exploreSize, expandT);
+  targetSize = mix(targetSize, size4 * 0.94, connT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
   float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
@@ -306,7 +342,15 @@ void main() {
     ? smoothstep(0.75, 1.0, sin(uTime * 1.45 - length(aExplorePos - vec3(1.06, 0.42, -0.26)) * 14.0 + seed * 10.0)) * 0.18 * uMotionScale
     : 0.0;
   float exploreTargetLum = mix(universeLum, lum3 + aiPulse, clusterT);
-  float postBlackoutLum = mix(mindAndPortraitLum, exploreTargetLum, expandT);
+
+  // Directed inward luminous signal traveling toward central focal nexus in Scene 4
+  float connPurpose = smoothstep(86.2, 91.5, uTimeline) * uHasConnection;
+  float connPulse = smoothstep(0.72, 1.0, sin(flowU * 8.4 - uTime * mix(1.3, 2.1, connPurpose) + seed * 25.13)) * (0.14 + 0.14 * connPurpose * revealOrder) * uMotionScale;
+  float nexusGlow = smoothstep(0.78, 1.0, revealOrder) * connPurpose * 0.14;
+  float connectTargetLum = lum4 + connPulse + nexusGlow;
+
+  float upToExploreLum = mix(mindAndPortraitLum, exploreTargetLum, expandT);
+  float postBlackoutLum = mix(upToExploreLum, connectTargetLum, connT);
 
   float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
   float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);
@@ -352,6 +396,7 @@ export function ParticleCloud({
   portraitFormation,
   mindFormation,
   explorationFormation,
+  connectionFormation,
   timelineRef,
   timeRef,
   referenceDistance,
@@ -370,6 +415,7 @@ export function ParticleCloud({
     const portrait = portraitFormation ?? voidFormation;
     const mind = mindFormation ?? portrait;
     const exploration = explorationFormation ?? mind;
+    const connection = connectionFormation ?? exploration;
     const pivots = portrait.shardPivots ?? voidFormation.positions;
     const shardMeta = portrait.shardMeta ?? voidFormation.meta;
 
@@ -383,9 +429,11 @@ export function ParticleCloud({
     geo.setAttribute("aTargetMeta", new BufferAttribute(mind.meta, 4));
     geo.setAttribute("aExplorePos", new BufferAttribute(exploration.positions, 3));
     geo.setAttribute("aExploreMeta", new BufferAttribute(exploration.meta, 4));
+    geo.setAttribute("aConnectPos", new BufferAttribute(connection.positions, 3));
+    geo.setAttribute("aConnectMeta", new BufferAttribute(connection.meta, 4));
     geo.computeBoundingSphere();
     return geo;
-  }, [voidFormation, portraitFormation, mindFormation, explorationFormation]);
+  }, [voidFormation, portraitFormation, mindFormation, explorationFormation, connectionFormation]);
 
   useEffect(() => {
     return () => {
@@ -399,6 +447,7 @@ export function ParticleCloud({
       uTimeline: { value: 0 },
       uHasPortrait: { value: portraitFormation ? 1 : 0 },
       uHasExploration: { value: explorationFormation ? 1 : 0 },
+      uHasConnection: { value: connectionFormation ? 1 : 0 },
       uMotionScale: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: gl.getPixelRatio() },
       uPointScale: { value: pointSizeScale },
@@ -415,6 +464,7 @@ export function ParticleCloud({
     mat.uniforms.uTimeline.value = timelineRef.current;
     mat.uniforms.uHasPortrait.value = portraitFormation ? 1 : 0;
     mat.uniforms.uHasExploration.value = explorationFormation ? 1 : 0;
+    mat.uniforms.uHasConnection.value = connectionFormation ? 1 : 0;
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
     mat.uniforms.uPixelRatio.value = gl.getPixelRatio();
     mat.uniforms.uPointScale.value = pointSizeScale;

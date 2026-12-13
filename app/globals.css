@@ -28,7 +28,7 @@ body::-webkit-scrollbar {
 .scroll-runway {
   position: relative;
   width: 100%;
-  height: 900dvh;
+  height: 1200dvh;
   background-color: #000000;
 }
 
@@ -115,8 +115,9 @@ body::-webkit-scrollbar {
   text-align: right;
 }
 
-/* Mode 5: Minimal side editorial narration in lower-left empty sanctuary during Exploration */
-.dialogue-slot--explorationSideMinimal {
+/* Mode 5-6: Minimal side editorial narration in lower-left empty sanctuary (Exploration & Connection) */
+.dialogue-slot--explorationSideMinimal,
+.dialogue-slot--connectionSideMinimal {
   left: clamp(32px, 4.8vw, 76px);
   bottom: clamp(38px, 6.8vh, 76px);
   width: clamp(240px, 21vw, 315px);
@@ -141,7 +142,8 @@ body::-webkit-scrollbar {
 
 .dialogue-caption--portraitSideMinimal,
 .dialogue-caption--mindSideMinimal,
-.dialogue-caption--explorationSideMinimal {
+.dialogue-caption--explorationSideMinimal,
+.dialogue-caption--connectionSideMinimal {
   font-size: clamp(16px, 1.12vw, 17.5px);
   line-height: 1.6;
   letter-spacing: 0.025em;
@@ -294,7 +296,8 @@ body::-webkit-scrollbar {
   }
 
   .dialogue-slot--mindSideMinimal,
-  .dialogue-slot--explorationSideMinimal {
+  .dialogue-slot--explorationSideMinimal,
+  .dialogue-slot--connectionSideMinimal {
     left: 24px;
     right: auto;
     bottom: clamp(56px, 8.5vh, 92px);
@@ -311,7 +314,8 @@ body::-webkit-scrollbar {
 
   .dialogue-caption--portraitSideMinimal,
   .dialogue-caption--mindSideMinimal,
-  .dialogue-caption--explorationSideMinimal {
+  .dialogue-caption--explorationSideMinimal,
+  .dialogue-caption--connectionSideMinimal {
     font-size: clamp(13px, 3.4vw, 14.5px);
     line-height: 1.56;
   }

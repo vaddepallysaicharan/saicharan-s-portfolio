@@ -30,16 +30,19 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "INFINITE_EXPLORATION", startSec: 52.8, endSec: 59.0 },
   { id: "EXPLORATION_DISCOVERY", startSec: 59.0, endSec: 68.0 },
   { id: "EXPLORATION_CURIOSITY", startSec: 68.0, endSec: 74.0 },
+  { id: "CONNECTION_REALIZATION", startSec: 74.0, endSec: 79.8 },
+  { id: "CONNECTION_IDEAS", startSec: 79.8, endSec: 86.2 },
+  { id: "CONNECTION_PURPOSE", startSec: 86.2, endSec: 93.0 },
 ] as const;
 
-export const TIMELINE_TOTAL_DURATION = 74.0;
+export const TIMELINE_TOTAL_DURATION = 93.0;
 
 /** Time when the opening portrait reconstruction finishes settling cleanly. */
 export const INTRO_COMPLETION_SEC = 20.8;
 
-/** Time window where scroll scrubs reversibly from Completed Portrait through Exploration. */
+/** Time window where scroll scrubs reversibly from Completed Portrait through Connection. */
 export const SCROLL_START_SEC = 29.4;
-export const SCROLL_END_SEC = 73.2;
+export const SCROLL_END_SEC = 92.4;
 
 /**
  * Synchronized dialogue captions & narration cues sourced from
@@ -156,6 +159,51 @@ export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
       70.6
     ),
     placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-10-realised",
+    text: "And somewhere along this journey, I realised something.",
+    startSec: 74.2,
+    typingEndSec: 76.9,
+    holdEndSec: 78.7,
+    fadeOutEndSec: 79.5,
+    wordSpans: buildNaturalWordSpans(
+      "And somewhere along this journey, I realised something.",
+      74.2,
+      76.9
+    ),
+    placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-11-not-just-others",
+    text: "I didn't just want to explore what others had built.",
+    startSec: 80.0,
+    typingEndSec: 82.9,
+    holdEndSec: 84.9,
+    fadeOutEndSec: 85.7,
+    wordSpans: buildNaturalWordSpans(
+      "I didn't just want to explore what others had built.",
+      80.0,
+      82.9
+    ),
+    placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-12-build-my-own",
+    text: "I wanted to build something of my own.",
+    startSec: 86.4,
+    typingEndSec: 89.0,
+    holdEndSec: 91.6,
+    fadeOutEndSec: 92.9,
+    wordSpans: buildNaturalWordSpans(
+      "I wanted to build something of my own.",
+      86.4,
+      89.0
+    ),
+    placementMode: "connectionSideMinimal",
     provisional: true,
   },
 ] as const;
@@ -276,6 +324,33 @@ export const DIALOGUE_CUES: readonly DialogueCue[] = [
     startSec: 68.1,
     endSec: 73.9,
     placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-10-realised",
+    phase: "CONNECTION_REALIZATION",
+    text: "And somewhere along this journey, I realised something.",
+    startSec: 74.2,
+    endSec: 79.5,
+    placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-11-not-just-others",
+    phase: "CONNECTION_IDEAS",
+    text: "I didn't just want to explore what others had built.",
+    startSec: 80.0,
+    endSec: 85.7,
+    placementMode: "connectionSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-12-build-my-own",
+    phase: "CONNECTION_PURPOSE",
+    text: "I wanted to build something of my own.",
+    startSec: 86.4,
+    endSec: 92.9,
+    placementMode: "connectionSideMinimal",
     provisional: true,
   },
 ] as const;

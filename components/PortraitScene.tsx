@@ -19,6 +19,7 @@ import type {
   SceneFormationsBundle,
   TimelinePhaseId,
 } from "../lib/formationTypes";
+import { ConnectionFilaments } from "./ConnectionFilaments";
 import { NeuralFilaments } from "./NeuralFilaments";
 import { ParticleCloud } from "./ParticleCloud";
 
@@ -91,7 +92,7 @@ function isTypingWindowActive(t: number): boolean {
     (t >= 39.8 && t <= 48.3) ||
     (t >= 52.0 && t <= 58.3) ||
     (t >= 58.8 && t <= 67.4) ||
-    (t >= 67.9 && t <= 74.0)
+    (t >= 67.9 && t <= 93.0)
   );
 }
 
@@ -124,6 +125,15 @@ function computeExplorationCameraDistance(aspect: number): number {
   const distForHeight = clusterH / (2 * halfTan);
   const distForWidth = clusterW / (2 * halfTan * Math.max(0.3, aspect));
   return Math.max(4.4, distForHeight, distForWidth);
+}
+
+function computeConnectionCameraDistance(aspect: number): number {
+  const halfTan = Math.tan(FOV_RAD * 0.5);
+  const clusterW = aspect < 1 ? 3.45 : 3.15;
+  const clusterH = aspect < 1 ? 2.25 : 2.05;
+  const distForHeight = clusterH / (2 * halfTan);
+  const distForWidth = clusterW / (2 * halfTan * Math.max(0.3, aspect));
+  return Math.max(4.2, distForHeight, distForWidth);
 }
 
 interface SimulationProps {
@@ -190,6 +200,10 @@ function CinematicSimulation({
   );
   const exploreCamZ = useMemo(
     () => computeExplorationCameraDistance(aspect),
+    [aspect]
+  );
+  const connectCamZ = useMemo(
+    () => computeConnectionCameraDistance(aspect),
     [aspect]
   );
 
@@ -401,7 +415,7 @@ function CinematicSimulation({
       onTimelineUiTick(t);
     }
 
-    // 2. Camera Choreography across Scenes 1, 2, and 3 (Exploration)
+    // 2. Camera Choreography across Scenes 1, 2, 3 (Exploration), and 4 (Connection)
     const voidToBlackout = smoothstep(0.0, 9.0, t);
     const voidGlide = (1 - smoothstep(14.1, 20.6, t)) * (0.65 - 0.30 * voidToBlackout);
     const fracturePullback =
@@ -411,14 +425,19 @@ function CinematicSimulation({
     const exploreGlideZ = reducedMotion
       ? 0
       : -0.68 * Math.sin(smoothstep(49.5, 62.0, t) * Math.PI);
+    const connectBlend = smoothstep(74.2, 85.0, t);
+    const purposeDollyZ = -0.34 * smoothstep(86.0, 92.2, t);
 
     const mindStageCamZ = portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend;
+    const exploreStageCamZ =
+      mindStageCamZ + (exploreCamZ - mindStageCamZ) * exploreBlend;
     const baseCamZ =
-      mindStageCamZ +
-      (exploreCamZ - mindStageCamZ) * exploreBlend +
+      exploreStageCamZ +
+      (connectCamZ - exploreStageCamZ) * connectBlend +
       fracturePullback +
       voidGlide +
-      exploreGlideZ;
+      exploreGlideZ +
+      purposeDollyZ;
 
     state.camera.position.z = baseCamZ;
 
@@ -432,9 +451,10 @@ function CinematicSimulation({
         const voidDriftYaw = Math.sin(timeRef.current * 0.16) * 0.032 * inVoid;
         const mindArc = Math.sin(smoothstep(30.2, 39.6, t) * Math.PI) * 0.085;
         const exploreArc = Math.sin(smoothstep(48.2, 68.5, t) * Math.PI) * 0.11;
+        const connectArc = Math.sin(smoothstep(74.5, 91.5, t) * Math.PI) * 0.075;
         const ambientYaw =
           Math.sin(timeRef.current * 0.30) *
-          (0.036 + 0.024 * mindBlend + 0.022 * exploreBlend) *
+          (0.036 + 0.024 * mindBlend + 0.022 * exploreBlend - 0.014 * connectBlend) *
           inPortrait;
         const ambientPitch = Math.cos(timeRef.current * 0.22) * 0.015 * inPortrait;
         const targetYaw =
@@ -442,6 +462,7 @@ function CinematicSimulation({
           ambientYaw +
           mindArc +
           exploreArc +
+          connectArc +
           pointerRef.current.x * 0.055 * settleWeight;
         const targetPitch =
           ambientPitch + pointerRef.current.y * 0.025 * settleWeight;
@@ -456,8 +477,12 @@ function CinematicSimulation({
       const mindOffX = (aspect >= 1 ? 0.08 : 0) * mindBlend;
       const exploreOffY = aspect < 1 ? 0.36 : 0.04;
       const exploreOffX = aspect >= 1 ? 0.10 : 0;
-      const targetOffsetY = mindOffY + (exploreOffY - mindOffY) * exploreBlend;
-      const targetOffsetX = mindOffX + (exploreOffX - mindOffX) * exploreBlend;
+      const connectOffY = aspect < 1 ? 0.34 : 0.02;
+      const connectOffX = aspect >= 1 ? 0.06 : 0;
+      const preConnY = mindOffY + (exploreOffY - mindOffY) * exploreBlend;
+      const preConnX = mindOffX + (exploreOffX - mindOffX) * exploreBlend;
+      const targetOffsetY = preConnY + (connectOffY - preConnY) * connectBlend;
+      const targetOffsetX = preConnX + (connectOffX - preConnX) * connectBlend;
       groupRef.current.position.y +=
         (targetOffsetY - groupRef.current.position.y) * Math.min(1, dt * 6);
       groupRef.current.position.x +=
@@ -551,6 +576,7 @@ function CinematicSimulation({
           portraitFormation={bundle?.portrait}
           mindFormation={bundle?.mind}
           explorationFormation={bundle?.exploration}
+          connectionFormation={bundle?.connection}
           timelineRef={timelineRef}
           timeRef={timeRef}
           referenceDistance={portraitCamZ}
@@ -560,6 +586,14 @@ function CinematicSimulation({
         {bundle && (
           <NeuralFilaments
             filaments={bundle.filaments}
+            timelineRef={timelineRef}
+            timeRef={timeRef}
+            reducedMotion={reducedMotion}
+          />
+        )}
+        {bundle && (
+          <ConnectionFilaments
+            filaments={bundle.connectionFilaments}
             timelineRef={timelineRef}
             timeRef={timeRef}
             reducedMotion={reducedMotion}

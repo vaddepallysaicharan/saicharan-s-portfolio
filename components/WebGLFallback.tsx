@@ -130,7 +130,9 @@ export function WebGLFallback({
       const portrait = bundle?.portrait;
       const mind = bundle?.mind;
       const exploration = bundle?.exploration;
+      const connection = bundle?.connection;
       const filaments = bundle?.filaments;
+      const connFilaments = bundle?.connectionFilaments;
 
       const pWorldW = portrait?.worldWidth ?? 3.2;
       const pWorldH = portrait?.worldHeight ?? 1.8;
@@ -138,6 +140,8 @@ export function WebGLFallback({
       const mWorldH = mind?.worldHeight ?? 2.04;
       const eWorldW = exploration?.worldWidth ?? 5.4;
       const eWorldH = exploration?.worldHeight ?? 3.2;
+      const cWorldW = connection?.worldWidth ?? 3.6;
+      const cWorldH = connection?.worldHeight ?? 2.2;
 
       const portraitScale =
         aspect < 1
@@ -151,11 +155,18 @@ export function WebGLFallback({
         aspect < 1
           ? Math.min((targetW * 0.92) / 3.2, (targetH * 0.65) / eWorldH)
           : Math.min((targetW * 0.88) / eWorldW, (targetH * 0.84) / eWorldH);
+      const connectScale =
+        aspect < 1
+          ? Math.min((targetW * 0.92) / 3.1, (targetH * 0.65) / cWorldH)
+          : Math.min((targetW * 0.88) / cWorldW, (targetH * 0.84) / cWorldH);
 
       const mindT = bundle ? smoothstep(36.2, 39.8, t) : 0;
       const exploreCamT = bundle && exploration ? smoothstep(48.2, 55.2, t) : 0;
+      const connectCamT = bundle && connection ? smoothstep(74.2, 85.0, t) : 0;
       const mindOrPortraitScale = portraitScale + (mindScale - portraitScale) * mindT;
-      const scale = mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
+      const preConnectScale =
+        mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
+      const scale = preConnectScale + (connectScale - preConnectScale) * connectCamT;
       const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT : 0));
       const cy =
         targetH *
@@ -180,6 +191,31 @@ export function WebGLFallback({
           const y0 = cy - filaments.positions[v0 + 1] * stretch * scale;
           const x1 = cx + filaments.positions[v0 + 3] * stretch * scale;
           const y1 = cy - filaments.positions[v0 + 4] * stretch * scale;
+          const v = Math.round(255 * alpha);
+          ctx.strokeStyle = `rgb(${v},${v},${v})`;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+
+      if (connFilaments && t >= 74.2) {
+        ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
+        const cStep = Math.max(1, Math.floor(connFilaments.segmentCount / 1600));
+        for (let s = 0; s < connFilaments.segmentCount; s += cStep) {
+          const m0 = s * 8;
+          const lum = connFilaments.meta[m0];
+          const revOrder = connFilaments.meta[m0 + 1];
+          const flowU = connFilaments.meta[m0 + 2];
+          const grow = smoothstep(74.6 + revOrder * 13.4, 77.2 + revOrder * 13.4, t);
+          if (grow <= 0.02 || flowU > grow) continue;
+          const alpha = lum * (0.24 + 0.18 * revOrder) * grow;
+          const v0 = s * 6;
+          const x0 = cx + connFilaments.positions[v0] * scale;
+          const y0 = cy - connFilaments.positions[v0 + 1] * scale;
+          const x1 = cx + connFilaments.positions[v0 + 3] * scale;
+          const y1 = cy - connFilaments.positions[v0 + 4] * scale;
           const v = Math.round(255 * alpha);
           ctx.strokeStyle = `rgb(${v},${v},${v})`;
           ctx.beginPath();
@@ -293,6 +329,17 @@ export function WebGLFallback({
               const uLum = 0.28 + 0.38 * layerD;
               lum = mind.meta[p4] + (uLum + (exploration.meta[p4] - uLum) * clT - mind.meta[p4]) * expT;
               size = mind.meta[p4 + 1] + (exploration.meta[p4 + 1] - mind.meta[p4 + 1]) * expT;
+
+              if (connection && t >= 73.95) {
+                const rev = connection.meta[p4 + 2];
+                const cStart = 74.2 + rev * 12.6;
+                const connT = smoothstep(cStart, cStart + 3.6, t);
+                px = px + (connection.positions[p3] - px) * connT;
+                py = py + (connection.positions[p3 + 1] - py) * connT;
+                pz = pz + (connection.positions[p3 + 2] - pz) * connT;
+                lum = lum + (connection.meta[p4] - lum) * connT;
+                size = size + (connection.meta[p4 + 1] - size) * connT;
+              }
             } else {
               px = mx;
               py = my;
