@@ -1,6 +1,7 @@
-import { CinematicScene } from "../components/CinematicScene";
-import { ParticleStill } from "../components/ParticleStill";
+import { CinematicStage } from "../components/CinematicStage";
 
 export default function Page() {
-  return <CinematicScene still={<ParticleStill/>} portraitSrc={process.env.PORTRAIT_SRC ?? "/portrait.webp"}/>;
+  return (
+    <CinematicStage portraitSrc={process.env.PORTRAIT_SRC ?? "/portrait.webp"} />
+  );
 }

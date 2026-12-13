@@ -1,0 +1,203 @@
+import type { ParticleFormation } from "./formationTypes";
+import { createPrng, morton3D } from "./prng";
+
+export interface RawPortraitPixels {
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray;
+}
+
+const WORLD_WIDTH = 3.2;
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Samples a portrait ImageData buffer into a deterministic 3D silver-white particle formation.
+ * Pure CPU math (no DOM dependency) so it can run inside a Web Worker off the main thread.
+ */
+export function samplePortraitPixels(
+  { width, height, data }: RawPortraitPixels,
+  targetCount: number,
+  seed = 1703
+): ParticleFormation {
+  const pixelCount = width * height;
+  const luminance = new Float32Array(pixelCount);
+  const stride = width + 1;
+  const integral = new Float64Array(stride * (height + 1));
+
+  for (let y = 0; y < height; y++) {
+    let rowSum = 0;
+    const rowOffset = y * width;
+    const intRow = (y + 1) * stride;
+    const prevIntRow = y * stride;
+    for (let x = 0; x < width; x++) {
+      const p = rowOffset + x;
+      const idx = p * 4;
+      const alpha = data[idx + 3] / 255;
+      const lum =
+        ((0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2]) / 255) * alpha;
+      luminance[p] = lum;
+      rowSum += lum;
+      integral[intRow + x + 1] = rowSum + integral[prevIntRow + x + 1];
+    }
+  }
+
+  const boxMean = (x: number, y: number, radius: number): number => {
+    const l = Math.max(0, x - radius);
+    const r = Math.min(width, x + radius + 1);
+    const t = Math.max(0, y - radius);
+    const b = Math.min(height, y + radius + 1);
+    const area = (r - l) * (b - t);
+    if (area <= 0) return 0;
+    return (
+      (integral[b * stride + r] -
+        integral[t * stride + r] -
+        integral[b * stride + l] +
+        integral[t * stride + l]) /
+      area
+    );
+  };
+
+  const cdf = new Float64Array(pixelCount);
+  const ridges = new Float32Array(pixelCount);
+  let totalWeight = 0;
+
+  for (let p = 0; p < pixelCount; p++) {
+    const lum = luminance[p];
+    const x = p % width;
+    const y = (p - x) / width;
+    const fineMean = boxMean(x, y, 2);
+    const ridge = Math.max(0, lum - fineMean);
+    ridges[p] = ridge;
+
+    const signal = Math.max(0, lum - 0.022);
+    if (signal > 0) {
+      totalWeight += Math.pow(signal, 0.85) + Math.min(signal, ridge) * 1.45;
+    }
+    cdf[p] = totalWeight;
+  }
+
+  if (totalWeight <= 0) {
+    throw new Error("Portrait image contains no visible foreground pixels.");
+  }
+
+  const rand = createPrng(seed);
+  const aspect = width / height;
+  const worldHeight = WORLD_WIDTH / aspect;
+  const scale = WORLD_WIDTH / width;
+  const broadRadius = Math.max(3, Math.round(height * 0.024));
+
+  const rawPos = new Float32Array(targetCount * 3);
+  const rawMeta = new Float32Array(targetCount * 4);
+  const mortonCodes = new Uint32Array(targetCount);
+  const order = new Uint32Array(targetCount);
+
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+
+  for (let i = 0, p = 0; i < targetCount; i++) {
+    const target = (totalWeight * (i + rand())) / targetCount;
+    while (p < pixelCount - 1 && cdf[p] <= target) p++;
+
+    const x = p % width;
+    const y = (p - x) / width;
+    const lum = luminance[p];
+    const ridge = ridges[p];
+    const broad = boxMean(x, y, broadRadius);
+
+    let dx = 0;
+    let dy = 0;
+    let escapeAmount = 0;
+
+    // Gentle outward silhouette particle escape along crisp rim edges
+    if (broad < 0.095 && lum > broad * 1.85 && rand() < 0.075) {
+      const gx =
+        boxMean(Math.min(width - 1, x + broadRadius), y, broadRadius) -
+        boxMean(Math.max(0, x - broadRadius), y, broadRadius);
+      const gy =
+        boxMean(x, Math.min(height - 1, y + broadRadius), broadRadius) -
+        boxMean(x, Math.max(0, y - broadRadius), broadRadius);
+      const gradMag = Math.max(0.025, Math.hypot(gx, gy));
+      const dist = (Math.pow(rand(), 2.1) * broadRadius * 2.1) / gradMag;
+      dx = -gx * dist;
+      dy = -gy * dist;
+      escapeAmount = 0.25 + rand() * 0.75;
+    }
+
+    const wx = (x + (rand() - 0.5) + dx - width * 0.5) * scale;
+    const wy = (height * 0.5 - (y + (rand() - 0.5) + dy)) * scale;
+
+    // Anatomical ellipsoidal depth prior + local contour relief
+    const nx = wx / 0.85;
+    const ny = (wy - 0.08) / 0.85;
+    const headProfile = Math.max(0, 1 - (nx * nx * 1.12 + ny * ny * 0.74));
+    const headDepth = Math.pow(headProfile, 0.75) * 0.34;
+    const shoulderMask = smoothstep(-0.18, -0.82, wy);
+    const collarDepth = Math.exp(-wx * wx * 0.85) * 0.17 * shoulderMask;
+    const relief = 0.075 * Math.sqrt(broad) + 0.04 * ridge + (rand() - 0.5) * 0.012;
+    const escapeBack = escapeAmount * (0.04 + rand() * 0.08);
+    const wz = headDepth + collarDepth + relief - escapeBack - 0.14;
+
+    if (wz < minZ) minZ = wz;
+    if (wz > maxZ) maxZ = wz;
+
+    const p3 = i * 3;
+    rawPos[p3] = wx;
+    rawPos[p3 + 1] = wy;
+    rawPos[p3 + 2] = wz;
+
+    const p4 = i * 4;
+    const tone = Math.min(1, 0.14 + 0.86 * Math.pow(lum, 0.78) + 0.14 * ridge);
+    rawMeta[p4] = escapeAmount > 0 ? tone * (0.45 + 0.35 * (1 - escapeAmount)) : tone;
+    rawMeta[p4 + 1] =
+      escapeAmount > 0
+        ? 0.58 + rand() * 0.28
+        : 0.74 + 0.48 * Math.pow(lum, 0.9) + 0.22 * ridge;
+    rawMeta[p4 + 2] = escapeAmount;
+    rawMeta[p4 + 3] = rand();
+
+    order[i] = i;
+  }
+
+  const zSpan = Math.max(0.001, maxZ - minZ);
+  for (let i = 0; i < targetCount; i++) {
+    const p3 = i * 3;
+    const normX = (rawPos[p3] + WORLD_WIDTH * 0.55) / (WORLD_WIDTH * 1.1);
+    const normY = (rawPos[p3 + 1] + worldHeight * 0.55) / (worldHeight * 1.1);
+    const normZ = (rawPos[p3 + 2] - minZ) / zSpan;
+    mortonCodes[i] = morton3D(normX, normY, normZ);
+  }
+
+  order.sort((a, b) => mortonCodes[a] - mortonCodes[b]);
+
+  const positions = new Float32Array(targetCount * 3);
+  const meta = new Float32Array(targetCount * 4);
+  for (let i = 0; i < targetCount; i++) {
+    const src = order[i];
+    const s3 = src * 3;
+    const d3 = i * 3;
+    positions[d3] = rawPos[s3];
+    positions[d3 + 1] = rawPos[s3 + 1];
+    positions[d3 + 2] = rawPos[s3 + 2];
+
+    const s4 = src * 4;
+    const d4 = i * 4;
+    meta[d4] = rawMeta[s4];
+    meta[d4 + 1] = rawMeta[s4 + 1];
+    meta[d4 + 2] = rawMeta[s4 + 2];
+    meta[d4 + 3] = rawMeta[s4 + 3];
+  }
+
+  return {
+    id: "portrait-emergence",
+    count: targetCount,
+    aspect,
+    worldWidth: WORLD_WIDTH,
+    worldHeight,
+    positions,
+    meta,
+  };
+}
