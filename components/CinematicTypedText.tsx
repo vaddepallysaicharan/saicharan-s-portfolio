@@ -6,7 +6,7 @@ export interface CinematicTypedTextProps {
   cue: TypedCueSpec | null;
   timelineSec: number;
   reducedMotion: boolean;
-  as?: "p" | "h1" | "h2";
+  as?: "p" | "h1" | "h2" | "h3";
   className?: string;
   showCursor?: boolean;
 }

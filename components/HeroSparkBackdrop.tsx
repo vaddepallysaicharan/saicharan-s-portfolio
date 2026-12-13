@@ -139,9 +139,16 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
     let lastNow = performance.now();
     const mountNow = lastNow;
     let disposed = false;
+    let frameParity = 0;
 
     const render = (now: number) => {
       if (disposed) return;
+      frameParity = (frameParity + 1) & 1;
+      // When scrolled past Hero, halve redraw cadence so lower 3D stages retain full GPU budget
+      if (window.scrollY > window.innerHeight * 0.85 && frameParity === 1 && now - mountNow > 1800) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       const elapsedSec = (now - mountNow) / 1000;
       lastNow = now;

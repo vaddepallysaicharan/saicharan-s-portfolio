@@ -183,7 +183,10 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
           </div>
 
           <p className="portfolio-about-intro">{content.introduction}</p>
-          <p className="portfolio-about-body">{content.supportingParagraph}</p>
+          <p className="portfolio-about-body portfolio-about-body--compact">
+            {content.supportingParagraph}
+          </p>
+          <p className="portfolio-about-body">{content.approachParagraph}</p>
 
           <ul
             className="portfolio-about-philosophy"
