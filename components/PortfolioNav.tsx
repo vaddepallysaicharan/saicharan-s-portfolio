@@ -12,7 +12,7 @@ export interface PortfolioNavProps {
 
 /**
  * Minimal, spacious top navigation revealed only after the cinematic intro finishes or is skipped.
- * Monochrome #000000 aesthetic in Comfortaa typography with accessible desktop + mobile drawer states.
+ * Passively tracks the currently active section and preserves accessible desktop + mobile drawers.
  */
 export function PortfolioNav({
   mark,
@@ -21,6 +21,7 @@ export function PortfolioNav({
   visible,
 }: PortfolioNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "home");
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -34,6 +35,39 @@ export function PortfolioNav({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [menuOpen]);
+
+  // Passive active-section indicator based on scroll anchor line
+  useEffect(() => {
+    if (!visible || items.length === 0) return;
+
+    const updateActive = () => {
+      const anchorLine = Math.max(110, window.innerHeight * 0.28);
+      let current = items[0].id;
+      for (const item of items) {
+        const el = document.getElementById(item.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= anchorLine) {
+          current = item.id;
+        }
+      }
+      // If near bottom of document, activate last section
+      const doc = document.documentElement;
+      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 40) {
+        current = items[items.length - 1].id;
+      }
+      setActiveId(current);
+    };
+
+    const rafId = window.requestAnimationFrame(updateActive);
+    window.addEventListener("scroll", updateActive, { passive: true });
+    window.addEventListener("resize", updateActive, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", updateActive);
+      window.removeEventListener("resize", updateActive);
+    };
+  }, [items, visible]);
 
   if (!visible) return null;
 
@@ -50,13 +84,20 @@ export function PortfolioNav({
 
         <nav className="portfolio-desktop-nav" aria-label="Primary navigation">
           <ul className="portfolio-nav-list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <a href={item.href} className="portfolio-nav-link">
-                  <span>{item.label}</span>
-                </a>
-              </li>
-            ))}
+            {items.map((item) => {
+              const isActive = activeId === item.id;
+              return (
+                <li key={item.id}>
+                  <a
+                    href={item.href}
+                    className={`portfolio-nav-link${isActive ? " is-active" : ""}`}
+                    aria-current={isActive ? "location" : undefined}
+                  >
+                    <span>{item.label}</span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
           <button
             type="button"
@@ -94,17 +135,21 @@ export function PortfolioNav({
           aria-label="Mobile navigation"
         >
           <ul className="portfolio-mobile-list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <a
-                  href={item.href}
-                  className="portfolio-mobile-link"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
+            {items.map((item) => {
+              const isActive = activeId === item.id;
+              return (
+                <li key={item.id}>
+                  <a
+                    href={item.href}
+                    className={`portfolio-mobile-link${isActive ? " is-active" : ""}`}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
           <div className="portfolio-mobile-footer">
             <button

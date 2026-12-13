@@ -281,6 +281,21 @@ export interface JourneySectionContent {
   readonly milestones: readonly JourneyMilestoneRecord[];
 }
 
+export interface ContactSectionContent {
+  readonly id: "contact";
+  readonly identifier: string;
+  readonly heading: string;
+  readonly supportingStatement: string;
+  readonly fullName: string;
+  readonly email: string;
+  readonly location: string;
+  readonly githubUrl: string;
+  readonly githubLabel: string;
+  readonly optionalSocials: readonly SocialLinkRecord[];
+  readonly closingStatement: string;
+  readonly copyrightName: string;
+}
+
 export interface SectionFoundationConfig {
   readonly id: "about" | "skills" | "projects" | "journey" | "contact";
   readonly indexLabel: string;
@@ -295,6 +310,7 @@ export interface PortfolioContentConfig {
   readonly technologyUniverse: TechnologyUniverseContent;
   readonly projectExhibition: ProjectExhibitionContent;
   readonly journeySection: JourneySectionContent;
+  readonly contactSection: ContactSectionContent;
   readonly navigation: readonly NavigationItem[];
   readonly sectionFoundations: readonly SectionFoundationConfig[];
   readonly skills: readonly SkillGroupSummary[];
@@ -907,15 +923,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       },
     ],
   },
-  sectionFoundations: [
-    {
-      id: "contact",
-      indexLabel: "05",
-      title: "Contact",
-      architecturalNote:
-        "Section layout foundation ready for direct communication links.",
-    },
-  ],
+  sectionFoundations: [],
   skills: [
     {
       category: "Programming Languages",
@@ -1160,8 +1168,24 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       details: "Result: 62%",
     },
   ],
+  contactSection: {
+    id: "contact",
+    identifier: "05 / LET'S CONNECT",
+    heading: "Great things begin with a conversation.",
+    supportingStatement:
+      "Ideas, opportunities, collaborations, or simply a conversation about technology — I'd love to hear from you.",
+    fullName: "Vaddepally Saicharan",
+    email: "vaddepallysaicharan938@gmail.com",
+    location: "Hyderabad, Telangana, India",
+    githubUrl: "https://github.com/vaddepallysaicharan",
+    githubLabel: "github.com/vaddepallysaicharan",
+    optionalSocials: [],
+    closingStatement: "Always curious. Always creating.",
+    copyrightName: "Vaddepally Saicharan",
+  },
   contact: {
     location: "Hyderabad, Telangana, India",
+    email: "vaddepallysaicharan938@gmail.com",
     socialLinks: [
       {
         platform: "GitHub",

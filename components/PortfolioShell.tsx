@@ -5,12 +5,12 @@ import { PORTFOLIO_CONTENT } from "../config/portfolioContent";
 import type { ParticleFormation } from "../lib/formationTypes";
 import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
 import { PortfolioAbout } from "./PortfolioAbout";
+import { PortfolioContact } from "./PortfolioContact";
 import { PortfolioHero } from "./PortfolioHero";
 import { PortfolioJourney } from "./PortfolioJourney";
 import { PortfolioNav } from "./PortfolioNav";
 import { PortfolioProjects } from "./PortfolioProjects";
 import { PortfolioTechnologies } from "./PortfolioTechnologies";
-import { SectionFoundation } from "./SectionFoundation";
 
 export interface PortfolioShellProps {
   fromSparkCompletion: boolean;
@@ -33,6 +33,16 @@ export function PortfolioShell({
 }: PortfolioShellProps) {
   const [selectedProjectSlug, setSelectedProjectSlug] =
     useState<string>("collegiax");
+
+  const currentYear = new Date().getFullYear();
+  const contactMeta = PORTFOLIO_CONTENT.contactSection;
+
+  const handleBackToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: reducedMotion ? "instant" : "smooth",
+    });
+  };
 
   return (
     <div
@@ -84,24 +94,59 @@ export function PortfolioShell({
             onNavigateToProject={(slug) => setSelectedProjectSlug(slug)}
           />
 
-          {PORTFOLIO_CONTENT.sectionFoundations.map((sec) => (
-            <SectionFoundation key={sec.id} section={sec} />
-          ))}
+          <PortfolioContact
+            content={contactMeta}
+            reducedMotion={reducedMotion}
+          />
         </div>
       </main>
 
       <footer className="portfolio-footer">
         <div className="portfolio-footer-inner">
-          <span className="portfolio-footer-mark">
-            {PORTFOLIO_CONTENT.personal.projectMark}
-          </span>
-          <button
-            type="button"
-            className="portfolio-footer-replay"
-            onClick={onReplayIntro}
-          >
-            Replay Cinematic Intro
-          </button>
+          <div className="portfolio-footer-identity">
+            <p className="portfolio-footer-name">{contactMeta.copyrightName}</p>
+            <p className="portfolio-footer-tagline">
+              {contactMeta.closingStatement}
+            </p>
+            <p className="portfolio-footer-copyright">
+              © {currentYear} {contactMeta.copyrightName}.
+            </p>
+          </div>
+
+          <div className="portfolio-footer-actions">
+            <a
+              href={`mailto:${contactMeta.email}`}
+              className="portfolio-footer-link"
+            >
+              {contactMeta.email}
+            </a>
+
+            <a
+              href={contactMeta.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="portfolio-footer-link"
+              aria-label="GitHub profile (opens in new tab)"
+            >
+              GitHub
+            </a>
+
+            <button
+              type="button"
+              className="portfolio-footer-action"
+              onClick={handleBackToTop}
+            >
+              Back to Top ↑
+            </button>
+
+            <button
+              type="button"
+              className="portfolio-footer-replay"
+              onClick={onReplayIntro}
+            >
+              Replay Intro
+            </button>
+          </div>
         </div>
       </footer>
     </div>
