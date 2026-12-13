@@ -1,6 +1,5 @@
 /**
- * Shared contract for deterministic 3D particle formations.
- * Designed so Scene 1 (Emergence) and future scenes share one GPU renderer.
+ * Shared contracts for deterministic 3D particle formations and neural filament paths.
  */
 export interface ParticleFormation {
   readonly id: string;
@@ -14,17 +13,45 @@ export interface ParticleFormation {
    * Per-particle metadata (length = count * 4):
    * [0] luminance (0..1 silver-white intensity)
    * [1] sizeScale (relative point size multiplier)
-   * [2] edgeEscape (0 = core portrait, >0 = escaping silhouette particle)
-   * [3] seed (deterministic 0..1 phase/delay value for shaders)
+   * [2] roleWeight (Scene 1: >0 escaping silhouette; Scene 2: 0..1 coreWeight)
+   * [3] seed (deterministic 0..1 phase/delay value)
    */
   readonly meta: Float32Array;
 }
+
+export interface NeuralFilamentData {
+  readonly segmentCount: number;
+  /** Paired line-segment XYZ vertices (length = segmentCount * 2 * 3). */
+  readonly positions: Float32Array;
+  /**
+   * Per-vertex filament metadata (length = segmentCount * 2 * 4):
+   * [0] luminance (0..1 silver-white intensity)
+   * [1] coreWeight (0..1; higher resolves earlier in Phase D)
+   * [2] arcU (0..1 normalized position along parent spline)
+   * [3] curveSeed (0..1 deterministic curve identifier)
+   */
+  readonly meta: Float32Array;
+}
+
+export interface SceneFormationsBundle {
+  readonly portrait: ParticleFormation;
+  readonly mind: ParticleFormation;
+  readonly filaments: NeuralFilamentData;
+}
+
+export type Scene2Phase =
+  | "portrait-hold"
+  | "dissolution"
+  | "signal-flow"
+  | "mind-formation"
+  | "mind-revealed";
 
 export type QualityTierName = "mobile" | "desktop-standard" | "desktop-high";
 
 export interface QualityTier {
   readonly name: QualityTierName;
   readonly particleCount: number;
+  readonly filamentBudgetScale: number;
   readonly maxDpr: number;
   readonly isMobile: boolean;
 }

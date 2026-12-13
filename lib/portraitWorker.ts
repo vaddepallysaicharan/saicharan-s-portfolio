@@ -1,59 +1,110 @@
-import type { ParticleFormation } from "./formationTypes";
+import { buildMindFormation, type ReferenceDensityField } from "./mindBuilder";
 import { samplePortraitPixels } from "./portraitSampler";
 
-export interface PortraitWorkerRequest {
+export interface SceneWorkerRequest {
   readonly width: number;
   readonly height: number;
   readonly buffer: ArrayBuffer;
   readonly targetCount: number;
+  readonly filamentBudgetScale: number;
   readonly seed: number;
+  readonly refGridSize?: number;
+  readonly refGridBuffer?: ArrayBuffer;
 }
 
-export interface PortraitWorkerResponse {
+export interface SceneWorkerResponse {
   readonly ok: boolean;
   readonly error?: string;
-  readonly id?: string;
   readonly count?: number;
-  readonly aspect?: number;
-  readonly worldWidth?: number;
-  readonly worldHeight?: number;
-  readonly positionsBuffer?: ArrayBuffer;
-  readonly metaBuffer?: ArrayBuffer;
+  readonly portraitAspect?: number;
+  readonly portraitWorldWidth?: number;
+  readonly portraitWorldHeight?: number;
+  readonly portraitPositions?: ArrayBuffer;
+  readonly portraitMeta?: ArrayBuffer;
+  readonly mindAspect?: number;
+  readonly mindWorldWidth?: number;
+  readonly mindWorldHeight?: number;
+  readonly mindPositions?: ArrayBuffer;
+  readonly mindMeta?: ArrayBuffer;
+  readonly filamentSegments?: number;
+  readonly filamentPositions?: ArrayBuffer;
+  readonly filamentMeta?: ArrayBuffer;
 }
 
 const workerScope = self as unknown as {
-  onmessage: ((event: MessageEvent<PortraitWorkerRequest>) => void) | null;
-  postMessage: (message: PortraitWorkerResponse, transfer?: Transferable[]) => void;
+  onmessage: ((event: MessageEvent<SceneWorkerRequest>) => void) | null;
+  postMessage: (message: SceneWorkerResponse, transfer?: Transferable[]) => void;
 };
 
-workerScope.onmessage = (event: MessageEvent<PortraitWorkerRequest>) => {
+workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
   try {
-    const { width, height, buffer, targetCount, seed } = event.data;
-    const data = new Uint8ClampedArray(buffer);
-    const formation: ParticleFormation = samplePortraitPixels(
-      { width, height, data },
+    const {
+      width,
+      height,
+      buffer,
+      targetCount,
+      filamentBudgetScale,
+      seed,
+      refGridSize,
+      refGridBuffer,
+    } = event.data;
+
+    const portrait = samplePortraitPixels(
+      { width, height, data: new Uint8ClampedArray(buffer) },
       targetCount,
       seed
     );
-    const positionsBuffer = formation.positions.buffer as ArrayBuffer;
-    const metaBuffer = formation.meta.buffer as ArrayBuffer;
+
+    const referenceField: ReferenceDensityField | undefined =
+      refGridSize && refGridBuffer
+        ? { size: refGridSize, data: new Float32Array(refGridBuffer) }
+        : undefined;
+
+    const { mind, filaments } = buildMindFormation(
+      targetCount,
+      filamentBudgetScale,
+      referenceField,
+      seed + 2506
+    );
+
+    const portraitPositions = portrait.positions.buffer as ArrayBuffer;
+    const portraitMeta = portrait.meta.buffer as ArrayBuffer;
+    const mindPositions = mind.positions.buffer as ArrayBuffer;
+    const mindMeta = mind.meta.buffer as ArrayBuffer;
+    const filamentPositions = filaments.positions.buffer as ArrayBuffer;
+    const filamentMeta = filaments.meta.buffer as ArrayBuffer;
+
     workerScope.postMessage(
       {
         ok: true,
-        id: formation.id,
-        count: formation.count,
-        aspect: formation.aspect,
-        worldWidth: formation.worldWidth,
-        worldHeight: formation.worldHeight,
-        positionsBuffer,
-        metaBuffer,
+        count: portrait.count,
+        portraitAspect: portrait.aspect,
+        portraitWorldWidth: portrait.worldWidth,
+        portraitWorldHeight: portrait.worldHeight,
+        portraitPositions,
+        portraitMeta,
+        mindAspect: mind.aspect,
+        mindWorldWidth: mind.worldWidth,
+        mindWorldHeight: mind.worldHeight,
+        mindPositions,
+        mindMeta,
+        filamentSegments: filaments.segmentCount,
+        filamentPositions,
+        filamentMeta,
       },
-      [positionsBuffer, metaBuffer]
+      [
+        portraitPositions,
+        portraitMeta,
+        mindPositions,
+        mindMeta,
+        filamentPositions,
+        filamentMeta,
+      ]
     );
   } catch (err) {
     workerScope.postMessage({
       ok: false,
-      error: err instanceof Error ? err.message : "Portrait sampling failed",
+      error: err instanceof Error ? err.message : "Formation generation failed",
     });
   }
 };

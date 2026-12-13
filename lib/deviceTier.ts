@@ -14,14 +14,17 @@ const MAX_SAFE_COUNT = 145000;
 
 /**
  * Selects a conservative starting particle budget based on viewport, memory, and CPU cores.
- * Allows optional explicit override via query parameter for reproducible benchmarking.
+ * Keeps mobile filament path density simplified (0.58x) for smooth 60 FPS on touch devices.
  */
 export function selectQualityTier(width: number, search = ""): QualityTier {
   const params = new URLSearchParams(search);
   const overrideRaw = params.get("particles");
   const isMobile = width < 768;
 
-  const nav = typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+  const nav =
+    typeof navigator !== "undefined"
+      ? (navigator as Navigator & { deviceMemory?: number })
+      : undefined;
   const cores = nav?.hardwareConcurrency ?? 4;
   const memory = nav?.deviceMemory ?? 4;
 
@@ -30,6 +33,7 @@ export function selectQualityTier(width: number, search = ""): QualityTier {
     tier = {
       name: "mobile",
       particleCount: CONSERVATIVE_MOBILE_COUNT,
+      filamentBudgetScale: 0.58,
       maxDpr: 1.5,
       isMobile: true,
     };
@@ -37,6 +41,7 @@ export function selectQualityTier(width: number, search = ""): QualityTier {
     tier = {
       name: "desktop-high",
       particleCount: HIGH_DESKTOP_COUNT,
+      filamentBudgetScale: 1.0,
       maxDpr: 1.75,
       isMobile: false,
     };
@@ -44,6 +49,7 @@ export function selectQualityTier(width: number, search = ""): QualityTier {
     tier = {
       name: "desktop-standard",
       particleCount: STANDARD_DESKTOP_COUNT,
+      filamentBudgetScale: 0.82,
       maxDpr: 1.5,
       isMobile: false,
     };
@@ -83,6 +89,8 @@ export function probeWebGL(): { webgl: boolean; webgl2: boolean } {
 }
 
 export function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
