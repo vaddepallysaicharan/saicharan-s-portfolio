@@ -49,7 +49,7 @@ export const TIMELINE_TOTAL_DURATION = 161.2;
 
 /**
  * Synchronized dialogue captions & narration cues sourced from
- * public/Beyond_the_Code_Voiceover_Script.pdf.
+ * reference-assets/Beyond_the_Code_Voiceover_Script.pdf.
  */
 export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
   {

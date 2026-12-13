@@ -118,6 +118,10 @@ export default function ClientStage({
   }, [bundle, controller]);
 
   useEffect(() => {
+    const debugAllowed =
+      process.env.NODE_ENV !== "production" ||
+      new URLSearchParams(window.location.search).get("debug") === "1";
+    if (!debugAllowed) return;
     window.__BTC_CINEMATIC_GPU_MOUNTED__ = cinematicGpuMounted && !useFallback;
     return () => {
       delete window.__BTC_CINEMATIC_GPU_MOUNTED__;
@@ -133,8 +137,12 @@ export default function ClientStage({
     });
   }, [controller]);
 
-  // Persistent controller API on window even after heavy cinematic GPU unmounts
+  // Expose diagnostic controller API only in dev mode or when explicitly requested with ?debug=1
   useEffect(() => {
+    const debugAllowed =
+      process.env.NODE_ENV !== "production" ||
+      new URLSearchParams(window.location.search).get("debug") === "1";
+    if (!debugAllowed) return;
     window.__BTC_TIMELINE__ = {
       seek: (seconds: number) => controller.seek(seconds),
       play: () => controller.play(),
@@ -318,7 +326,7 @@ export default function ClientStage({
           className={`stage${portfolioUnlocked ? " stage--fading" : ""}`}
           tabIndex={portfolioUnlocked ? -1 : 0}
           aria-hidden={portfolioUnlocked}
-          aria-label="Beyond the Code: Continuous Cinematic Portfolio Film"
+          aria-label="Vaddepally Saicharan: Continuous Cinematic Developer Portfolio"
         >
           <p className="sr-only">
             Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Technology Solar System, Connection, Technology Structures, and The Next Spark.

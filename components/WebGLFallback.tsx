@@ -444,7 +444,11 @@ export const WebGLFallback = memo(function WebGLFallback({
       }
 
       const cue = dialogueCueAtTime(t);
-      window.__BTC_PERF__ = {
+      const debugAllowed =
+        process.env.NODE_ENV !== "production" ||
+        new URLSearchParams(window.location.search).get("debug") === "1";
+      if (debugAllowed) {
+        window.__BTC_PERF__ = {
         backend: "canvas2d",
         tier: "fallback",
         particleCount: voidFormation.count,
@@ -472,6 +476,7 @@ export const WebGLFallback = memo(function WebGLFallback({
         scrollLocked: !snap.portfolioUnlocked,
         reducedMotion,
       };
+      }
 
       if (
         snap.playing ||

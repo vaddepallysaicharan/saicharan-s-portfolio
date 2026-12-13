@@ -9,10 +9,36 @@ const comfortaa = Comfortaa({
   display: "swap",
 });
 
+const siteUrlRaw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+const metadataBaseUrl =
+  siteUrlRaw && /^https?:\/\//i.test(siteUrlRaw)
+    ? new URL(siteUrlRaw)
+    : undefined;
+
+const TITLE = "Vaddepally Saicharan | Developer Portfolio";
+const DESCRIPTION =
+  "Computer Science and Design student exploring software development, artificial intelligence, web applications and practical technology projects.";
+
 export const metadata: Metadata = {
-  title: "Vaddepally Saicharan — Developer Portfolio",
-  description:
-    "Developer Portfolio of Vaddepally Saicharan — Developer, Creator, and Technology Enthusiast.",
+  ...(metadataBaseUrl
+    ? {
+        metadataBase: metadataBaseUrl,
+        alternates: { canonical: "/" },
+      }
+    : {}),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    type: "website",
+    siteName: "Vaddepally Saicharan",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

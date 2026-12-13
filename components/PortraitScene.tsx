@@ -426,7 +426,11 @@ function CinematicSimulation({
       }
 
       const activeCue = dialogueCueAtTime(t);
-      window.__BTC_PERF__ = {
+      const debugAllowed =
+        process.env.NODE_ENV !== "production" ||
+        new URLSearchParams(window.location.search).get("debug") === "1";
+      if (debugAllowed) {
+        window.__BTC_PERF__ = {
         backend: gl.capabilities.isWebGL2 ? "webgl2" : "webgl",
         tier: tier.name,
         particleCount: voidFormation.count,
@@ -454,6 +458,7 @@ function CinematicSimulation({
         scrollLocked: !snap.portfolioUnlocked,
         reducedMotion,
       };
+      }
     }
   });
 
