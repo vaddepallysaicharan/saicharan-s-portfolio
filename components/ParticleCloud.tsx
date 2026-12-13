@@ -82,10 +82,10 @@ void main() {
   ) * (0.14 + 0.18 * voidDepth) * uMotionScale;
 
   vec3 voidPos = aVoidPos + voidDrift;
-  float voidVis = 1.0 - smoothstep(7.6 + seed * 0.48, 8.95, uTimeline);
+  float voidVis = 1.0 - smoothstep(7.85 + seed * 0.45, 9.05, uTimeline);
 
   // =====================================================================
-  // PHASE 04-05 (13.8s - 20.4s): Edge Entry from All Sides -> Portrait
+  // PHASE 04-05 (14.1s - 20.8s): Edge Entry from All Sides -> Portrait
   // Particles originate just outside top, bottom, left, right & 4 corners.
   // =====================================================================
   float zone = floor(fract(seed * 13.71) * 8.0);
@@ -109,8 +109,8 @@ void main() {
     edgeOrigin = vec3(sx * (2.65 + abs(along) * 0.95), sy * (1.85 + along2 * 0.75), edgeZ);
   }
 
-  float eStart = mix(13.8, 15.25, hierarchy) + (seed - 0.5) * 0.42;
-  float eEnd   = mix(16.6, 20.1, hierarchy) + (seed - 0.5) * 0.35;
+  float eStart = mix(14.1, 15.55, hierarchy) + (seed - 0.5) * 0.42;
+  float eEnd   = mix(16.9, 20.45, hierarchy) + (seed - 0.5) * 0.35;
   float entryT = smoothstep(eStart, eEnd, uTimeline) * uHasPortrait;
   float entryVis = smoothstep(eStart - 0.05, eStart + 0.25, uTimeline) * uHasPortrait;
 
@@ -125,11 +125,11 @@ void main() {
   vec3 portraitEntryPos = mix(edgeOrigin, position, entryT) + entryArc;
 
   // =====================================================================
-  // PHASE 07 (28.4s - 31.6s): Chiseled 3D Sculptural Portrait Fracture
+  // PHASE 07 (29.8s - 33.0s): Chiseled 3D Sculptural Portrait Fracture
   // Particles separate into 28 cohesive Voronoi fragments with subtle tilt.
   // =====================================================================
-  float fracStart = 28.4 + shardDelay * 1.1;
-  float fracT = smoothstep(fracStart, 31.55, uTimeline);
+  float fracStart = 29.8 + shardDelay * 1.1;
+  float fracT = smoothstep(fracStart, 32.95, uTimeline);
   float fracAngle = fracT * (0.16 + 0.26 * shardSeed) * (shardSeed > 0.5 ? 1.0 : -1.0) * uMotionScale;
   vec3 rotAxis = normalize(vec3(
     sin(shardSeed * 19.3 + 0.5),
@@ -143,18 +143,18 @@ void main() {
   vec3 fracturedPos = aShardPivot + rotatedOffset + sepPush;
 
   // =====================================================================
-  // PHASE 08-09 (31.6s - 38.4s): Fragment Unravel -> Flowing Threads -> Mind
+  // PHASE 08-09 (33.0s - 39.8s): Fragment Unravel -> Flowing Threads -> Mind
   // =====================================================================
-  float unravelStart = 31.5 + shardSeed * 0.85;
-  float unravelEnd   = 34.8 + seed * 0.65;
+  float unravelStart = 32.9 + shardSeed * 0.85;
+  float unravelEnd   = 36.2 + seed * 0.65;
   float unravelT = smoothstep(unravelStart, unravelEnd, uTimeline);
 
-  float mindStart = mix(34.9, 34.0, coreWeight);
-  float mindEnd   = mix(38.4, 37.2, coreWeight);
+  float mindStart = mix(36.3, 35.4, coreWeight);
+  float mindEnd   = mix(39.8, 38.6, coreWeight);
   float mindT = smoothstep(mindStart, mindEnd, uTimeline);
 
   // Flowing 3D neural thread ribbon offset bridging fractured shards into Mind splines
-  float threadBell = sin(smoothstep(31.5, 38.4, uTimeline) * 3.14159265);
+  float threadBell = sin(smoothstep(32.9, 39.8, uTimeline) * 3.14159265);
   float streamId = floor(arcU * 18.0);
   float ribbonAngle = streamId * 0.628 + unravelT * 3.6 + shardSeed * 4.2;
   vec3 threadOffset = vec3(
@@ -165,15 +165,15 @@ void main() {
 
   vec3 mindFlowPos = mix(fracturedPos, aTargetPos, mindT) + threadOffset;
 
-  // Select Void vs Portrait-through-Mind trajectory cleanly across the 9.0s-13.8s blackout boundary
-  float postBlackout = step(13.7, uTimeline);
+  // Select Void vs Portrait-through-Mind trajectory cleanly across the 9.1s-14.1s blackout boundary
+  float postBlackout = step(14.0, uTimeline);
   vec3 pos = mix(voidPos, mindFlowPos, postBlackout);
 
   // =====================================================================
   // Ambient Micro-Motion (settled Portrait & Mind Hold)
   // =====================================================================
-  float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(28.4, 29.6, uTimeline));
-  float mindState = smoothstep(37.0, 38.6, uTimeline);
+  float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(29.8, 31.0, uTimeline));
+  float mindState = smoothstep(38.4, 39.8, uTimeline);
   float coreBreath = sin(uTime * 0.55 + pos.y * 1.7 + seed * 6.2831) * 0.0026 * uMotionScale * max(settledPortrait, mindState);
   float escapeDrift = settledPortrait * escape1 * (
     0.012 * sin(uTime * 0.75 + seed * 12.566) +
@@ -204,7 +204,7 @@ void main() {
   float preBlackoutLum = voidLum * voidVis * voidFadeIn;
 
   float basePortraitLum = lum1 * entryVis;
-  float crackGlow = crackProx * smoothstep(28.4, 29.3, uTimeline) * (1.0 - smoothstep(30.8, 32.4, uTimeline)) * 0.24;
+  float crackGlow = crackProx * smoothstep(29.8, 30.7, uTimeline) * (1.0 - smoothstep(32.2, 33.8, uTimeline)) * 0.24;
   float signalPulse = mindState * smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.35 + seed * 25.13)) * 0.24 * uMotionScale;
   float threadSpark = threadBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
   float postBlackoutLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;

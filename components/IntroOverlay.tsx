@@ -1,45 +1,86 @@
 "use client";
 
-import type { DialogueCue } from "../lib/formationTypes";
+import {
+  activeTypedDialogueCueAtTime,
+  IDENTITY_TYPED_CUE,
+} from "../lib/cinematicTimeline";
+import type { TextPlacementMode } from "../lib/formationTypes";
+import { CinematicTypedText } from "./CinematicTypedText";
+
+const PLACEMENT_CONTAINER_CLASSES: Record<TextPlacementMode, string> = {
+  centeredIntro: "dialogue-caption-region dialogue-slot--centeredIntro",
+  centeredIdentity: "dialogue-caption-region dialogue-slot--centeredIdentity",
+  portraitSideMinimal: "dialogue-caption-region dialogue-slot--portraitSideMinimal",
+  mindSideMinimal: "dialogue-caption-region dialogue-slot--mindSideMinimal",
+};
+
+const PLACEMENT_TEXT_CLASSES: Record<TextPlacementMode, string> = {
+  centeredIntro: "dialogue-caption dialogue-caption--centeredIntro",
+  centeredIdentity: "intro-dialogue",
+  portraitSideMinimal: "dialogue-caption dialogue-caption--portraitSideMinimal",
+  mindSideMinimal: "dialogue-caption dialogue-caption--mindSideMinimal",
+};
 
 export interface IntroOverlayProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
+  timelineSec: number;
+  reducedMotion: boolean;
   introCompleted: boolean;
   narrationSrc?: string;
   audioRef: React.RefObject<HTMLAudioElement | null>;
   audioNeedsGesture: boolean;
-  activeCue: DialogueCue | null;
   onStartAudio: () => void;
   onSkip: () => void;
 }
 
 /**
- * Decoupled HTML layer for Phase 03 ("I am Saicharan"), discreet Skip Intro,
- * optional browser-autoplay audio entry, and screen-reader narration cue announcements.
+ * Decoupled HTML layer with scene-aware placement modes:
+ * centeredIntro inside the floating void, centeredIdentity on pure black,
+ * and portraitSideMinimal / mindSideMinimal in surrounding empty negative space.
  */
 export function IntroOverlay({
   containerRef,
+  timelineSec,
+  reducedMotion,
   introCompleted,
   narrationSrc,
   audioRef,
   audioNeedsGesture,
-  activeCue,
   onStartAudio,
   onSkip,
 }: IntroOverlayProps) {
+  const activeCaptionCue = activeTypedDialogueCueAtTime(timelineSec);
+  const captionMode: TextPlacementMode = activeCaptionCue?.placementMode ?? "centeredIntro";
+
   return (
     <div ref={containerRef} className="intro-overlay-layer">
       {narrationSrc && (
         <audio ref={audioRef} src={narrationSrc} preload="auto" aria-hidden="true" />
       )}
 
-      {/* Exact Phase 03 identity typography on pure #000000 blackout */}
-      <h1 className="intro-dialogue">I am Saicharan</h1>
+      {/* Phase 03 centered identity typing reveal ("I am Saicharan") */}
+      <CinematicTypedText
+        cue={IDENTITY_TYPED_CUE}
+        timelineSec={timelineSec}
+        reducedMotion={reducedMotion}
+        as="h1"
+        className={PLACEMENT_TEXT_CLASSES[IDENTITY_TYPED_CUE.placementMode]}
+      />
 
-      {/* Screen-reader-only live narration cue sync (no visible captions during dialogue) */}
-      <p className="sr-only" aria-live="polite">
-        {activeCue ? activeCue.text : ""}
-      </p>
+      {/* Composition-aware dialogue region */}
+      <div
+        className={PLACEMENT_CONTAINER_CLASSES[captionMode]}
+        data-placement-mode={activeCaptionCue ? captionMode : undefined}
+        aria-live="polite"
+      >
+        <CinematicTypedText
+          cue={activeCaptionCue}
+          timelineSec={timelineSec}
+          reducedMotion={reducedMotion}
+          as="p"
+          className={PLACEMENT_TEXT_CLASSES[captionMode]}
+        />
+      </div>
 
       {narrationSrc && audioNeedsGesture && !introCompleted && (
         <button

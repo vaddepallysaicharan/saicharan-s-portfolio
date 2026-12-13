@@ -1,19 +1,49 @@
 "use client";
 
+import {
+  MIND_SUBTITLE_TYPED_CUE,
+  MIND_TITLE_TYPED_CUE,
+} from "../lib/cinematicTimeline";
+import { CinematicTypedText } from "./CinematicTypedText";
+
 export interface MindTypographyProps {
-  containerRef: React.RefObject<HTMLDivElement | null>;
+  timelineSec: number;
+  reducedMotion: boolean;
 }
 
 /**
- * Decoupled HTML typography overlay revealed at MIND_HOLD.
- * Driven via CSS custom property --mind-reveal (0..1) outside React re-renders.
+ * Decoupled HTML typography overlay revealed sequentially at MIND_HOLD:
+ * types "THE MIND" first, then "Where logic meets imagination." with reserved subtitle height.
  */
-export function MindTypography({ containerRef }: MindTypographyProps) {
+export function MindTypography({
+  timelineSec,
+  reducedMotion,
+}: MindTypographyProps) {
   return (
-    <div ref={containerRef} className="mind-typography-layer" aria-live="polite">
+    <div
+      className="mind-typography-layer"
+      data-placement-mode={MIND_TITLE_TYPED_CUE.placementMode}
+      aria-live="polite"
+    >
       <div className="mind-typography-inner">
-        <h2 className="mind-title">THE MIND</h2>
-        <p className="mind-subtitle">Where logic meets imagination.</p>
+        <div className="mind-title-slot">
+          <CinematicTypedText
+            cue={MIND_TITLE_TYPED_CUE}
+            timelineSec={timelineSec}
+            reducedMotion={reducedMotion}
+            as="h2"
+            className="mind-title"
+          />
+        </div>
+        <div className="mind-subtitle-slot">
+          <CinematicTypedText
+            cue={MIND_SUBTITLE_TYPED_CUE}
+            timelineSec={timelineSec}
+            reducedMotion={reducedMotion}
+            as="p"
+            className="mind-subtitle"
+          />
+        </div>
       </div>
     </div>
   );

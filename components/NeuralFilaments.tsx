@@ -37,10 +37,10 @@ void main() {
   float arcU = aFilamentMeta.z;
   float curveSeed = aFilamentMeta.w;
 
-  // Phase 08-09: flowing threads weave in during fragment unravel (32.2s-34.8s)
-  // and resolve fully during Mind formation (34.8s-38.4s).
-  float startT = mix(33.4, 32.2, coreWeight);
-  float endT   = mix(38.0, 36.6, coreWeight);
+  // Phase 08-09: flowing threads weave in during fragment unravel (33.6s-36.2s)
+  // and resolve fully during Mind formation (36.2s-39.8s).
+  float startT = mix(34.8, 33.6, coreWeight);
+  float endT   = mix(39.4, 38.0, coreWeight);
   float reveal = smoothstep(startT, endT, uTimeline);
 
   vec3 pos = position * mix(1.10 - 0.04 * coreWeight, 1.0, reveal);

@@ -2,6 +2,7 @@
 
 * {
   box-sizing: border-box;
+  font-family: var(--font-comfortaa), sans-serif;
 }
 
 html,
@@ -12,6 +13,8 @@ body {
   background-color: #000000;
   color: #f2f2f2;
   color-scheme: dark;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-weight: 400;
   overflow-x: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -47,7 +50,6 @@ body::-webkit-scrollbar {
 }
 
 .intro-overlay-layer {
-  --intro-text-opacity: 0;
   --skip-opacity: 0;
   --scroll-cue-opacity: 0;
   position: fixed;
@@ -65,13 +67,86 @@ body::-webkit-scrollbar {
   margin: 0;
   transform: translate(-50%, -50%);
   text-align: center;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-comfortaa), sans-serif;
   font-weight: 400;
-  font-size: clamp(22px, 2.7vw, 38px);
-  letter-spacing: 0.09em;
-  line-height: 1.4;
-  color: #f0f0f0;
-  opacity: var(--intro-text-opacity);
+  font-size: clamp(24px, 2.7vw, 38px);
+  letter-spacing: 0.05em;
+  line-height: 1.45;
+  color: #ffffff;
+}
+
+.dialogue-caption-region {
+  position: absolute;
+  display: flex;
+  pointer-events: none;
+}
+
+/* Mode 1: Centered inside floating void particles before portrait exists */
+.dialogue-slot--centeredIntro {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 48px));
+  min-height: 3.3em;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Mode 3: Minimal editorial side annotation in empty negative space beside Portrait */
+.dialogue-slot--portraitSideMinimal {
+  left: clamp(32px, 4.8vw, 72px);
+  bottom: clamp(148px, 22vh, 215px);
+  width: clamp(220px, 19vw, 276px);
+  min-height: 6.4em;
+  align-items: flex-end;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* Mode 4: Minimal side dialogue in right negative space if active during The Mind */
+.dialogue-slot--mindSideMinimal {
+  right: clamp(28px, 5.5vw, 84px);
+  bottom: clamp(32px, 6.8vh, 72px);
+  width: clamp(220px, 19vw, 280px);
+  min-height: 4.8em;
+  align-items: flex-end;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.dialogue-caption {
+  margin: 0;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-weight: 400;
+  line-height: 1.62;
+  letter-spacing: 0.028em;
+}
+
+.dialogue-caption--centeredIntro {
+  font-size: clamp(17px, 1.3vw, 20px);
+  color: rgba(238, 238, 238, 0.88);
+}
+
+.dialogue-caption--portraitSideMinimal,
+.dialogue-caption--mindSideMinimal {
+  font-size: clamp(15.5px, 1.12vw, 17px);
+  line-height: 1.6;
+  letter-spacing: 0.025em;
+  color: rgba(226, 226, 226, 0.78);
+}
+
+.typed-ghost {
+  visibility: hidden;
+}
+
+.typed-cursor {
+  display: inline-block;
+  width: 1.5px;
+  height: 0.95em;
+  margin-left: 2px;
+  vertical-align: -0.1em;
+  background-color: rgba(242, 242, 242, 0.72);
 }
 
 .audio-entry-btn {
@@ -81,10 +156,10 @@ body::-webkit-scrollbar {
   padding: 8px 4px;
   border: 0;
   background: transparent;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-comfortaa), sans-serif;
   font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.24em;
+  font-weight: 400;
+  letter-spacing: 0.2em;
   color: rgba(235, 235, 235, 0.56);
   pointer-events: auto;
   cursor: pointer;
@@ -97,10 +172,10 @@ body::-webkit-scrollbar {
   padding: 8px 4px;
   border: 0;
   background: transparent;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-comfortaa), sans-serif;
   font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.24em;
+  font-weight: 400;
+  letter-spacing: 0.2em;
   color: rgba(235, 235, 235, 0.56);
   opacity: var(--skip-opacity);
   pointer-events: auto;
@@ -133,10 +208,10 @@ body::-webkit-scrollbar {
 }
 
 .scroll-cue-label {
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-comfortaa), sans-serif;
   font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0.28em;
+  font-weight: 400;
+  letter-spacing: 0.24em;
   color: rgba(224, 224, 224, 0.52);
 }
 
@@ -147,7 +222,6 @@ body::-webkit-scrollbar {
 }
 
 .mind-typography-layer {
-  --mind-reveal: 0;
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -158,50 +232,96 @@ body::-webkit-scrollbar {
   position: absolute;
   left: clamp(28px, 5.5vw, 84px);
   bottom: clamp(32px, 6.8vh, 72px);
-  max-width: 340px;
-  opacity: var(--mind-reveal);
-  transform: translate3d(0, calc((1 - var(--mind-reveal)) * 12px), 0);
-  transition: none;
+  max-width: 360px;
+}
+
+.mind-title-slot {
+  min-height: 1.2em;
+  margin-bottom: 10px;
+}
+
+.mind-subtitle-slot {
+  min-height: 1.65em;
 }
 
 .mind-title {
-  margin: 0 0 10px;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: clamp(20px, 2.2vw, 30px);
+  margin: 0;
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(20px, 2.1vw, 28px);
   font-weight: 500;
-  letter-spacing: 0.28em;
-  line-height: 1.15;
-  color: #f2f2f2;
+  letter-spacing: 0.24em;
+  line-height: 1.2;
+  color: #f5f5f5;
 }
 
 .mind-subtitle {
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic;
-  font-size: clamp(13px, 1.1vw, 16px);
+  font-family: var(--font-comfortaa), sans-serif;
+  font-size: clamp(13px, 1.05vw, 16px);
   font-weight: 400;
-  letter-spacing: 0.04em;
-  line-height: 1.5;
-  color: #9e9e9e;
+  letter-spacing: 0.03em;
+  line-height: 1.65;
+  color: #a6a6a6;
 }
 
 @media (max-aspect-ratio: 1/1), (max-width: 768px) {
+  .dialogue-slot--centeredIntro {
+    width: calc(100vw - 48px);
+    min-height: 3.3em;
+  }
+
+  .dialogue-slot--portraitSideMinimal {
+    left: 24px;
+    right: auto;
+    bottom: clamp(78px, 11.5vh, 114px);
+    width: min(255px, calc(100vw - 48px));
+    min-height: 6em;
+    align-items: flex-end;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .dialogue-slot--mindSideMinimal {
+    left: 24px;
+    right: auto;
+    bottom: clamp(94px, 14vh, 128px);
+    width: min(255px, calc(100vw - 48px));
+    min-height: 4.5em;
+    align-items: flex-end;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .dialogue-caption--centeredIntro {
+    font-size: clamp(13px, 3.5vw, 15px);
+  }
+
+  .dialogue-caption--portraitSideMinimal,
+  .dialogue-caption--mindSideMinimal {
+    font-size: clamp(12px, 3.2vw, 14px);
+    line-height: 1.55;
+  }
+
   .mind-typography-inner {
-    left: 20px;
-    right: 20px;
-    bottom: clamp(20px, 4.8vh, 48px);
-    max-width: none;
-    text-align: center;
+    left: 24px;
+    right: auto;
+    bottom: clamp(28px, 5vh, 52px);
+    max-width: min(260px, calc(100vw - 48px));
+    text-align: left;
+  }
+
+  .mind-title-slot {
+    min-height: 1.2em;
+    margin-bottom: 6px;
   }
 
   .mind-title {
-    margin-bottom: 6px;
-    font-size: clamp(18px, 4.6vw, 26px);
-    letter-spacing: 0.24em;
+    font-size: clamp(17px, 4.2vw, 22px);
+    letter-spacing: 0.2em;
   }
 
   .mind-subtitle {
-    font-size: clamp(12px, 3.2vw, 15px);
+    font-size: clamp(12px, 3.1vw, 14px);
   }
 }
 

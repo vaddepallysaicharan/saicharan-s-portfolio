@@ -1,4 +1,5 @@
 import type { DialogueCue, TimelinePhaseId } from "./formationTypes";
+import { buildNaturalWordSpans, type TypedCueSpec } from "./typingSync";
 
 export interface PhaseTiming {
   readonly id: TimelinePhaseId;
@@ -12,48 +13,137 @@ export interface PhaseTiming {
  */
 export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "VOID_PARTICLES", startSec: 0.0, endSec: 1.4 },
-  { id: "INTRO_DIALOGUE", startSec: 1.4, endSec: 7.6 },
-  { id: "PARTICLE_DISAPPEARANCE", startSec: 7.6, endSec: 9.0 },
-  { id: "BLACKOUT", startSec: 9.0, endSec: 10.2 },
-  { id: "IDENTITY_REVEAL", startSec: 10.2, endSec: 12.8 },
-  { id: "IDENTITY_FADE_OUT", startSec: 12.8, endSec: 13.8 },
-  { id: "EDGE_PARTICLE_ENTRY", startSec: 13.8, endSec: 16.4 },
-  { id: "PORTRAIT_FORMATION", startSec: 16.4, endSec: 20.4 },
-  { id: "PORTRAIT_HOLD", startSec: 20.4, endSec: 28.4 },
-  { id: "PORTRAIT_FRACTURE", startSec: 28.4, endSec: 31.6 },
-  { id: "FRAGMENT_UNRAVEL", startSec: 31.6, endSec: 34.8 },
-  { id: "MIND_FORMATION", startSec: 34.8, endSec: 38.4 },
-  { id: "MIND_HOLD", startSec: 38.4, endSec: 41.0 },
+  { id: "INTRO_DIALOGUE", startSec: 1.4, endSec: 8.0 },
+  { id: "PARTICLE_DISAPPEARANCE", startSec: 8.0, endSec: 9.1 },
+  { id: "BLACKOUT", startSec: 9.1, endSec: 10.4 },
+  { id: "IDENTITY_REVEAL", startSec: 10.4, endSec: 13.15 },
+  { id: "IDENTITY_FADE_OUT", startSec: 13.15, endSec: 14.1 },
+  { id: "EDGE_PARTICLE_ENTRY", startSec: 14.1, endSec: 16.8 },
+  { id: "PORTRAIT_FORMATION", startSec: 16.8, endSec: 20.8 },
+  { id: "PORTRAIT_HOLD", startSec: 20.8, endSec: 29.8 },
+  { id: "PORTRAIT_FRACTURE", startSec: 29.8, endSec: 33.0 },
+  { id: "FRAGMENT_UNRAVEL", startSec: 33.0, endSec: 36.2 },
+  { id: "MIND_FORMATION", startSec: 36.2, endSec: 39.8 },
+  { id: "MIND_HOLD", startSec: 39.8, endSec: 43.2 },
 ] as const;
 
-export const TIMELINE_TOTAL_DURATION = 41.0;
+export const TIMELINE_TOTAL_DURATION = 43.2;
 
-/** Time when the opening intro settles cleanly into the completed portrait. */
-export const INTRO_COMPLETION_SEC = 20.4;
+/** Time when the opening portrait reconstruction finishes settling cleanly. */
+export const INTRO_COMPLETION_SEC = 20.8;
 
 /** Time window where scroll scrubs reversibly between Completed Portrait and Mind Hold. */
-export const SCROLL_START_SEC = 28.0;
-export const SCROLL_END_SEC = 39.4;
+export const SCROLL_START_SEC = 29.4;
+export const SCROLL_END_SEC = 42.6;
 
 /**
- * Provisional dialogue cue map sourced directly from public/Beyond_the_Code_Voiceover_Script.pdf.
- * No captions are rendered on screen for spoken lines except the dedicated "I am Saicharan" reveal.
+ * Synchronized dialogue captions & narration cues sourced from
+ * public/Beyond_the_Code_Voiceover_Script.pdf.
  */
+export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
+  {
+    id: "cue-01-before",
+    text: "Before I tell you what I build...",
+    startSec: 1.4,
+    typingEndSec: 3.45,
+    holdEndSec: 3.85,
+    fadeOutEndSec: 4.35,
+    wordSpans: buildNaturalWordSpans("Before I tell you what I build...", 1.4, 3.45),
+    placementMode: "centeredIntro",
+    provisional: true,
+  },
+  {
+    id: "cue-02-who-i-am",
+    text: "Let me tell you a little about who I am.",
+    startSec: 4.5,
+    typingEndSec: 6.85,
+    holdEndSec: 7.45,
+    fadeOutEndSec: 8.0,
+    wordSpans: buildNaturalWordSpans("Let me tell you a little about who I am.", 4.5, 6.85),
+    placementMode: "centeredIntro",
+    provisional: true,
+  },
+  {
+    id: "cue-04-curious-mind",
+    text: "A curious mind, a technology enthusiast, and someone who has always been fascinated by what's possible.",
+    startSec: 21.2,
+    typingEndSec: 24.4,
+    holdEndSec: 25.1,
+    fadeOutEndSec: 25.6,
+    wordSpans: buildNaturalWordSpans(
+      "A curious mind, a technology enthusiast, and someone who has always been fascinated by what's possible.",
+      21.2,
+      24.4
+    ),
+    placementMode: "portraitSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-05-wondering",
+    text: "I'm the kind of person who sees a new technology and immediately starts wondering...",
+    startSec: 25.8,
+    typingEndSec: 28.6,
+    holdEndSec: 29.2,
+    fadeOutEndSec: 29.7,
+    wordSpans: buildNaturalWordSpans(
+      "I'm the kind of person who sees a new technology and immediately starts wondering...",
+      25.8,
+      28.6
+    ),
+    placementMode: "portraitSideMinimal",
+    provisional: true,
+  },
+] as const;
+
+export const IDENTITY_TYPED_CUE: TypedCueSpec = {
+  id: "cue-03-identity",
+  text: "I am Saicharan",
+  startSec: 10.4,
+  typingEndSec: 12.1,
+  holdEndSec: 13.15,
+  fadeOutEndSec: 13.95,
+  wordSpans: buildNaturalWordSpans("I am Saicharan", 10.4, 12.1),
+  placementMode: "centeredIdentity",
+  provisional: true,
+};
+
+export const MIND_TITLE_TYPED_CUE: TypedCueSpec = {
+  id: "cue-mind-title",
+  text: "THE MIND",
+  startSec: 40.0,
+  typingEndSec: 40.85,
+  wordSpans: buildNaturalWordSpans("THE MIND", 40.0, 40.85),
+  placementMode: "mindSideMinimal",
+  provisional: true,
+};
+
+export const MIND_SUBTITLE_TYPED_CUE: TypedCueSpec = {
+  id: "cue-mind-subtitle",
+  text: "Where logic meets imagination.",
+  startSec: 41.05,
+  typingEndSec: 42.35,
+  wordSpans: buildNaturalWordSpans("Where logic meets imagination.", 41.05, 42.35),
+  placementMode: "mindSideMinimal",
+  provisional: true,
+};
+
 export const DIALOGUE_CUES: readonly DialogueCue[] = [
   {
     id: "cue-01-before",
     phase: "INTRO_DIALOGUE",
     text: "Before I tell you what I build...",
     startSec: 1.4,
-    endSec: 4.0,
+    endSec: 4.35,
+    placementMode: "centeredIntro",
     provisional: true,
   },
   {
     id: "cue-02-who-i-am",
     phase: "INTRO_DIALOGUE",
     text: "Let me tell you a little about who I am.",
-    startSec: 4.6,
-    endSec: 7.6,
+    startSec: 4.5,
+    endSec: 8.0,
+    placementMode: "centeredIntro",
     provisional: true,
   },
   {
@@ -61,23 +151,26 @@ export const DIALOGUE_CUES: readonly DialogueCue[] = [
     phase: "IDENTITY_REVEAL",
     text: "Hey, I'm Saicharan.",
     startSec: 10.4,
-    endSec: 12.6,
+    endSec: 13.15,
+    placementMode: "centeredIdentity",
     provisional: true,
   },
   {
     id: "cue-04-curious-mind",
     phase: "PORTRAIT_HOLD",
     text: "A curious mind, a technology enthusiast, and someone who has always been fascinated by what's possible.",
-    startSec: 20.8,
-    endSec: 24.9,
+    startSec: 21.2,
+    endSec: 25.6,
+    placementMode: "portraitSideMinimal",
     provisional: true,
   },
   {
     id: "cue-05-wondering",
     phase: "PORTRAIT_HOLD",
     text: "I'm the kind of person who sees a new technology and immediately starts wondering...",
-    startSec: 25.2,
-    endSec: 28.4,
+    startSec: 25.8,
+    endSec: 29.7,
+    placementMode: "portraitSideMinimal",
     provisional: true,
   },
 ] as const;
@@ -95,6 +188,18 @@ export function phaseAtTimelineTime(seconds: number): TimelinePhaseId {
 export function dialogueCueAtTime(seconds: number): DialogueCue | null {
   for (const cue of DIALOGUE_CUES) {
     if (seconds >= cue.startSec && seconds <= cue.endSec) {
+      return cue;
+    }
+  }
+  return null;
+}
+
+export function activeTypedDialogueCueAtTime(seconds: number): TypedCueSpec | null {
+  for (const cue of TYPED_DIALOGUE_CUES) {
+    if (
+      seconds >= cue.startSec &&
+      (cue.fadeOutEndSec === undefined || seconds < cue.fadeOutEndSec)
+    ) {
       return cue;
     }
   }

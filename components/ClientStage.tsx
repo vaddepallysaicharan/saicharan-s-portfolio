@@ -11,11 +11,7 @@ import {
   probeWebGL,
   selectQualityTier,
 } from "../lib/deviceTier";
-import type {
-  DialogueCue,
-  QualityTier,
-  SceneFormationsBundle,
-} from "../lib/formationTypes";
+import type { QualityTier, SceneFormationsBundle } from "../lib/formationTypes";
 import { loadSceneFormations } from "../lib/loadSceneFormations";
 import { buildVoidFormation } from "../lib/voidBuilder";
 import { IntroOverlay } from "./IntroOverlay";
@@ -77,7 +73,9 @@ export default function ClientStage({
   const [audioNeedsGesture, setAudioNeedsGesture] = useState<boolean>(
     Boolean(narrationSrc)
   );
-  const [activeCue, setActiveCue] = useState<DialogueCue | null>(null);
+  const [uiTimelineSec, setUiTimelineSec] = useState<number>(
+    () => initialSeekSec ?? 0
+  );
   const [bundle, setBundle] = useState<SceneFormationsBundle | null>(null);
 
   const voidFormation = useMemo(
@@ -90,7 +88,6 @@ export default function ClientStage({
   const targetProgressRef = useRef<number>(readNormalizedScroll());
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
-  const typographyRef = useRef<HTMLDivElement | null>(null);
 
   const handleStartAudio = useCallback(() => {
     const audio = audioRef.current;
@@ -110,6 +107,7 @@ export default function ClientStage({
     timelineSharedRef.current = SCROLL_START_SEC;
     scrollActiveRef.current = true;
     setIntroCompleted(true);
+    setUiTimelineSec(SCROLL_START_SEC);
   }, []);
 
   const handleIntroComplete = useCallback(() => {
@@ -134,7 +132,6 @@ export default function ClientStage({
     const onScroll = () => {
       const nextP = readNormalizedScroll();
       targetProgressRef.current = nextP;
-      // Only unlock scroll scrubbing once portrait formation completes (20.4s+)
       if (timelineSharedRef.current >= INTRO_COMPLETION_SEC) {
         scrollActiveRef.current = true;
       }
@@ -226,9 +223,8 @@ export default function ClientStage({
             audioRef={audioRef}
             initialSeekSec={initialSeekSec}
             introOverlayRef={introOverlayRef}
-            typographyRef={typographyRef}
             onIntroComplete={handleIntroComplete}
-            onActiveCueChange={setActiveCue}
+            onTimelineUiTick={setUiTimelineSec}
             onWebGLFailure={() => setUseFallback(true)}
           />
         )}
@@ -243,22 +239,25 @@ export default function ClientStage({
             targetProgressRef={targetProgressRef}
             initialSeekSec={initialSeekSec}
             introOverlayRef={introOverlayRef}
-            typographyRef={typographyRef}
             onIntroComplete={handleIntroComplete}
-            onActiveCueChange={setActiveCue}
+            onTimelineUiTick={setUiTimelineSec}
           />
         )}
         <IntroOverlay
           containerRef={introOverlayRef}
+          timelineSec={uiTimelineSec}
+          reducedMotion={reducedMotion}
           introCompleted={introCompleted}
           narrationSrc={narrationSrc}
           audioRef={audioRef}
           audioNeedsGesture={audioNeedsGesture}
-          activeCue={activeCue}
           onStartAudio={handleStartAudio}
           onSkip={handleSkipIntro}
         />
-        <MindTypography containerRef={typographyRef} />
+        <MindTypography
+          timelineSec={uiTimelineSec}
+          reducedMotion={reducedMotion}
+        />
       </main>
     </div>
   );

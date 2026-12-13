@@ -61,12 +61,19 @@ export type TimelinePhaseId =
   | "MIND_FORMATION"
   | "MIND_HOLD";
 
+export type TextPlacementMode =
+  | "centeredIntro"
+  | "centeredIdentity"
+  | "portraitSideMinimal"
+  | "mindSideMinimal";
+
 export interface DialogueCue {
   readonly id: string;
   readonly phase: TimelinePhaseId;
   readonly text: string;
   readonly startSec: number;
   readonly endSec: number;
+  readonly placementMode: TextPlacementMode;
   readonly provisional: boolean;
 }
 
