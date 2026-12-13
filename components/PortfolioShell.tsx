@@ -6,6 +6,7 @@ import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
 import { PortfolioAbout } from "./PortfolioAbout";
 import { PortfolioHero } from "./PortfolioHero";
 import { PortfolioNav } from "./PortfolioNav";
+import { PortfolioProjects } from "./PortfolioProjects";
 import { PortfolioTechnologies } from "./PortfolioTechnologies";
 import { SectionFoundation } from "./SectionFoundation";
 
@@ -62,6 +63,11 @@ export function PortfolioShell({
 
           <PortfolioTechnologies
             content={PORTFOLIO_CONTENT.technologyUniverse}
+            reducedMotion={reducedMotion}
+          />
+
+          <PortfolioProjects
+            content={PORTFOLIO_CONTENT.projectExhibition}
             reducedMotion={reducedMotion}
           />
 

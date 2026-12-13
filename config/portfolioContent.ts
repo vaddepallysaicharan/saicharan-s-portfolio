@@ -140,19 +140,56 @@ export interface SkillGroupSummary {
 
 export type ProjectBuildStatus =
   | "prototype"
-  | "prototype-in-progress"
-  | "campus-management-prototype"
-  | "planned-research-build";
+  | "in-development"
+  | "planned-research";
+
+export type ProjectSculptureKind =
+  | "collegiax-campus"
+  | "ai-social-workflow"
+  | "propertyhub-villa"
+  | "renewable-solar-wind"
+  | "gbm-mri-cortex";
+
+export interface ProjectAssetBundle {
+  readonly assetDirectory: string;
+  readonly screenshots?: readonly { readonly src: string; readonly alt: string }[];
+  readonly videos?: readonly { readonly src: string; readonly caption: string }[];
+  readonly diagrams?: readonly { readonly src: string; readonly alt: string }[];
+}
+
+export interface ProjectLinksBundle {
+  readonly repositoryUrl?: string;
+  readonly liveUrl?: string;
+}
 
 export interface ProjectItemRecord {
+  readonly indexLabel: string;
   readonly slug: string;
   readonly title: string;
+  readonly navLabel: string;
+  readonly category: string;
   readonly status: ProjectBuildStatus;
   readonly statusLabel: string;
+  readonly achievement?: string;
+  readonly sculptureKind: ProjectSculptureKind;
+  readonly sculptureCaption: string;
   readonly summary: string;
+  readonly problemAddressed: string;
+  readonly featuresHeading?: string;
+  readonly documentedFeatures: readonly string[];
   readonly documentedTechnologies: readonly string[];
-  readonly note?: string;
-  readonly link?: string;
+  readonly developmentNote?: string;
+  readonly representationNote?: string;
+  readonly assets: ProjectAssetBundle;
+  readonly links?: ProjectLinksBundle;
+}
+
+export interface ProjectExhibitionContent {
+  readonly id: "projects";
+  readonly identifier: string;
+  readonly heading: string;
+  readonly supportingStatement: string;
+  readonly items: readonly ProjectItemRecord[];
 }
 
 export interface EducationEntryRecord {
@@ -204,6 +241,7 @@ export interface PortfolioContentConfig {
   readonly hero: HeroContent;
   readonly about: AboutContent;
   readonly technologyUniverse: TechnologyUniverseContent;
+  readonly projectExhibition: ProjectExhibitionContent;
   readonly navigation: readonly NavigationItem[];
   readonly sectionFoundations: readonly SectionFoundationConfig[];
   readonly skills: readonly SkillGroupSummary[];
@@ -231,6 +269,144 @@ const AI_SOCIAL_OS_RELATION: TechProjectRelation = {
     "An AI-assisted social media workflow prototype that researches topics, supports content generation and uses an approval-based publishing process. Third-party app integrations and connectivity are currently in progress.",
   anchorHref: "#projects",
 };
+
+const VERIFIED_PROJECTS: readonly ProjectItemRecord[] = [
+  {
+    indexLabel: "01",
+    slug: "collegiax",
+    title: "Collegiax",
+    navLabel: "Collegiax",
+    category: "Campus Technology",
+    status: "prototype",
+    statusLabel: "Prototype",
+    achievement: "First Place — Campus Project Expo",
+    sculptureKind: "collegiax-campus",
+    sculptureCaption: "Connected digital campus ecosystem",
+    summary:
+      "A campus-management platform prototype designed to improve student and club-lead workflows, campus communication, and event-related activities.",
+    problemAddressed:
+      "Fragmented communication between student profiles, club leads, campus notices, schedules, and event registrations across college activities.",
+    featuresHeading: "Documented Features",
+    documentedFeatures: [
+      "Student profiles",
+      "Club management",
+      "Event management",
+      "Event registrations",
+      "Campus communication",
+      "Notices and schedules",
+      "Collaboration and campus services",
+    ],
+    documentedTechnologies: [],
+    assets: {
+      assetDirectory: "/projects/collegiax",
+    },
+  },
+  {
+    indexLabel: "02",
+    slug: "ai-social-os",
+    title: "AI Social OS",
+    navLabel: "AI Social OS",
+    category: "Artificial Intelligence / Workflow Automation",
+    status: "in-development",
+    statusLabel: "In Development",
+    sculptureKind: "ai-social-workflow",
+    sculptureCaption: "Research-to-approval AI publishing pipeline",
+    summary:
+      "An AI-assisted social media workflow prototype designed to research topics, prepare content and support an approval-based publishing process.",
+    problemAddressed:
+      "Connecting grounded topic research, content drafting, visual preparation, and explicit human review before content is approved for publishing.",
+    featuresHeading: "Documented Capabilities",
+    documentedFeatures: [
+      "Topic research",
+      "AI-assisted social content generation",
+      "Visual content preparation",
+      "Approval-based publishing workflow",
+    ],
+    documentedTechnologies: ["Gemini API", "Tavily", "Supabase"],
+    developmentNote:
+      "Third-party app integrations and connectivity are currently in progress.",
+    assets: {
+      assetDirectory: "/projects/ai-social-os",
+    },
+  },
+  {
+    indexLabel: "03",
+    slug: "propertyhub",
+    title: "PropertyHub",
+    navLabel: "PropertyHub",
+    category: "Web Development / Property Technology",
+    status: "prototype",
+    statusLabel: "Prototype",
+    sculptureKind: "propertyhub-villa",
+    sculptureCaption: "Architectural residential point-cloud visualization",
+    summary:
+      "A property-listing portal prototype designed to connect property owners and seekers through discovery, filtering, listing management and enquiry workflows.",
+    problemAddressed:
+      "Connecting property seekers and owners cleanly through filtered listing discovery, owner listing management, and structured property enquiry flows.",
+    featuresHeading: "Documented Features",
+    documentedFeatures: [
+      "Property discovery",
+      "Property filtering",
+      "Owner-side listing management",
+      "Property enquiries",
+      "Photo-based property showcase video feature",
+    ],
+    documentedTechnologies: ["Next.js", "TypeScript", "Tailwind CSS", "Turso"],
+    assets: {
+      assetDirectory: "/projects/propertyhub",
+    },
+  },
+  {
+    indexLabel: "04",
+    slug: "renewable-energy-potential-calculator",
+    title: "Renewable Energy Potential Calculator",
+    navLabel: "Renewable Energy Calculator",
+    category: "Sustainability / Practical Computing",
+    status: "prototype",
+    statusLabel: "Prototype",
+    sculptureKind: "renewable-solar-wind",
+    sculptureCaption: "Artistic solar & wind domain installation",
+    summary: "A project designed to calculate renewable-energy potential.",
+    problemAddressed:
+      "Providing a practical software approach to estimating renewable-energy potential.",
+    documentedFeatures: [],
+    documentedTechnologies: [],
+    representationNote:
+      "Visual sculpture represents the renewable-energy domain artistically and does not assert unconfirmed calculation methodologies or energy sources.",
+    assets: {
+      assetDirectory: "/projects/renewable-energy-potential-calculator",
+    },
+  },
+  {
+    indexLabel: "05",
+    slug: "gbm-mri-classification-mini-project",
+    title: "GBM MRI Classification Mini-Project",
+    navLabel: "GBM MRI Classification",
+    category: "Artificial Intelligence / Medical Imaging Research",
+    status: "planned-research",
+    statusLabel: "Planned Research",
+    sculptureKind: "gbm-mri-cortex",
+    sculptureCaption: "Abstract multi-slice cerebral imaging formation",
+    summary:
+      "A planned Python research project exploring multi-parametric MRI feature fusion and molecular-signature correlations, beginning with dataset auditing and baseline development.",
+    problemAddressed:
+      "Planning disciplined dataset auditing and a reproducible baseline to study multi-parametric MRI feature fusion and molecular-signature correlations.",
+    featuresHeading: "Research Direction",
+    documentedFeatures: [
+      "Dataset auditing",
+      "Multi-parametric MRI exploration",
+      "Feature fusion",
+      "Baseline classification development",
+      "Exploration of molecular-signature correlations",
+    ],
+    documentedTechnologies: ["Python"],
+    representationNote:
+      "Planned research build only — no trained model, clinical validation, or research findings exist yet. Abstract visual representation only.",
+    assets: {
+      assetDirectory: "/projects/gbm-mri-classification-mini-project",
+    },
+  },
+];
 
 export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
   personal: {
@@ -680,13 +856,6 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
   },
   sectionFoundations: [
     {
-      id: "projects",
-      indexLabel: "03",
-      title: "Selected Projects",
-      architecturalNote:
-        "Section layout foundation ready for verified prototypes and in-progress builds.",
-    },
-    {
       id: "journey",
       indexLabel: "04",
       title: "My Journey",
@@ -733,51 +902,15 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
       items: ["GitHub", "Antigravity"],
     },
   ],
-  projects: [
-    {
-      slug: "propertyhub",
-      title: "PropertyHub",
-      status: "prototype",
-      statusLabel: "Prototype",
-      summary: PROPERTY_HUB_RELATION.description,
-      documentedTechnologies: ["Next.js", "TypeScript", "Tailwind CSS", "Turso"],
-    },
-    {
-      slug: "ai-social-os",
-      title: "AI Social OS",
-      status: "prototype-in-progress",
-      statusLabel: "Prototype under development",
-      summary: AI_SOCIAL_OS_RELATION.description,
-      documentedTechnologies: ["Gemini API", "Tavily", "Supabase"],
-      note: "Third-party app integrations and connectivity are currently in progress.",
-    },
-    {
-      slug: "collegiax",
-      title: "Collegiax",
-      status: "campus-management-prototype",
-      statusLabel: "Campus-management prototype",
-      summary:
-        "A campus-management prototype focused on student and club workflows, events, notices, schedules, collaboration, and campus services.",
-      documentedTechnologies: [],
-    },
-    {
-      slug: "renewable-energy-potential-calculator",
-      title: "Renewable Energy Potential Calculator",
-      status: "prototype",
-      statusLabel: "Prototype",
-      summary: "A project designed to calculate renewable-energy potential.",
-      documentedTechnologies: [],
-    },
-    {
-      slug: "gbm-mri-classification-mini-project",
-      title: "GBM MRI Classification Mini-Project",
-      status: "planned-research-build",
-      statusLabel: "Planned research build",
-      summary:
-        "A planned Python research build exploring multi-parametric MRI feature fusion and molecular-signature correlations, beginning with dataset auditing and a baseline.",
-      documentedTechnologies: ["Python"],
-    },
-  ],
+  projectExhibition: {
+    id: "projects",
+    identifier: "03 / SELECTED PROJECTS",
+    heading: "From Ideas to Reality.",
+    supportingStatement:
+      "A collection of experiments, ideas and projects that reflect my curiosity and approach to building with technology.",
+    items: VERIFIED_PROJECTS,
+  },
+  projects: VERIFIED_PROJECTS,
   education: [
     {
       institution: "Malla Reddy Vishwavidyapeeth (Technical Campus)",
