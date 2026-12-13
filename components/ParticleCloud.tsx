@@ -19,9 +19,7 @@ export interface ParticleCloudProps {
   voidFormation: ParticleFormation;
   portraitFormation?: ParticleFormation;
   mindFormation?: ParticleFormation;
-  introTimeRef: React.RefObject<number>;
-  introProgressRef: React.RefObject<number>;
-  progressRef: React.RefObject<number>;
+  timelineRef: React.RefObject<number>;
   timeRef: React.RefObject<number>;
   referenceDistance: number;
   reducedMotion: boolean;
@@ -32,20 +30,26 @@ const VERTEX_SHADER = /* glsl */ `
 attribute vec4 aMeta;
 attribute vec3 aVoidPos;
 attribute vec4 aVoidMeta;
+attribute vec3 aShardPivot;
+attribute vec4 aShardMeta;
 attribute vec3 aTargetPos;
 attribute vec4 aTargetMeta;
 
 uniform float uTime;
-uniform float uIntroTime;
-uniform float uIntroProgress;
+uniform float uTimeline;
 uniform float uHasPortrait;
-uniform float uProgress;
 uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
 uniform float uRefDist;
 
 varying float vIntensity;
+
+vec3 rotateAroundAxis(vec3 v, vec3 axis, float angle) {
+  float c = cos(angle);
+  float s = sin(angle);
+  return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
 
 void main() {
   float voidLum = aVoidMeta.x;
@@ -58,70 +62,118 @@ void main() {
   float escape1 = aMeta.z;
   float hierarchy = aMeta.w;
 
+  float shardSeed = aShardMeta.x;
+  float crackProx = aShardMeta.y;
+  float shardDelay = aShardMeta.z;
+
   float lum2 = aTargetMeta.x;
   float size2 = aTargetMeta.y;
   float coreWeight = aTargetMeta.z;
   float arcU = aTargetMeta.w;
 
-  // --- Phase A & B: Infinite Void & Subtle Center Attraction (0s - 5s) ---
+  // =====================================================================
+  // PHASE 01-02 (0.0s - 10.2s): Infinite Void -> Complete Disappearance
+  // Zero portrait silhouette during dialogue lines 1 & 2.
+  // =====================================================================
   vec3 voidDrift = vec3(
-    sin(uTime * 0.23 + seed * 41.7 + aVoidPos.y * 0.7),
-    cos(uTime * 0.19 + seed * 37.3 + aVoidPos.x * 0.6),
-    sin(uTime * 0.17 + seed * 53.1 + aVoidPos.z * 0.5)
-  ) * (0.14 + 0.16 * voidDepth) * uMotionScale;
+    sin(uTime * 0.22 + seed * 41.7 + aVoidPos.y * 0.7),
+    cos(uTime * 0.18 + seed * 37.3 + aVoidPos.x * 0.6),
+    sin(uTime * 0.16 + seed * 53.1 + aVoidPos.z * 0.5)
+  ) * (0.14 + 0.18 * voidDepth) * uMotionScale;
 
-  float attractT = smoothstep(3.0, 5.2, uIntroTime) * (1.0 - smoothstep(5.6, 8.2, uIntroTime));
-  vec3 voidAnimated = (aVoidPos + voidDrift) * (1.0 - 0.14 * attractT);
+  vec3 voidPos = aVoidPos + voidDrift;
+  float voidVis = 1.0 - smoothstep(7.6 + seed * 0.48, 8.95, uTimeline);
 
-  // --- Phase C & D: Curved Organic Convergence (4s - 10.5s) ---
-  // Anatomical hierarchy: silhouette -> hair/jaw -> nose/cheeks -> eyes/brows -> lips -> shoulders -> escaping details
-  float cStart = mix(3.85, 6.55, hierarchy) + (seed - 0.5) * 0.42;
-  float cEnd   = mix(6.65, 10.15, hierarchy) + (seed - 0.5) * 0.36;
-  float rawConvT = smoothstep(cStart, cEnd, uIntroTime);
+  // =====================================================================
+  // PHASE 04-05 (13.8s - 20.4s): Edge Entry from All Sides -> Portrait
+  // Particles originate just outside top, bottom, left, right & 4 corners.
+  // =====================================================================
+  float zone = floor(fract(seed * 13.71) * 8.0);
+  float along = fract(seed * 37.39) * 2.0 - 1.0;
+  float along2 = fract(seed * 91.13);
+  float edgeZ = (fract(seed * 71.97) - 0.5) * 2.8;
+  float over = 1.05 + fract(seed * 53.17) * 0.45;
 
-  // Force full convergence if introProgress reached 1.0 (skip / reduced-motion / completed)
-  float convT = max(rawConvT, smoothstep(0.92, 1.0, uIntroProgress)) * uHasPortrait;
-  float arcBell = sin(convT * 3.14159265);
+  vec3 edgeOrigin;
+  if (zone < 1.0) {
+    edgeOrigin = vec3(along * 2.65, 1.95 * over, edgeZ);
+  } else if (zone < 2.0) {
+    edgeOrigin = vec3(along * 2.65, -1.95 * over, edgeZ);
+  } else if (zone < 3.0) {
+    edgeOrigin = vec3(-2.85 * over, along * 1.85, edgeZ);
+  } else if (zone < 4.0) {
+    edgeOrigin = vec3(2.85 * over, along * 1.85, edgeZ);
+  } else {
+    float sx = (zone < 6.0) ? -1.0 : 1.0;
+    float sy = (mod(zone, 2.0) < 0.5) ? -1.0 : 1.0;
+    edgeOrigin = vec3(sx * (2.65 + abs(along) * 0.95), sy * (1.85 + along2 * 0.75), edgeZ);
+  }
 
-  vec3 toTarget = position - voidAnimated;
-  vec3 axisHint = normalize(vec3(
-    sin(seed * 17.31) * 0.65,
-    cos(seed * 11.93) * 0.72 + 0.45,
-    sin(seed * 29.17) * 0.65
+  float eStart = mix(13.8, 15.25, hierarchy) + (seed - 0.5) * 0.42;
+  float eEnd   = mix(16.6, 20.1, hierarchy) + (seed - 0.5) * 0.35;
+  float entryT = smoothstep(eStart, eEnd, uTimeline) * uHasPortrait;
+  float entryVis = smoothstep(eStart - 0.05, eStart + 0.25, uTimeline) * uHasPortrait;
+
+  vec3 toPortrait = position - edgeOrigin;
+  vec3 curveAxis = normalize(vec3(
+    sin(seed * 17.31) * 0.55,
+    cos(seed * 11.93) * 0.65 + 0.4,
+    sin(seed * 29.17) * 0.55
   ));
-  vec3 curveDir = normalize(cross(normalize(toTarget + vec3(0.0001)), axisHint) + vec3(0.0001));
-  float curveAmp = (0.26 + 0.42 * seed) * length(toTarget) * 0.30;
-  vec3 curvedArc = curveDir * curveAmp * arcBell * (1.0 - convT * 0.35) * uMotionScale;
+  vec3 perpDir = normalize(cross(normalize(toPortrait + vec3(0.0001)), curveAxis) + vec3(0.0001));
+  vec3 entryArc = perpDir * length(toPortrait) * (0.14 + 0.16 * seed) * sin(entryT * 3.14159265) * uMotionScale;
+  vec3 portraitEntryPos = mix(edgeOrigin, position, entryT) + entryArc;
 
-  vec3 portraitPos = mix(voidAnimated, position, convT) + curvedArc;
+  // =====================================================================
+  // PHASE 07 (28.4s - 31.6s): Chiseled 3D Sculptural Portrait Fracture
+  // Particles separate into 28 cohesive Voronoi fragments with subtle tilt.
+  // =====================================================================
+  float fracStart = 28.4 + shardDelay * 1.1;
+  float fracT = smoothstep(fracStart, 31.55, uTimeline);
+  float fracAngle = fracT * (0.16 + 0.26 * shardSeed) * (shardSeed > 0.5 ? 1.0 : -1.0) * uMotionScale;
+  vec3 rotAxis = normalize(vec3(
+    sin(shardSeed * 19.3 + 0.5),
+    cos(shardSeed * 27.1 + 0.3),
+    sin(shardSeed * 41.7)
+  ));
+  vec3 localShardOffset = portraitEntryPos - aShardPivot;
+  vec3 rotatedOffset = rotateAroundAxis(localShardOffset, rotAxis, fracAngle);
+  vec3 sepDir = normalize(aShardPivot - vec3(0.0, 0.04, -0.38) + vec3(0.0, 0.0, 0.0001));
+  vec3 sepPush = sepDir * (0.44 + 0.52 * (1.0 - shardDelay)) * fracT;
+  vec3 fracturedPos = aShardPivot + rotatedOffset + sepPush;
 
-  // --- Scene 1 -> Scene 2 Scroll-Driven Transition (uProgress: 0.0 -> 1.0) ---
-  float radial = clamp(length(position.xy / vec2(1.02, 0.86)), 0.0, 1.0);
-  float hairBoost = smoothstep(0.26, 0.70, position.y) * 0.32;
-  float shoulderBoost = smoothstep(-0.22, -0.74, position.y) * 0.32;
-  float escapeBoost = step(0.05, escape1) * 0.24;
-  float periphOrder = clamp(radial * 0.52 + hairBoost + shoulderBoost + escapeBoost, 0.0, 1.0);
+  // =====================================================================
+  // PHASE 08-09 (31.6s - 38.4s): Fragment Unravel -> Flowing Threads -> Mind
+  // =====================================================================
+  float unravelStart = 31.5 + shardSeed * 0.85;
+  float unravelEnd   = 34.8 + seed * 0.65;
+  float unravelT = smoothstep(unravelStart, unravelEnd, uTimeline);
 
-  float startAt = mix(0.245, 0.15, periphOrder);
-  float resolveEnd = mix(0.85, 0.74, coreWeight);
-  float morphT = smoothstep(startAt, resolveEnd, uProgress);
-  float flowBell = sin(morphT * 3.14159265);
+  float mindStart = mix(34.9, 34.0, coreWeight);
+  float mindEnd   = mix(38.4, 37.2, coreWeight);
+  float mindT = smoothstep(mindStart, mindEnd, uTimeline);
 
-  float streamId = floor(seed * 7.0);
-  float streamAngle = streamId * 0.897 + morphT * 4.2;
-  float swirlPhase = streamAngle + position.y * 1.45;
-  float streamBand = (streamId - 3.0) * 0.12;
-  vec3 flowOffset = vec3(
-    sin(swirlPhase) * 0.58 + cos(streamAngle * 1.5) * 0.18,
-    cos(swirlPhase * 0.9 + aTargetPos.x * 1.4) * 0.38 + 0.08,
-    sin(streamId * 2.1 + morphT * 4.5) * 0.46 + streamBand
-  ) * flowBell * (1.05 - 0.25 * coreWeight);
+  // Flowing 3D neural thread ribbon offset bridging fractured shards into Mind splines
+  float threadBell = sin(smoothstep(31.5, 38.4, uTimeline) * 3.14159265);
+  float streamId = floor(arcU * 18.0);
+  float ribbonAngle = streamId * 0.628 + unravelT * 3.6 + shardSeed * 4.2;
+  vec3 threadOffset = vec3(
+    sin(ribbonAngle + aTargetPos.y * 1.5) * 0.44,
+    cos(ribbonAngle * 0.9 + aTargetPos.x * 1.6) * 0.32 + 0.05,
+    sin(streamId * 1.9 + mindT * 4.0) * 0.38
+  ) * threadBell * (1.0 - 0.25 * coreWeight);
 
-  vec3 pos = mix(portraitPos, aTargetPos, morphT) + flowOffset;
+  vec3 mindFlowPos = mix(fracturedPos, aTargetPos, mindT) + threadOffset;
 
-  // --- Restrained Living Motion (reduced as particles settle onto portrait) ---
-  float settledPortrait = smoothstep(0.75, 1.0, convT) * (1.0 - morphT);
-  float mindState = smoothstep(0.66, 0.88, uProgress);
+  // Select Void vs Portrait-through-Mind trajectory cleanly across the 9.0s-13.8s blackout boundary
+  float postBlackout = step(13.7, uTimeline);
+  vec3 pos = mix(voidPos, mindFlowPos, postBlackout);
+
+  // =====================================================================
+  // Ambient Micro-Motion (settled Portrait & Mind Hold)
+  // =====================================================================
+  float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(28.4, 29.6, uTimeline));
+  float mindState = smoothstep(37.0, 38.6, uTimeline);
   float coreBreath = sin(uTime * 0.55 + pos.y * 1.7 + seed * 6.2831) * 0.0026 * uMotionScale * max(settledPortrait, mindState);
   float escapeDrift = settledPortrait * escape1 * (
     0.012 * sin(uTime * 0.75 + seed * 12.566) +
@@ -139,23 +191,28 @@ void main() {
   float dist = max(0.75, -mvPosition.z);
   float perspectiveScale = uRefDist / dist;
 
-  float targetSize = mix(size1, size2 * 0.84, morphT);
-  float activeSize = mix(voidSize, targetSize, convT);
-  float flowShrink = 1.0 - 0.18 * flowBell;
+  float targetSize = mix(size1, size2 * 0.84, mindT);
+  float activeSize = mix(voidSize, targetSize, postBlackout);
+  float flowShrink = 1.0 - 0.2 * threadBell;
   float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
   gl_PointSize = clamp(basePx * perspectiveScale, 1.0, 9.0);
 
-  // Void particles exist immediately on entry with subtle initial softness
-  float voidFadeIn = 0.76 + 0.24 * smoothstep(0.0, 0.45, max(uIntroTime, uIntroProgress * 12.0));
-  float targetLum = mix(lum1, lum2, morphT);
-  float baseLum = mix(voidLum, targetLum, convT);
+  // =====================================================================
+  // Luminance & Strict Blackout Visibility
+  // =====================================================================
+  float voidFadeIn = 0.78 + 0.22 * smoothstep(0.0, 0.45, uTimeline);
+  float preBlackoutLum = voidLum * voidVis * voidFadeIn;
 
-  float convGlow = arcBell * 0.09 * uMotionScale;
+  float basePortraitLum = lum1 * entryVis;
+  float crackGlow = crackProx * smoothstep(28.4, 29.3, uTimeline) * (1.0 - smoothstep(30.8, 32.4, uTimeline)) * 0.24;
   float signalPulse = mindState * smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.35 + seed * 25.13)) * 0.24 * uMotionScale;
-  float flowSpark = flowBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
-  float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
+  float threadSpark = threadBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
+  float postBlackoutLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;
 
-  vIntensity = clamp((baseLum * shimmer + convGlow + signalPulse + flowSpark) * voidFadeIn, 0.0, 1.0);
+  float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
+  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);
+
+  vIntensity = clamp(finalLum, 0.0, 1.0);
 }
 `;
 
@@ -195,9 +252,7 @@ export function ParticleCloud({
   voidFormation,
   portraitFormation,
   mindFormation,
-  introTimeRef,
-  introProgressRef,
-  progressRef,
+  timelineRef,
   timeRef,
   referenceDistance,
   reducedMotion,
@@ -214,11 +269,15 @@ export function ParticleCloud({
     const geo = new BufferGeometry();
     const portrait = portraitFormation ?? voidFormation;
     const mind = mindFormation ?? portrait;
+    const pivots = portrait.shardPivots ?? voidFormation.positions;
+    const shardMeta = portrait.shardMeta ?? voidFormation.meta;
 
     geo.setAttribute("position", new BufferAttribute(portrait.positions, 3));
     geo.setAttribute("aMeta", new BufferAttribute(portrait.meta, 4));
     geo.setAttribute("aVoidPos", new BufferAttribute(voidFormation.positions, 3));
     geo.setAttribute("aVoidMeta", new BufferAttribute(voidFormation.meta, 4));
+    geo.setAttribute("aShardPivot", new BufferAttribute(pivots, 3));
+    geo.setAttribute("aShardMeta", new BufferAttribute(shardMeta, 4));
     geo.setAttribute("aTargetPos", new BufferAttribute(mind.positions, 3));
     geo.setAttribute("aTargetMeta", new BufferAttribute(mind.meta, 4));
     geo.computeBoundingSphere();
@@ -234,10 +293,8 @@ export function ParticleCloud({
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uIntroTime: { value: 0 },
-      uIntroProgress: { value: 0 },
+      uTimeline: { value: 0 },
       uHasPortrait: { value: portraitFormation ? 1 : 0 },
-      uProgress: { value: 0 },
       uMotionScale: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: gl.getPixelRatio() },
       uPointScale: { value: pointSizeScale },
@@ -251,10 +308,8 @@ export function ParticleCloud({
     const mat = materialRef.current;
     if (!mat) return;
     mat.uniforms.uTime.value = timeRef.current;
-    mat.uniforms.uIntroTime.value = introTimeRef.current;
-    mat.uniforms.uIntroProgress.value = introProgressRef.current;
+    mat.uniforms.uTimeline.value = timelineRef.current;
     mat.uniforms.uHasPortrait.value = portraitFormation ? 1 : 0;
-    mat.uniforms.uProgress.value = progressRef.current;
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
     mat.uniforms.uPixelRatio.value = gl.getPixelRatio();
     mat.uniforms.uPointScale.value = pointSizeScale;

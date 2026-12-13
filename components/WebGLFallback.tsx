@@ -1,44 +1,63 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ParticleFormation, SceneFormationsBundle } from "../lib/formationTypes";
-import { introPhaseAtTime, phaseAtProgress } from "./PortraitScene";
+import {
+  dialogueCueAtTime,
+  INTRO_COMPLETION_SEC,
+  phaseAtTimelineTime,
+  SCROLL_START_SEC,
+  scrollProgressToTimelineTime,
+  TIMELINE_TOTAL_DURATION,
+  timelineTimeToScrollProgress,
+} from "../lib/cinematicTimeline";
+import type {
+  DialogueCue,
+  ParticleFormation,
+  SceneFormationsBundle,
+} from "../lib/formationTypes";
 
 export interface WebGLFallbackProps {
   voidFormation: ParticleFormation;
   bundle: SceneFormationsBundle | null;
   reducedMotion: boolean;
   introCompleted: boolean;
-  introTimeSharedRef: React.RefObject<number>;
-  skipRequestedRef: React.RefObject<boolean>;
+  timelineSharedRef: React.RefObject<number>;
+  scrollActiveRef: React.RefObject<boolean>;
   targetProgressRef: React.RefObject<number>;
+  initialSeekSec: number | null;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
   typographyRef: React.RefObject<HTMLDivElement | null>;
   onIntroComplete: () => void;
+  onActiveCueChange: (cue: DialogueCue | null) => void;
 }
-
-const INTRO_DURATION = 12.0;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
 
+function fract(x: number): number {
+  return x - Math.floor(x);
+}
+
 /**
- * Graceful Canvas2D fallback supporting Void -> Convergence -> Portrait -> Scene 2 Mind,
- * reversible scrubbing, reduced motion, and pure #000000 silver-white aesthetics.
+ * Graceful Canvas2D fallback supporting the complete 13-phase narrative timeline:
+ * Void -> Disappearance -> Blackout -> Identity Reveal -> Edge Entry -> Portrait ->
+ * Sculptural Fracture -> Neural Thread Unravel -> The Mind.
  */
 export function WebGLFallback({
   voidFormation,
   bundle,
   reducedMotion,
   introCompleted,
-  introTimeSharedRef,
-  skipRequestedRef,
+  timelineSharedRef,
+  scrollActiveRef,
   targetProgressRef,
+  initialSeekSec,
   introOverlayRef,
   typographyRef,
   onIntroComplete,
+  onActiveCueChange,
 }: WebGLFallbackProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -50,20 +69,38 @@ export function WebGLFallback({
 
     let rafId = 0;
     let lastNow = performance.now();
-    let introTime =
-      introCompleted || reducedMotion
-        ? INTRO_DURATION
-        : Math.max(0, introTimeSharedRef.current);
-    let doneNotified = introCompleted || reducedMotion;
-    let smoothedProgress = targetProgressRef.current;
-
-    if (reducedMotion && !introCompleted) {
-      onIntroComplete();
-    }
+    let doneNotified = introCompleted;
+    let lastCueId: string | null = null;
+    const playing = initialSeekSec === null;
 
     const renderFrame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
+
+      if (scrollActiveRef.current && timelineSharedRef.current >= SCROLL_START_SEC - 0.5) {
+        const desired = scrollProgressToTimelineTime(targetProgressRef.current);
+        timelineSharedRef.current = reducedMotion
+          ? desired
+          : timelineSharedRef.current + (desired - timelineSharedRef.current) * 0.16;
+      } else if (playing) {
+        const rate = reducedMotion ? 1.8 : 1.0;
+        const nextT = timelineSharedRef.current + dt * rate;
+        timelineSharedRef.current = bundle
+          ? Math.min(TIMELINE_TOTAL_DURATION, nextT)
+          : Math.min(7.3, nextT);
+      }
+
+      const t = timelineSharedRef.current;
+      if (bundle && t >= INTRO_COMPLETION_SEC && !doneNotified) {
+        doneNotified = true;
+        onIntroComplete();
+      }
+
+      const cue = dialogueCueAtTime(t);
+      if ((cue?.id ?? null) !== lastCueId) {
+        lastCueId = cue?.id ?? null;
+        onActiveCueChange(cue);
+      }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       const width = window.innerWidth;
@@ -79,38 +116,18 @@ export function WebGLFallback({
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, targetW, targetH);
 
-      const targetP = targetProgressRef.current;
-      if (!doneNotified) {
-        const fast = skipRequestedRef.current || targetP > 0.035;
-        introTime = bundle
-          ? Math.min(INTRO_DURATION, introTime + dt * (fast ? 18 : 1))
-          : Math.min(2.8, introTime + dt);
-        introTimeSharedRef.current = introTime;
-        if (bundle && introTime >= INTRO_DURATION) {
-          doneNotified = true;
-          onIntroComplete();
-        }
-      }
-
-      smoothedProgress = reducedMotion
-        ? targetP
-        : smoothedProgress + (targetP - smoothedProgress) * 0.16;
-
       if (introOverlayRef.current) {
-        const scrollHide = 1 - smoothstep(0.015, 0.055, smoothedProgress);
-        const dialogueOpacity = doneNotified
-          ? 0
-          : smoothstep(2.9, 3.65, introTime) *
-            (1 - smoothstep(4.95, 6.15, introTime)) *
-            scrollHide;
+        const dialogueOpacity =
+          smoothstep(10.2, 11.0, t) * (1 - smoothstep(12.8, 13.7, t));
+        const blackoutMask =
+          (1 - smoothstep(7.4, 8.2, t)) + smoothstep(13.8, 14.4, t);
         const skipOpacity = doneNotified
           ? 0
-          : smoothstep(0.5, 1.1, introTime) *
-            (1 - smoothstep(10.2, 11.0, introTime)) *
-            scrollHide;
+          : smoothstep(0.6, 1.3, t) *
+            (1 - smoothstep(19.8, 20.4, t)) *
+            Math.min(1, blackoutMask);
         const cueOpacity =
-          smoothstep(10.6, 11.6, introTime) * (1 - smoothstep(0.01, 0.06, smoothedProgress));
-
+          smoothstep(21.2, 22.2, t) * (1 - smoothstep(28.0, 29.0, t));
         introOverlayRef.current.style.setProperty(
           "--intro-text-opacity",
           dialogueOpacity.toFixed(3)
@@ -120,8 +137,8 @@ export function WebGLFallback({
       }
 
       if (typographyRef.current) {
-        const reveal = smoothstep(0.85, 0.96, smoothedProgress);
-        typographyRef.current.style.setProperty("--mind-reveal", reveal.toFixed(3));
+        const mindReveal = smoothstep(38.0, 39.2, t);
+        typographyRef.current.style.setProperty("--mind-reveal", mindReveal.toFixed(3));
       }
 
       const aspect = width / Math.max(1, height);
@@ -143,15 +160,13 @@ export function WebGLFallback({
           ? Math.min((targetW * 0.82) / mWorldW, (targetH * 0.62) / mWorldH)
           : Math.min((targetW * 0.72) / mWorldW, (targetH * 0.76) / mWorldH);
 
-      const morphT = bundle ? smoothstep(0.18, 0.85, smoothedProgress) : 0;
-      const flowBell = Math.sin(morphT * Math.PI);
-      const scale = portraitScale + (mindScale - portraitScale) * morphT;
+      const mindT = bundle ? smoothstep(34.8, 38.4, t) : 0;
+      const scale = portraitScale + (mindScale - portraitScale) * mindT;
+      const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT : 0));
+      const cy = targetH * (0.5 - (aspect < 1 ? 0.07 * mindT : 0.01 * mindT));
 
-      const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * morphT : 0));
-      const cy = targetH * (0.5 - (aspect < 1 ? 0.07 * morphT : 0.01 * morphT));
-
-      if (filaments && smoothedProgress > 0.56) {
-        const filReveal = smoothstep(0.56, 0.86, smoothedProgress);
+      if (filaments && t > 33.4) {
+        const filReveal = smoothstep(33.4, 38.4, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const fStep = Math.max(1, Math.floor(filaments.segmentCount / 1800));
         for (let s = 0; s < filaments.segmentCount; s += fStep) {
@@ -175,75 +190,95 @@ export function WebGLFallback({
         }
       }
 
-      const step = Math.max(1, Math.floor(voidFormation.count / 14000));
-      const tSec = now / 1000;
-      for (let i = 0; i < voidFormation.count; i += step) {
-        const p3 = i * 3;
-        const p4 = i * 4;
+      // Skip particle loop completely during strict blackout & identity reveal (9.0s..13.8s)
+      if (t < 9.0 || t >= 13.75) {
+        const step = Math.max(1, Math.floor(voidFormation.count / 14000));
+        const tSec = now / 1000;
+        const postBlackout = t >= 13.75;
 
-        const vx = voidFormation.positions[p3];
-        const vy = voidFormation.positions[p3 + 1];
-        const vz = voidFormation.positions[p3 + 2];
-        const vLum = voidFormation.meta[p4];
-        const vSize = voidFormation.meta[p4 + 1];
-        const seed = voidFormation.meta[p4 + 3];
+        for (let i = 0; i < voidFormation.count; i += step) {
+          const p3 = i * 3;
+          const p4 = i * 4;
+          const seed = voidFormation.meta[p4 + 3];
 
-        const hierarchy = portrait ? portrait.meta[p4 + 3] : 0.5;
-        const cStart = 3.85 + hierarchy * 2.7 + (seed - 0.5) * 0.42;
-        const cEnd = 6.65 + hierarchy * 3.5 + (seed - 0.5) * 0.36;
-        const convT = portrait
-          ? doneNotified
-            ? 1
-            : smoothstep(cStart, cEnd, introTime)
-          : 0;
+          let px = 0;
+          let py = 0;
+          let pz = 0;
+          let lum = 0;
+          let size = 1;
 
-        const targetX =
-          portrait && mind
-            ? portrait.positions[p3] + (mind.positions[p3] - portrait.positions[p3]) * morphT
-            : vx;
-        const targetY =
-          portrait && mind
-            ? portrait.positions[p3 + 1] +
-              (mind.positions[p3 + 1] - portrait.positions[p3 + 1]) * morphT
-            : vy;
-        const targetZ =
-          portrait && mind
-            ? portrait.positions[p3 + 2] +
-              (mind.positions[p3 + 2] - portrait.positions[p3 + 2]) * morphT
-            : vz;
+          if (!postBlackout) {
+            const voidVis = 1 - smoothstep(7.6 + seed * 0.48, 8.95, t);
+            if (voidVis <= 0.01) continue;
+            const drift = reducedMotion ? 0 : Math.sin(tSec * 0.25 + seed * 30) * 0.12;
+            px = voidFormation.positions[p3] + drift;
+            py = voidFormation.positions[p3 + 1] + drift * 0.7;
+            pz = voidFormation.positions[p3 + 2];
+            lum = voidFormation.meta[p4] * voidVis;
+            size = voidFormation.meta[p4 + 1];
+          } else if (portrait && mind) {
+            const hierarchy = portrait.meta[p4 + 3];
+            const eStart = 13.8 + hierarchy * 2.0 + (seed - 0.5) * 0.45;
+            const eEnd = 16.6 + hierarchy * 3.5 + (seed - 0.5) * 0.35;
+            const entryT = smoothstep(eStart, eEnd, t);
+            const entryVis = smoothstep(eStart - 0.05, eStart + 0.32, t);
+            if (entryVis <= 0.01) continue;
 
-        const drift = reducedMotion ? 0 : Math.sin(tSec * 0.25 + seed * 30) * 0.12;
-        const x =
-          (vx + drift) +
-          (targetX - (vx + drift)) * convT +
-          Math.sin(seed * 20 + morphT * 4) * 0.32 * flowBell;
-        const y =
-          (vy + drift * 0.7) +
-          (targetY - (vy + drift * 0.7)) * convT +
-          Math.cos(seed * 16 + morphT * 3) * 0.24 * flowBell;
-        const z = vz + (targetZ - vz) * convT;
+            const zone = Math.floor(fract(seed * 13.71) * 8);
+            const along = fract(seed * 37.39) * 2 - 1;
+            const ex =
+              zone < 2
+                ? along * 4.2
+                : zone === 2
+                  ? -4.5
+                  : zone === 3
+                    ? 4.5
+                    : (zone < 6 ? -1 : 1) * 4.2;
+            const ey =
+              zone === 0
+                ? 3.0
+                : zone === 1
+                  ? -3.0
+                  : zone < 4
+                    ? along * 2.6
+                    : (zone % 2 === 0 ? -1 : 1) * 2.8;
 
-        const lumTarget =
-          portrait && mind
-            ? portrait.meta[p4] + (mind.meta[p4] - portrait.meta[p4]) * morphT
-            : vLum;
-        const lum = vLum + (lumTarget - vLum) * convT;
-        const sizeTarget =
-          portrait && mind
-            ? portrait.meta[p4 + 1] + (mind.meta[p4 + 1] - portrait.meta[p4 + 1]) * morphT
-            : vSize;
-        const size = vSize + (sizeTarget - vSize) * convT;
+            const baseX = ex + (portrait.positions[p3] - ex) * entryT;
+            const baseY = ey + (portrait.positions[p3 + 1] - ey) * entryT;
+            const baseZ = portrait.positions[p3 + 2] * entryT;
 
-        const depthScale = Math.max(0.35, 1 + z * 0.14);
-        const sx = cx + x * scale * depthScale;
-        const sy = cy - y * scale * depthScale;
+            const shardDelay = portrait.shardMeta ? portrait.shardMeta[p4 + 2] : 0.3;
+            const shardPivotX = portrait.shardPivots ? portrait.shardPivots[p3] : 0;
+            const shardPivotY = portrait.shardPivots ? portrait.shardPivots[p3 + 1] : 0;
+            const fracT = smoothstep(28.4 + shardDelay * 1.1, 31.55, t);
+            const sepLen = Math.hypot(shardPivotX, shardPivotY) + 0.001;
+            const fx = baseX + (shardPivotX / sepLen) * 0.55 * fracT;
+            const fy = baseY + (shardPivotY / sepLen) * 0.55 * fracT;
 
-        const v = Math.round(255 * Math.min(1, lum));
-        if (v < 6) continue;
+            const pMindT = smoothstep(
+              34.9 - (mind.meta[p4 + 2] * 0.9),
+              38.4 - (mind.meta[p4 + 2] * 1.2),
+              t
+            );
+            const threadBell = Math.sin(smoothstep(31.5, 38.4, t) * Math.PI);
+            px = fx + (mind.positions[p3] - fx) * pMindT + Math.sin(seed * 20 + pMindT * 4) * 0.32 * threadBell;
+            py = fy + (mind.positions[p3 + 1] - fy) * pMindT + Math.cos(seed * 16 + pMindT * 3) * 0.24 * threadBell;
+            pz = baseZ + (mind.positions[p3 + 2] - baseZ) * pMindT;
 
-        const r = Math.max(0.85, size * 0.9 * dpr * depthScale);
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(sx - r * 0.5, sy - r * 0.5, r, r);
+            lum = (portrait.meta[p4] * entryVis) + (mind.meta[p4] - portrait.meta[p4]) * pMindT;
+            size = portrait.meta[p4 + 1] + (mind.meta[p4 + 1] - portrait.meta[p4 + 1]) * pMindT;
+          }
+
+          const depthScale = Math.max(0.35, 1 + pz * 0.14);
+          const sx = cx + px * scale * depthScale;
+          const sy = cy - py * scale * depthScale;
+          const v = Math.round(255 * Math.min(1, lum));
+          if (v < 6) continue;
+
+          const r = Math.max(0.85, size * 0.9 * dpr * depthScale);
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(sx - r * 0.5, sy - r * 0.5, r, r);
+        }
       }
 
       window.__BTC_PERF__ = {
@@ -258,20 +293,21 @@ export function WebGLFallback({
         avgFrameMs: 0,
         p95FrameMs: 0,
         framesMeasured: 1,
-        introTime: Number(introTime.toFixed(2)),
-        introProgress: Number((introTime / INTRO_DURATION).toFixed(3)),
-        introPhase: introPhaseAtTime(introTime),
+        timelineSec: Number(t.toFixed(2)),
+        phase: phaseAtTimelineTime(t),
+        activeCueId: cue?.id ?? null,
         introCompleted: doneNotified,
-        scrollProgress: Number(smoothedProgress.toFixed(3)),
-        phase: phaseAtProgress(smoothedProgress),
+        scrollProgress: Number(timelineTimeToScrollProgress(t).toFixed(3)),
         reducedMotion,
       };
 
-      if (
-        !reducedMotion &&
-        (!doneNotified || Math.abs(targetProgressRef.current - smoothedProgress) > 0.002)
-      ) {
+      if (playing && t < TIMELINE_TOTAL_DURATION) {
         rafId = requestAnimationFrame(renderFrame);
+      } else if (scrollActiveRef.current) {
+        const desired = scrollProgressToTimelineTime(targetProgressRef.current);
+        if (Math.abs(desired - timelineSharedRef.current) > 0.02) {
+          rafId = requestAnimationFrame(renderFrame);
+        }
       }
     };
 
@@ -291,13 +327,15 @@ export function WebGLFallback({
     };
   }, [
     bundle,
+    initialSeekSec,
     introCompleted,
     introOverlayRef,
-    introTimeSharedRef,
+    onActiveCueChange,
     onIntroComplete,
     reducedMotion,
-    skipRequestedRef,
+    scrollActiveRef,
     targetProgressRef,
+    timelineSharedRef,
     typographyRef,
     voidFormation,
   ]);

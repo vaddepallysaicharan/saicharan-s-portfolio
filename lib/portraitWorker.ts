@@ -21,6 +21,8 @@ export interface SceneWorkerResponse {
   readonly portraitWorldHeight?: number;
   readonly portraitPositions?: ArrayBuffer;
   readonly portraitMeta?: ArrayBuffer;
+  readonly portraitShardPivots?: ArrayBuffer;
+  readonly portraitShardMeta?: ArrayBuffer;
   readonly mindAspect?: number;
   readonly mindWorldWidth?: number;
   readonly mindWorldHeight?: number;
@@ -69,6 +71,8 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
 
     const portraitPositions = portrait.positions.buffer as ArrayBuffer;
     const portraitMeta = portrait.meta.buffer as ArrayBuffer;
+    const portraitShardPivots = portrait.shardPivots!.buffer as ArrayBuffer;
+    const portraitShardMeta = portrait.shardMeta!.buffer as ArrayBuffer;
     const mindPositions = mind.positions.buffer as ArrayBuffer;
     const mindMeta = mind.meta.buffer as ArrayBuffer;
     const filamentPositions = filaments.positions.buffer as ArrayBuffer;
@@ -83,6 +87,8 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
         portraitWorldHeight: portrait.worldHeight,
         portraitPositions,
         portraitMeta,
+        portraitShardPivots,
+        portraitShardMeta,
         mindAspect: mind.aspect,
         mindWorldWidth: mind.worldWidth,
         mindWorldHeight: mind.worldHeight,
@@ -95,6 +101,8 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
       [
         portraitPositions,
         portraitMeta,
+        portraitShardPivots,
+        portraitShardMeta,
         mindPositions,
         mindMeta,
         filamentPositions,

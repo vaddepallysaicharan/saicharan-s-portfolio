@@ -17,7 +17,7 @@ import type { NeuralFilamentData } from "../lib/formationTypes";
 
 export interface NeuralFilamentsProps {
   filaments: NeuralFilamentData;
-  progressRef: React.RefObject<number>;
+  timelineRef: React.RefObject<number>;
   timeRef: React.RefObject<number>;
   reducedMotion: boolean;
 }
@@ -26,7 +26,7 @@ const VERTEX_SHADER = /* glsl */ `
 attribute vec4 aFilamentMeta;
 
 uniform float uTime;
-uniform float uProgress;
+uniform float uTimeline;
 uniform float uMotionScale;
 
 varying float vAlpha;
@@ -37,19 +37,18 @@ void main() {
   float arcU = aFilamentMeta.z;
   float curveSeed = aFilamentMeta.w;
 
-  // Core trajectories resolve first (0.56->0.76); outer expressive loops follow (0.68->0.86)
-  float startP = mix(0.68, 0.54, coreWeight);
-  float endP = mix(0.87, 0.76, coreWeight);
-  float reveal = smoothstep(startP, endP, uProgress);
+  // Phase 08-09: flowing threads weave in during fragment unravel (32.2s-34.8s)
+  // and resolve fully during Mind formation (34.8s-38.4s).
+  float startT = mix(33.4, 32.2, coreWeight);
+  float endT   = mix(38.0, 36.6, coreWeight);
+  float reveal = smoothstep(startT, endT, uTimeline);
 
-  // Subtle living expansion during convergence
-  vec3 pos = position * mix(1.09 - 0.04 * coreWeight, 1.0, reveal);
+  vec3 pos = position * mix(1.10 - 0.04 * coreWeight, 1.0, reveal);
   float breath = sin(uTime * 0.65 + arcU * 6.2831 + curveSeed * 18.0) * 0.0024 * uMotionScale * reveal;
   pos.y += breath;
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 
-  // Fine dashed thread rhythm + traveling neural signal wave
   float threadMod = 0.58 + 0.42 * sin(arcU * 88.0 + curveSeed * 40.0);
   float signalWave = smoothstep(0.65, 1.0, sin(arcU * 12.566 - uTime * 1.45 + curveSeed * 31.4)) * 0.24 * uMotionScale;
   float baseAlpha = lum * (0.28 + 0.20 * coreWeight);
@@ -77,11 +76,11 @@ void main() {
 `;
 
 /**
- * Single-draw-call GPU neural line-trajectory layer complementing ParticleCloud in Scene 2.
+ * Single-draw-call GPU neural line-trajectory layer revealed during FRAGMENT_UNRAVEL -> MIND_FORMATION.
  */
 export function NeuralFilaments({
   filaments,
-  progressRef,
+  timelineRef,
   timeRef,
   reducedMotion,
 }: NeuralFilamentsProps) {
@@ -109,7 +108,7 @@ export function NeuralFilaments({
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uProgress: { value: 0 },
+      uTimeline: { value: 0 },
       uMotionScale: { value: reducedMotion ? 0 : 1 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +119,7 @@ export function NeuralFilaments({
     const mat = materialRef.current;
     if (!mat) return;
     mat.uniforms.uTime.value = timeRef.current;
-    mat.uniforms.uProgress.value = progressRef.current;
+    mat.uniforms.uTimeline.value = timelineRef.current;
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
   });
 

@@ -4,12 +4,21 @@ import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import { Group } from "three";
+import {
+  dialogueCueAtTime,
+  INTRO_COMPLETION_SEC,
+  phaseAtTimelineTime,
+  SCROLL_START_SEC,
+  scrollProgressToTimelineTime,
+  TIMELINE_TOTAL_DURATION,
+  timelineTimeToScrollProgress,
+} from "../lib/cinematicTimeline";
 import type {
-  IntroPhase,
+  DialogueCue,
   ParticleFormation,
   QualityTier,
-  Scene2Phase,
   SceneFormationsBundle,
+  TimelinePhaseId,
 } from "../lib/formationTypes";
 import { NeuralFilaments } from "./NeuralFilaments";
 import { ParticleCloud } from "./ParticleCloud";
@@ -26,18 +35,27 @@ export interface PerfSnapshot {
   avgFrameMs: number;
   p95FrameMs: number;
   framesMeasured: number;
-  introTime: number;
-  introProgress: number;
-  introPhase: IntroPhase;
+  timelineSec: number;
+  phase: TimelinePhaseId;
+  activeCueId: string | null;
   introCompleted: boolean;
   scrollProgress: number;
-  phase: Scene2Phase;
   reducedMotion: boolean;
+}
+
+export interface TimelineControllerApi {
+  seek: (seconds: number) => void;
+  play: () => void;
+  pause: () => void;
+  skipIntro: () => void;
+  replay: () => void;
+  getState: () => { timelineSec: number; phase: TimelinePhaseId; playing: boolean };
 }
 
 declare global {
   interface Window {
     __BTC_PERF__?: PerfSnapshot;
+    __BTC_TIMELINE__?: TimelineControllerApi;
   }
 }
 
@@ -47,39 +65,24 @@ interface PortraitSceneProps {
   tier: QualityTier;
   reducedMotion: boolean;
   introCompleted: boolean;
-  introTimeSharedRef: React.RefObject<number>;
-  skipRequestedRef: React.RefObject<boolean>;
+  timelineSharedRef: React.RefObject<number>;
+  scrollActiveRef: React.RefObject<boolean>;
   targetProgressRef: React.RefObject<number>;
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+  initialSeekSec: number | null;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
   typographyRef: React.RefObject<HTMLDivElement | null>;
   onIntroComplete: () => void;
+  onActiveCueChange: (cue: DialogueCue | null) => void;
   onWebGLFailure: () => void;
 }
 
 const FOV_DEG = 40;
 const FOV_RAD = (FOV_DEG * Math.PI) / 180;
-const INTRO_DURATION = 12.0;
-const REDUCED_MOTION_INTRO_DURATION = 2.0;
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
-}
-
-export function introPhaseAtTime(seconds: number): IntroPhase {
-  if (seconds < 3.0) return "void";
-  if (seconds < 4.5) return "introduction";
-  if (seconds < 6.5) return "convergence";
-  if (seconds < 10.0) return "formation";
-  return "revealed";
-}
-
-export function phaseAtProgress(p: number): Scene2Phase {
-  if (p < 0.15) return "portrait-hold";
-  if (p < 0.35) return "dissolution";
-  if (p < 0.6) return "signal-flow";
-  if (p < 0.85) return "mind-formation";
-  return "mind-revealed";
 }
 
 function computePortraitCameraDistance(aspect: number, worldHeight: number): number {
@@ -110,12 +113,15 @@ interface SimulationProps {
   tier: QualityTier;
   reducedMotion: boolean;
   introCompleted: boolean;
-  introTimeSharedRef: React.RefObject<number>;
-  skipRequestedRef: React.RefObject<boolean>;
+  timelineSharedRef: React.RefObject<number>;
+  scrollActiveRef: React.RefObject<boolean>;
   targetProgressRef: React.RefObject<number>;
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+  initialSeekSec: number | null;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
   typographyRef: React.RefObject<HTMLDivElement | null>;
   onIntroComplete: () => void;
+  onActiveCueChange: (cue: DialogueCue | null) => void;
   onContextLost: () => void;
   onContextRestored: () => void;
 }
@@ -126,23 +132,25 @@ function CinematicSimulation({
   tier,
   reducedMotion,
   introCompleted,
-  introTimeSharedRef,
-  skipRequestedRef,
+  timelineSharedRef,
+  scrollActiveRef,
   targetProgressRef,
+  audioRef,
+  initialSeekSec,
   introOverlayRef,
   typographyRef,
   onIntroComplete,
+  onActiveCueChange,
   onContextLost,
   onContextRestored,
 }: SimulationProps) {
   const { size, gl, invalidate, setDpr } = useThree();
   const groupRef = useRef<Group>(null);
   const timeRef = useRef(0);
-  const introTimeRef = introTimeSharedRef;
-  const introProgressRef = useRef(0);
-  const rmElapsedRef = useRef(0);
+  const timelineRef = timelineSharedRef;
+  const playingRef = useRef(initialSeekSec === null);
   const completedNotifiedRef = useRef(introCompleted);
-  const progressRef = useRef(0);
+  const lastCueIdRef = useRef<string | null>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
   const frameWindowRef = useRef<number[]>([]);
   const frameCounterRef = useRef(0);
@@ -177,7 +185,112 @@ function CinematicSimulation({
   }, [aspect, portraitCamZ, portraitWorldW, size.width, voidFormation.count]);
 
   useEffect(() => {
-    progressRef.current = targetProgressRef.current;
+    const applyOverlays = (t: number) => {
+      if (introOverlayRef.current) {
+        const dialogueOpacity =
+          smoothstep(10.2, 11.0, t) * (1 - smoothstep(12.8, 13.7, t));
+        const blackoutMask =
+          (1 - smoothstep(7.4, 8.2, t)) + smoothstep(13.8, 14.4, t);
+        const skipOpacity =
+          completedNotifiedRef.current
+            ? 0
+            : smoothstep(0.6, 1.3, t) *
+              (1 - smoothstep(19.8, 20.4, t)) *
+              Math.min(1, blackoutMask);
+        const cueOpacity =
+          smoothstep(21.2, 22.2, t) * (1 - smoothstep(28.0, 29.0, t));
+
+        introOverlayRef.current.style.setProperty(
+          "--intro-text-opacity",
+          dialogueOpacity.toFixed(3)
+        );
+        introOverlayRef.current.style.setProperty(
+          "--skip-opacity",
+          skipOpacity.toFixed(3)
+        );
+        introOverlayRef.current.style.setProperty(
+          "--scroll-cue-opacity",
+          cueOpacity.toFixed(3)
+        );
+      }
+      if (typographyRef.current) {
+        const mindReveal = smoothstep(38.0, 39.2, t);
+        typographyRef.current.style.setProperty("--mind-reveal", mindReveal.toFixed(3));
+      }
+    };
+
+    window.__BTC_TIMELINE__ = {
+      seek: (seconds: number) => {
+        const clamped = Math.max(0, Math.min(TIMELINE_TOTAL_DURATION, seconds));
+        timelineRef.current = clamped;
+        playingRef.current = false;
+        if (audioRef.current && Number.isFinite(audioRef.current.duration)) {
+          audioRef.current.currentTime = Math.min(clamped, audioRef.current.duration);
+        }
+        if (clamped >= INTRO_COMPLETION_SEC && !completedNotifiedRef.current) {
+          completedNotifiedRef.current = true;
+          onIntroComplete();
+        }
+        applyOverlays(clamped);
+        invalidate();
+      },
+      play: () => {
+        playingRef.current = true;
+        audioRef.current?.play().catch(() => {});
+        invalidate();
+      },
+      pause: () => {
+        playingRef.current = false;
+        audioRef.current?.pause();
+        invalidate();
+      },
+      skipIntro: () => {
+        timelineRef.current = SCROLL_START_SEC;
+        scrollActiveRef.current = true;
+        completedNotifiedRef.current = true;
+        onIntroComplete();
+        applyOverlays(SCROLL_START_SEC);
+        invalidate();
+      },
+      replay: () => {
+        timelineRef.current = 0;
+        scrollActiveRef.current = false;
+        completedNotifiedRef.current = false;
+        playingRef.current = true;
+        if (audioRef.current) {
+          audioRef.current.currentTime = 0;
+          audioRef.current.play().catch(() => {});
+        }
+        applyOverlays(0);
+        invalidate();
+      },
+      getState: () => ({
+        timelineSec: Number(timelineRef.current.toFixed(3)),
+        phase: phaseAtTimelineTime(timelineRef.current),
+        playing: playingRef.current,
+      }),
+    };
+
+    if (initialSeekSec !== null) {
+      applyOverlays(timelineRef.current);
+      invalidate();
+    }
+
+    return () => {
+      delete window.__BTC_TIMELINE__;
+    };
+  }, [
+    audioRef,
+    initialSeekSec,
+    introOverlayRef,
+    invalidate,
+    onIntroComplete,
+    scrollActiveRef,
+    timelineRef,
+    typographyRef,
+  ]);
+
+  useEffect(() => {
     const canvas = gl.domElement;
     const handleLost = (e: Event) => {
       e.preventDefault();
@@ -193,62 +306,9 @@ function CinematicSimulation({
       canvas.removeEventListener("webglcontextlost", handleLost);
       canvas.removeEventListener("webglcontextrestored", handleRestored);
     };
-  }, [gl, onContextLost, onContextRestored, targetProgressRef]);
+  }, [gl, onContextLost, onContextRestored]);
 
   useEffect(() => {
-    if (reducedMotion && introCompleted) {
-      introTimeRef.current = INTRO_DURATION;
-      introProgressRef.current = 1;
-
-      const syncStaticPose = () => {
-        const p = targetProgressRef.current;
-        progressRef.current = p;
-        const mindBlend = smoothstep(0.25, 0.85, p);
-        if (groupRef.current) {
-          groupRef.current.rotation.set(0, 0, 0);
-          groupRef.current.position.y = (aspect < 1 ? 0.2 : 0.03) * mindBlend;
-          groupRef.current.position.x = (aspect >= 1 ? 0.08 : 0) * mindBlend;
-        }
-        if (introOverlayRef.current) {
-          introOverlayRef.current.style.setProperty("--intro-text-opacity", "0");
-          introOverlayRef.current.style.setProperty("--skip-opacity", "0");
-          introOverlayRef.current.style.setProperty(
-            "--scroll-cue-opacity",
-            (1 - smoothstep(0.01, 0.05, p)).toFixed(3)
-          );
-        }
-        if (typographyRef.current) {
-          const reveal = smoothstep(0.85, 0.95, p);
-          typographyRef.current.style.setProperty("--mind-reveal", reveal.toFixed(3));
-        }
-        invalidate();
-        window.__BTC_PERF__ = {
-          backend: gl.capabilities.isWebGL2 ? "webgl2" : "webgl",
-          tier: tier.name,
-          particleCount: voidFormation.count,
-          filamentSegments: bundle?.filaments.segmentCount ?? 0,
-          drawCalls: bundle ? 2 : 1,
-          dpr: gl.getPixelRatio(),
-          viewport: { width: size.width, height: size.height },
-          fps: 0,
-          avgFrameMs: 0,
-          p95FrameMs: 0,
-          framesMeasured: 1,
-          introTime: INTRO_DURATION,
-          introProgress: 1,
-          introPhase: "revealed",
-          introCompleted: true,
-          scrollProgress: Number(p.toFixed(3)),
-          phase: phaseAtProgress(p),
-          reducedMotion: true,
-        };
-      };
-
-      syncStaticPose();
-      window.addEventListener("scroll", syncStaticPose, { passive: true });
-      return () => window.removeEventListener("scroll", syncStaticPose);
-    }
-
     const onPointerMove = (e: PointerEvent) => {
       const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
@@ -256,154 +316,108 @@ function CinematicSimulation({
       pointerRef.current.y = Math.max(-1, Math.min(1, ny));
     };
 
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onPointerMove);
-  }, [
-    aspect,
-    bundle,
-    gl,
-    introCompleted,
-    introOverlayRef,
-    introTimeRef,
-    invalidate,
-    reducedMotion,
-    size.height,
-    size.width,
-    targetProgressRef,
-    tier.name,
-    typographyRef,
-    voidFormation.count,
-  ]);
+    if (!reducedMotion) {
+      window.addEventListener("pointermove", onPointerMove, { passive: true });
+    }
+    const onScrollInvalidate = () => {
+      if (reducedMotion) invalidate();
+    };
+    window.addEventListener("scroll", onScrollInvalidate, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("scroll", onScrollInvalidate);
+    };
+  }, [invalidate, reducedMotion]);
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, Math.max(0.001, delta));
     const dtMs = delta * 1000;
-    const targetP = targetProgressRef.current;
 
-    // Gentle reduced-motion intro (short text reveal -> direct settled portrait)
-    if (reducedMotion) {
-      if (!completedNotifiedRef.current) {
-        rmElapsedRef.current += dt;
-        const shouldFinish =
-          Boolean(bundle) &&
-          (rmElapsedRef.current >= REDUCED_MOTION_INTRO_DURATION ||
-            skipRequestedRef.current ||
-            targetP > 0.035);
+    if (!reducedMotion) {
+      timeRef.current += dt;
+    }
 
-        if (shouldFinish) {
-          introTimeRef.current = INTRO_DURATION;
-          introProgressRef.current = 1;
-          completedNotifiedRef.current = true;
-          onIntroComplete();
-        } else {
-          const rmT = rmElapsedRef.current;
-          // Short, gentle cross-fade directly into static portrait without prolonged floating
-          introTimeRef.current = bundle ? (rmT >= 0.85 ? 11.2 : 0.2) : 0.2;
-          introProgressRef.current = bundle ? smoothstep(0.85, 1.85, rmT) : 0;
+    // 1. Authoritative Timeline Advancement (Audio-locked or Internal Clock or Post-Intro Scroll)
+    const audioEl = audioRef.current;
+    const audioPlaying = Boolean(audioEl && !audioEl.paused && !audioEl.ended);
 
-          if (introOverlayRef.current) {
-            const textOp =
-              smoothstep(0.05, 0.35, rmT) * (1 - smoothstep(1.35, 1.85, rmT));
-            introOverlayRef.current.style.setProperty(
-              "--intro-text-opacity",
-              textOp.toFixed(3)
-            );
-            introOverlayRef.current.style.setProperty("--skip-opacity", "1");
-            introOverlayRef.current.style.setProperty("--scroll-cue-opacity", "0");
-          }
-
-          window.__BTC_PERF__ = {
-            backend: gl.capabilities.isWebGL2 ? "webgl2" : "webgl",
-            tier: tier.name,
-            particleCount: voidFormation.count,
-            filamentSegments: bundle?.filaments.segmentCount ?? 0,
-            drawCalls: bundle ? 2 : 1,
-            dpr: gl.getPixelRatio(),
-            viewport: { width: size.width, height: size.height },
-            fps: 0,
-            avgFrameMs: 0,
-            p95FrameMs: 0,
-            framesMeasured: 1,
-            introTime: Number(rmT.toFixed(2)),
-            introProgress: Number(introProgressRef.current.toFixed(3)),
-            introPhase: rmT < 0.85 ? "introduction" : "formation",
-            introCompleted: false,
-            scrollProgress: Number(targetP.toFixed(3)),
-            phase: phaseAtProgress(targetP),
-            reducedMotion: true,
-          };
+    if (scrollActiveRef.current && timelineRef.current >= INTRO_COMPLETION_SEC) {
+      const desired = scrollProgressToTimelineTime(targetProgressRef.current);
+      if (reducedMotion) {
+        timelineRef.current = desired;
+      } else {
+        timelineRef.current +=
+          (desired - timelineRef.current) * Math.min(1, dt * 8.0);
+        if (Math.abs(desired - timelineRef.current) < 0.004) {
+          timelineRef.current = desired;
         }
       }
-
-      const p = targetP;
-      progressRef.current = p;
-      const mindBlend = smoothstep(0.25, 0.85, p);
-      state.camera.position.z =
-        portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend;
-      return;
-    }
-
-    // Standard full-motion coordinated timeline
-    timeRef.current += dt;
-
-    if (!completedNotifiedRef.current) {
-      const fastComplete = skipRequestedRef.current || targetP > 0.035;
-      const rate = fastComplete ? 18.0 : 1.0;
-      const nextIntro = introTimeRef.current + dt * rate;
-
-      // Never advance into convergence until worker formation targets are ready
-      if (!bundle) {
-        introTimeRef.current = Math.min(2.8, nextIntro);
+      timelineRef.current = Math.max(SCROLL_START_SEC, timelineRef.current);
+    } else if (playingRef.current) {
+      if (audioPlaying && audioEl) {
+        timelineRef.current = Math.min(TIMELINE_TOTAL_DURATION, audioEl.currentTime);
       } else {
-        introTimeRef.current = Math.min(INTRO_DURATION, nextIntro);
+        const rate = reducedMotion ? 1.8 : 1.0;
+        const nextT = timelineRef.current + dt * rate;
+        // Never proceed into blackout/entry until portrait & mind worker buffers are loaded
+        timelineRef.current = bundle
+          ? Math.min(TIMELINE_TOTAL_DURATION, nextT)
+          : Math.min(7.3, nextT);
       }
-
-      introProgressRef.current = Math.min(1, introTimeRef.current / INTRO_DURATION);
-
-      if (bundle && introTimeRef.current >= INTRO_DURATION) {
-        introProgressRef.current = 1;
-        completedNotifiedRef.current = true;
-        onIntroComplete();
-      }
-    } else {
-      introTimeRef.current = INTRO_DURATION;
-      introProgressRef.current = 1;
     }
 
-    // Smoothly scrub Scene 1 <-> Scene 2 scroll progress (never resets intro!)
-    progressRef.current += (targetP - progressRef.current) * Math.min(1, dt * 8.5);
-    if (Math.abs(targetP - progressRef.current) < 0.0004) {
-      progressRef.current = targetP;
+    const t = timelineRef.current;
+
+    if (bundle && t >= INTRO_COMPLETION_SEC && !completedNotifiedRef.current) {
+      completedNotifiedRef.current = true;
+      onIntroComplete();
     }
 
-    const p = progressRef.current;
-    const introT = introTimeRef.current;
-    const mindBlend = smoothstep(0.25, 0.85, p);
-    const flowPullback = Math.sin(smoothstep(0.16, 0.82, p) * Math.PI) * 0.58;
-    const voidGlide = (1 - smoothstep(1.5, 10.6, introT)) * 0.55;
+    // Notify accessible screen-reader narration cue on cue change only
+    const activeCue = dialogueCueAtTime(t);
+    const activeCueId = activeCue?.id ?? null;
+    if (activeCueId !== lastCueIdRef.current) {
+      lastCueIdRef.current = activeCueId;
+      onActiveCueChange(activeCue);
+    }
 
-    state.camera.position.z =
-      portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend + flowPullback + voidGlide;
+    // 2. Camera Choreography across all 13 phases
+    const voidToBlackout = smoothstep(0.0, 8.8, t);
+    const voidGlide = (1 - smoothstep(13.8, 20.2, t)) * (0.65 - 0.30 * voidToBlackout);
+    const fracturePullback =
+      Math.sin(smoothstep(28.4, 38.4, t) * Math.PI) * 0.58;
+    const mindBlend = smoothstep(32.0, 38.4, t);
+    const baseCamZ =
+      portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend + fracturePullback + voidGlide;
+
+    state.camera.position.z = baseCamZ;
 
     if (groupRef.current) {
-      const settleWeight = smoothstep(5.5, 10.8, introT);
-      const voidDriftYaw = Math.sin(timeRef.current * 0.16) * 0.035 * (1 - settleWeight);
-      const flowArc = Math.sin(smoothstep(0.2, 0.82, p) * Math.PI) * 0.09;
-      const ambientYaw =
-        Math.sin(timeRef.current * 0.32) * (0.042 + 0.025 * mindBlend) * settleWeight;
-      const ambientPitch = Math.cos(timeRef.current * 0.24) * 0.016 * settleWeight;
-      const targetYaw =
-        voidDriftYaw +
-        ambientYaw +
-        flowArc +
-        pointerRef.current.x * (0.03 + 0.032 * settleWeight);
-      const targetPitch =
-        ambientPitch + pointerRef.current.y * (0.014 + 0.014 * settleWeight);
+      if (reducedMotion || (t >= 8.8 && t <= 13.8)) {
+        // Stable composition during blackout and identity reveal (and reduced motion)
+        groupRef.current.rotation.set(0, 0, 0);
+      } else {
+        const inVoid = 1 - smoothstep(7.2, 8.8, t);
+        const inPortrait = smoothstep(16.0, 20.4, t);
+        const settleWeight = Math.max(inVoid * 0.45, inPortrait);
+        const voidDriftYaw = Math.sin(timeRef.current * 0.16) * 0.032 * inVoid;
+        const mindArc = Math.sin(smoothstep(29.0, 38.2, t) * Math.PI) * 0.085;
+        const ambientYaw =
+          Math.sin(timeRef.current * 0.30) * (0.036 + 0.024 * mindBlend) * inPortrait;
+        const ambientPitch = Math.cos(timeRef.current * 0.22) * 0.015 * inPortrait;
+        const targetYaw =
+          voidDriftYaw +
+          ambientYaw +
+          mindArc +
+          pointerRef.current.x * 0.055 * settleWeight;
+        const targetPitch =
+          ambientPitch + pointerRef.current.y * 0.025 * settleWeight;
 
-      groupRef.current.rotation.y +=
-        (targetYaw - groupRef.current.rotation.y) * Math.min(1, dt * 3.5);
-      groupRef.current.rotation.x +=
-        (targetPitch - groupRef.current.rotation.x) * Math.min(1, dt * 3.5);
+        groupRef.current.rotation.y +=
+          (targetYaw - groupRef.current.rotation.y) * Math.min(1, dt * 3.5);
+        groupRef.current.rotation.x +=
+          (targetPitch - groupRef.current.rotation.x) * Math.min(1, dt * 3.5);
+      }
 
       const targetOffsetY = (aspect < 1 ? 0.2 : 0.03) * mindBlend;
       const targetOffsetX = (aspect >= 1 ? 0.08 : 0) * mindBlend;
@@ -413,21 +427,20 @@ function CinematicSimulation({
         (targetOffsetX - groupRef.current.position.x) * Math.min(1, dt * 6);
     }
 
-    // Drive intro dialogue ("I am Saicharan."), Skip button, and Scroll Cue cleanly outside React
+    // 3. Drive Decoupled Typography Overlays via CSS Custom Properties
     if (introOverlayRef.current) {
-      const scrollHide = 1 - smoothstep(0.015, 0.055, p);
-      const dialogueOpacity = completedNotifiedRef.current
-        ? 0
-        : smoothstep(2.9, 3.65, introT) *
-          (1 - smoothstep(4.95, 6.15, introT)) *
-          scrollHide;
-      const skipOpacity = completedNotifiedRef.current
-        ? 0
-        : smoothstep(0.5, 1.1, introT) *
-          (1 - smoothstep(10.2, 11.0, introT)) *
-          scrollHide;
+      const dialogueOpacity =
+        smoothstep(10.2, 11.0, t) * (1 - smoothstep(12.8, 13.7, t));
+      const blackoutMask =
+        (1 - smoothstep(7.4, 8.2, t)) + smoothstep(13.8, 14.4, t);
+      const skipOpacity =
+        completedNotifiedRef.current
+          ? 0
+          : smoothstep(0.6, 1.3, t) *
+            (1 - smoothstep(19.8, 20.4, t)) *
+            Math.min(1, blackoutMask);
       const cueOpacity =
-        smoothstep(10.6, 11.6, introT) * (1 - smoothstep(0.01, 0.06, p));
+        smoothstep(21.2, 22.2, t) * (1 - smoothstep(28.0, 29.0, t));
 
       introOverlayRef.current.style.setProperty(
         "--intro-text-opacity",
@@ -444,17 +457,17 @@ function CinematicSimulation({
     }
 
     if (typographyRef.current) {
-      const reveal = smoothstep(0.85, 0.96, p);
-      typographyRef.current.style.setProperty("--mind-reveal", reveal.toFixed(3));
+      const mindReveal = smoothstep(38.0, 39.2, t);
+      typographyRef.current.style.setProperty("--mind-reveal", mindReveal.toFixed(3));
     }
 
-    // Frame timing telemetry & adaptive DPR guard
+    // 4. Real Frame Performance Telemetry & Adaptive DPR Guard
     const samples = frameWindowRef.current;
     samples.push(dtMs);
     if (samples.length > 90) samples.shift();
 
     frameCounterRef.current += 1;
-    if (frameCounterRef.current % 10 === 0 || frameCounterRef.current === 2) {
+    if (frameCounterRef.current % 10 === 0 || frameCounterRef.current === 2 || initialSeekSec !== null) {
       const sorted = [...samples].sort((a, b) => a - b);
       const avg = samples.reduce((acc, v) => acc + v, 0) / samples.length;
       const p95 =
@@ -478,17 +491,16 @@ function CinematicSimulation({
         drawCalls: gl.info.render.calls,
         dpr: gl.getPixelRatio(),
         viewport: { width: size.width, height: size.height },
-        fps: avg > 0 ? Number((1000 / avg).toFixed(1)) : 0,
-        avgFrameMs: Number(avg.toFixed(2)),
-        p95FrameMs: Number(p95.toFixed(2)),
+        fps: reducedMotion ? 0 : avg > 0 ? Number((1000 / avg).toFixed(1)) : 0,
+        avgFrameMs: reducedMotion ? 0 : Number(avg.toFixed(2)),
+        p95FrameMs: reducedMotion ? 0 : Number(p95.toFixed(2)),
         framesMeasured: frameCounterRef.current,
-        introTime: Number(introT.toFixed(2)),
-        introProgress: Number(introProgressRef.current.toFixed(3)),
-        introPhase: introPhaseAtTime(introT),
+        timelineSec: Number(t.toFixed(2)),
+        phase: phaseAtTimelineTime(t),
+        activeCueId,
         introCompleted: completedNotifiedRef.current,
-        scrollProgress: Number(p.toFixed(3)),
-        phase: phaseAtProgress(p),
-        reducedMotion: false,
+        scrollProgress: Number(timelineTimeToScrollProgress(t).toFixed(3)),
+        reducedMotion,
       };
     }
   });
@@ -501,16 +513,14 @@ function CinematicSimulation({
         fov={FOV_DEG}
         near={0.1}
         far={40}
-        position={[0, 0.02, portraitCamZ + 0.55]}
+        position={[0, 0.02, portraitCamZ + 0.65]}
       />
       <group ref={groupRef}>
         <ParticleCloud
           voidFormation={voidFormation}
           portraitFormation={bundle?.portrait}
           mindFormation={bundle?.mind}
-          introTimeRef={introTimeRef}
-          introProgressRef={introProgressRef}
-          progressRef={progressRef}
+          timelineRef={timelineRef}
           timeRef={timeRef}
           referenceDistance={portraitCamZ}
           reducedMotion={reducedMotion}
@@ -519,7 +529,7 @@ function CinematicSimulation({
         {bundle && (
           <NeuralFilaments
             filaments={bundle.filaments}
-            progressRef={progressRef}
+            timelineRef={timelineRef}
             timeRef={timeRef}
             reducedMotion={reducedMotion}
           />
@@ -551,12 +561,15 @@ export function PortraitScene({
   tier,
   reducedMotion,
   introCompleted,
-  introTimeSharedRef,
-  skipRequestedRef,
+  timelineSharedRef,
+  scrollActiveRef,
   targetProgressRef,
+  audioRef,
+  initialSeekSec,
   introOverlayRef,
   typographyRef,
   onIntroComplete,
+  onActiveCueChange,
   onWebGLFailure,
 }: PortraitSceneProps) {
   const [contextLost, setContextLost] = useState(false);
@@ -566,7 +579,11 @@ export function PortraitScene({
       {!contextLost && (
         <Canvas
           className="stage-canvas"
-          frameloop={reducedMotion && introCompleted ? "demand" : "always"}
+          frameloop={
+            reducedMotion && (initialSeekSec !== null || introCompleted)
+              ? "demand"
+              : "always"
+          }
           dpr={[1, tier.maxDpr]}
           gl={{
             alpha: false,
@@ -582,12 +599,15 @@ export function PortraitScene({
             tier={tier}
             reducedMotion={reducedMotion}
             introCompleted={introCompleted}
-            introTimeSharedRef={introTimeSharedRef}
-            skipRequestedRef={skipRequestedRef}
+            timelineSharedRef={timelineSharedRef}
+            scrollActiveRef={scrollActiveRef}
             targetProgressRef={targetProgressRef}
+            audioRef={audioRef}
+            initialSeekSec={initialSeekSec}
             introOverlayRef={introOverlayRef}
             typographyRef={typographyRef}
             onIntroComplete={onIntroComplete}
+            onActiveCueChange={onActiveCueChange}
             onContextLost={() => {
               setContextLost(true);
               onWebGLFailure();

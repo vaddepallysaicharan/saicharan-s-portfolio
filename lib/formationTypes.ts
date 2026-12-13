@@ -1,5 +1,6 @@
 /**
- * Shared contracts for deterministic 3D particle formations and neural filament paths.
+ * Shared contracts for deterministic 3D particle formations, sculptural fracture shards,
+ * and neural filament paths.
  */
 export interface ParticleFormation {
   readonly id: string;
@@ -16,6 +17,13 @@ export interface ParticleFormation {
    * - Mind:     [luminance, sizeScale, coreWeight, arcU]
    */
   readonly meta: Float32Array;
+  /**
+   * Optional sculptural Voronoi shard data (Portrait only, length = count * 3 & count * 4):
+   * - shardPivots: [pivotX, pivotY, pivotZ] per particle
+   * - shardMeta:   [shardSeed, crackProximity, shardDelay, 0]
+   */
+  readonly shardPivots?: Float32Array;
+  readonly shardMeta?: Float32Array;
 }
 
 export interface NeuralFilamentData {
@@ -25,7 +33,7 @@ export interface NeuralFilamentData {
   /**
    * Per-vertex filament metadata (length = segmentCount * 2 * 4):
    * [0] luminance (0..1 silver-white intensity)
-   * [1] coreWeight (0..1; higher resolves earlier in Phase D)
+   * [1] coreWeight (0..1; higher resolves earlier in Mind formation)
    * [2] arcU (0..1 normalized position along parent spline)
    * [3] curveSeed (0..1 deterministic curve identifier)
    */
@@ -38,19 +46,29 @@ export interface SceneFormationsBundle {
   readonly filaments: NeuralFilamentData;
 }
 
-export type IntroPhase =
-  | "void"
-  | "introduction"
-  | "convergence"
-  | "formation"
-  | "revealed";
+export type TimelinePhaseId =
+  | "VOID_PARTICLES"
+  | "INTRO_DIALOGUE"
+  | "PARTICLE_DISAPPEARANCE"
+  | "BLACKOUT"
+  | "IDENTITY_REVEAL"
+  | "IDENTITY_FADE_OUT"
+  | "EDGE_PARTICLE_ENTRY"
+  | "PORTRAIT_FORMATION"
+  | "PORTRAIT_HOLD"
+  | "PORTRAIT_FRACTURE"
+  | "FRAGMENT_UNRAVEL"
+  | "MIND_FORMATION"
+  | "MIND_HOLD";
 
-export type Scene2Phase =
-  | "portrait-hold"
-  | "dissolution"
-  | "signal-flow"
-  | "mind-formation"
-  | "mind-revealed";
+export interface DialogueCue {
+  readonly id: string;
+  readonly phase: TimelinePhaseId;
+  readonly text: string;
+  readonly startSec: number;
+  readonly endSec: number;
+  readonly provisional: boolean;
+}
 
 export type QualityTierName = "mobile" | "desktop-standard" | "desktop-high";
 

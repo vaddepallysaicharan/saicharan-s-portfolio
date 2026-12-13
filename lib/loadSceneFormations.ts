@@ -130,6 +130,8 @@ export async function loadSceneFormations(
           !msg.count ||
           !msg.portraitPositions ||
           !msg.portraitMeta ||
+          !msg.portraitShardPivots ||
+          !msg.portraitShardMeta ||
           !msg.mindPositions ||
           !msg.mindMeta ||
           !msg.filamentPositions ||
@@ -149,6 +151,8 @@ export async function loadSceneFormations(
             worldHeight: msg.portraitWorldHeight ?? 3.2 / (width / height),
             positions: new Float32Array(msg.portraitPositions),
             meta: new Float32Array(msg.portraitMeta),
+            shardPivots: new Float32Array(msg.portraitShardPivots),
+            shardMeta: new Float32Array(msg.portraitShardMeta),
           },
           mind: {
             id: "the-mind",

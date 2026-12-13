@@ -1,57 +1,56 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import type { DialogueCue } from "../lib/formationTypes";
 
 export interface IntroOverlayProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
   introCompleted: boolean;
   narrationSrc?: string;
+  audioRef: React.RefObject<HTMLAudioElement | null>;
+  audioNeedsGesture: boolean;
+  activeCue: DialogueCue | null;
+  onStartAudio: () => void;
   onSkip: () => void;
 }
 
 /**
- * Decoupled HTML layer for Task 03.1 opening dialogue ("I am Saicharan."),
- * discreet Skip Intro action, and subtle post-formation scroll cue.
- * Opacity values are driven via CSS custom properties from the single R3F loop.
+ * Decoupled HTML layer for Phase 03 ("I am Saicharan"), discreet Skip Intro,
+ * optional browser-autoplay audio entry, and screen-reader narration cue announcements.
  */
 export function IntroOverlay({
   containerRef,
   introCompleted,
   narrationSrc,
+  audioRef,
+  audioNeedsGesture,
+  activeCue,
+  onStartAudio,
   onSkip,
 }: IntroOverlayProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  useEffect(() => {
-    if (!narrationSrc) return;
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const tryPlayOnGesture = () => {
-      if (audio.paused) {
-        audio.play().catch(() => {
-          // Respect browser autoplay restrictions silently.
-        });
-      }
-    };
-
-    window.addEventListener("pointerdown", tryPlayOnGesture, { once: true, passive: true });
-    window.addEventListener("keydown", tryPlayOnGesture, { once: true });
-    return () => {
-      window.removeEventListener("pointerdown", tryPlayOnGesture);
-      window.removeEventListener("keydown", tryPlayOnGesture);
-    };
-  }, [narrationSrc]);
-
   return (
     <div ref={containerRef} className="intro-overlay-layer">
       {narrationSrc && (
-        <audio ref={audioRef} src={narrationSrc} preload="metadata" aria-hidden="true" />
+        <audio ref={audioRef} src={narrationSrc} preload="auto" aria-hidden="true" />
       )}
 
-      <p className="intro-dialogue" aria-live="polite">
-        I am Saicharan.
+      {/* Exact Phase 03 identity typography on pure #000000 blackout */}
+      <h1 className="intro-dialogue">I am Saicharan</h1>
+
+      {/* Screen-reader-only live narration cue sync (no visible captions during dialogue) */}
+      <p className="sr-only" aria-live="polite">
+        {activeCue ? activeCue.text : ""}
       </p>
+
+      {narrationSrc && audioNeedsGesture && !introCompleted && (
+        <button
+          type="button"
+          className="audio-entry-btn"
+          onClick={onStartAudio}
+          aria-label="Enable narration audio"
+        >
+          ENABLE VOICEOVER
+        </button>
+      )}
 
       {!introCompleted && (
         <button

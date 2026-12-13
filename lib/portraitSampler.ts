@@ -196,13 +196,51 @@ export function samplePortraitPixels(
 
   const positions = new Float32Array(targetCount * 3);
   const meta = new Float32Array(targetCount * 4);
+  const shardPivots = new Float32Array(targetCount * 3);
+  const shardMeta = new Float32Array(targetCount * 4);
+
+  // 28 deterministic anatomical Voronoi seeds for chiseled 3D sculptural fracture
+  const SHARD_SEEDS: readonly [number, number, number, number][] = [
+    [-0.36, 0.56, 0.08, 0.12],
+    [0.0, 0.64, 0.14, 0.24],
+    [0.38, 0.54, 0.08, 0.36],
+    [-0.48, 0.32, 0.04, 0.48],
+    [0.48, 0.30, 0.04, 0.60],
+    [-0.22, 0.38, 0.18, 0.72],
+    [0.22, 0.38, 0.18, 0.84],
+    [-0.18, 0.22, 0.24, 0.15],
+    [0.18, 0.22, 0.24, 0.29],
+    [-0.26, 0.10, 0.22, 0.43],
+    [0.26, 0.10, 0.22, 0.57],
+    [0.0, 0.12, 0.29, 0.71],
+    [-0.22, -0.04, 0.23, 0.85],
+    [0.22, -0.04, 0.23, 0.19],
+    [0.0, -0.10, 0.27, 0.33],
+    [-0.34, -0.16, 0.14, 0.47],
+    [0.34, -0.16, 0.14, 0.61],
+    [0.0, -0.26, 0.22, 0.75],
+    [-0.18, -0.32, 0.14, 0.89],
+    [0.18, -0.32, 0.14, 0.22],
+    [0.0, -0.46, 0.12, 0.38],
+    [-0.28, -0.48, 0.08, 0.52],
+    [0.28, -0.48, 0.08, 0.66],
+    [-0.56, -0.60, 0.02, 0.79],
+    [0.56, -0.60, 0.02, 0.93],
+    [-0.98, -0.74, -0.06, 0.41],
+    [0.98, -0.74, -0.06, 0.55],
+    [0.0, -0.72, 0.04, 0.68],
+  ];
+
   for (let i = 0; i < targetCount; i++) {
     const src = order[i];
     const s3 = src * 3;
     const d3 = i * 3;
-    positions[d3] = rawPos[s3];
-    positions[d3 + 1] = rawPos[s3 + 1];
-    positions[d3 + 2] = rawPos[s3 + 2];
+    const px = rawPos[s3];
+    const py = rawPos[s3 + 1];
+    const pz = rawPos[s3 + 2];
+    positions[d3] = px;
+    positions[d3 + 1] = py;
+    positions[d3 + 2] = pz;
 
     const s4 = src * 4;
     const d4 = i * 4;
@@ -210,6 +248,42 @@ export function samplePortraitPixels(
     meta[d4 + 1] = rawMeta[s4 + 1];
     meta[d4 + 2] = rawMeta[s4 + 2];
     meta[d4 + 3] = rawMeta[s4 + 3];
+
+    // Assign chiseled Voronoi fragment with subtle faceted edge irregularity
+    const edgeNoise = (rawMeta[s4 + 3] - 0.5) * 0.024;
+    let bestIdx = 0;
+    let bestD2 = Infinity;
+    let secondD2 = Infinity;
+
+    for (let k = 0; k < SHARD_SEEDS.length; k++) {
+      const [sx, sy, sz] = SHARD_SEEDS[k];
+      const dx = px - sx + edgeNoise;
+      const dy = py - sy - edgeNoise * 0.7;
+      const dz = (pz - sz) * 0.6;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        secondD2 = bestD2;
+        bestD2 = d2;
+        bestIdx = k;
+      } else if (d2 < secondD2) {
+        secondD2 = d2;
+      }
+    }
+
+    const chosen = SHARD_SEEDS[bestIdx];
+    shardPivots[d3] = chosen[0];
+    shardPivots[d3 + 1] = chosen[1];
+    shardPivots[d3 + 2] = chosen[2];
+
+    const crackWidth = Math.sqrt(secondD2) - Math.sqrt(bestD2);
+    const crackProximity = Math.max(0, Math.min(1, 1 - crackWidth / 0.055));
+    const shardRadius = Math.hypot(chosen[0], chosen[1] - 0.06);
+    const shardDelay = Math.max(0, Math.min(1, 0.58 - shardRadius * 0.42 + chosen[3] * 0.24));
+
+    shardMeta[d4] = chosen[3];
+    shardMeta[d4 + 1] = crackProximity;
+    shardMeta[d4 + 2] = shardDelay;
+    shardMeta[d4 + 3] = bestIdx / SHARD_SEEDS.length;
   }
 
   return {
@@ -220,5 +294,7 @@ export function samplePortraitPixels(
     worldHeight,
     positions,
     meta,
+    shardPivots,
+    shardMeta,
   };
 }
