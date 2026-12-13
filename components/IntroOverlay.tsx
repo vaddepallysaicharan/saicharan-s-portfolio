@@ -21,6 +21,8 @@ const PLACEMENT_CONTAINER_CLASSES: Record<TextPlacementMode, string> = {
   explorationSideMinimal: "dialogue-caption-region dialogue-slot--explorationSideMinimal",
   connectionSideMinimal: "dialogue-caption-region dialogue-slot--connectionSideMinimal",
   creationSideMinimal: "dialogue-caption-region dialogue-slot--creationSideMinimal",
+  sparkSideMinimal: "dialogue-caption-region dialogue-slot--sparkSideMinimal",
+  centeredClosing: "dialogue-caption-region dialogue-slot--centeredClosing",
 };
 
 const PLACEMENT_TEXT_CLASSES: Record<TextPlacementMode, string> = {
@@ -31,6 +33,8 @@ const PLACEMENT_TEXT_CLASSES: Record<TextPlacementMode, string> = {
   explorationSideMinimal: "dialogue-caption dialogue-caption--explorationSideMinimal",
   connectionSideMinimal: "dialogue-caption dialogue-caption--connectionSideMinimal",
   creationSideMinimal: "dialogue-caption dialogue-caption--creationSideMinimal",
+  sparkSideMinimal: "dialogue-caption dialogue-caption--sparkSideMinimal",
+  centeredClosing: "dialogue-caption dialogue-caption--centeredClosing",
 };
 
 export interface IntroOverlayProps {
@@ -65,25 +69,33 @@ export function IntroOverlay({
   }, [onAudioAttached, narrationSrc]);
 
   const timelineSec = snap.timelineSec;
-  const activeCaptionCue = activeTypedDialogueCueAtTime(timelineSec);
+  const activeCaptionCue = snap.portfolioUnlocked
+    ? null
+    : activeTypedDialogueCueAtTime(timelineSec);
   const captionMode: TextPlacementMode = activeCaptionCue?.placementMode ?? "centeredIntro";
   const inBlackout = timelineSec >= 8.8 && timelineSec < 14.1;
 
   return (
     <>
-      <div ref={containerRef} className="intro-overlay-layer">
+      <div
+        ref={containerRef}
+        className="intro-overlay-layer"
+        data-playback-mode={snap.mode}
+      >
         {narrationSrc && (
           <audio ref={audioRef} src={narrationSrc} preload="auto" aria-hidden="true" />
         )}
 
         {/* Phase 03 centered identity typing reveal ("I am Saicharan") */}
-        <CinematicTypedText
-          cue={IDENTITY_TYPED_CUE}
-          timelineSec={timelineSec}
-          reducedMotion={snap.reducedMotion}
-          as="h1"
-          className={PLACEMENT_TEXT_CLASSES[IDENTITY_TYPED_CUE.placementMode]}
-        />
+        {!snap.portfolioUnlocked && (
+          <CinematicTypedText
+            cue={IDENTITY_TYPED_CUE}
+            timelineSec={timelineSec}
+            reducedMotion={snap.reducedMotion}
+            as="h1"
+            className={PLACEMENT_TEXT_CLASSES[IDENTITY_TYPED_CUE.placementMode]}
+          />
+        )}
 
         {/* Composition-aware dialogue region */}
         <div
@@ -100,41 +112,47 @@ export function IntroOverlay({
           />
         </div>
 
+        {/* Subtle pause-mode manual exploration cue */}
+        {snap.pausedManual && !inBlackout && (
+          <div className="manual-explore-hint" aria-live="off">
+            SCROLL TO EXPLORE
+          </div>
+        )}
+
         {/* Discreet minimal playback controls in bottom-right corner */}
-        <nav
-          className="playback-controls"
-          aria-label="Cinematic playback controls"
-          style={{ opacity: inBlackout ? 0 : undefined }}
-        >
-          {narrationSrc && snap.audioNeedsGesture && (
-            <button
-              type="button"
-              className="ctrl-btn"
-              onClick={() => controller.enableAudioFromGesture()}
-              aria-label="Enable voiceover narration"
-            >
-              ENABLE VOICEOVER
-            </button>
-          )}
-          {narrationSrc && !snap.audioNeedsGesture && (
-            <button
-              type="button"
-              className="ctrl-btn"
-              onClick={() => controller.toggleMute()}
-              aria-label={snap.muted ? "Unmute narration" : "Mute narration"}
-            >
-              {snap.muted ? "SOUND OFF" : "SOUND ON"}
-            </button>
-          )}
-          <button
-            type="button"
-            className="ctrl-btn"
-            onClick={() => controller.togglePlay()}
-            aria-label={snap.playing ? "Pause introduction" : "Resume introduction"}
+        {!snap.portfolioUnlocked && (
+          <nav
+            className={`playback-controls${inBlackout ? " playback-controls--blackout" : ""}`}
+            aria-label="Cinematic playback controls"
           >
-            {snap.playing ? "PAUSE" : "PLAY"}
-          </button>
-          {!snap.introCompleted ? (
+            {narrationSrc && snap.audioNeedsGesture && (
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => controller.enableAudioFromGesture()}
+                aria-label="Enable voiceover narration"
+              >
+                ENABLE VOICEOVER
+              </button>
+            )}
+            {narrationSrc && !snap.audioNeedsGesture && (
+              <button
+                type="button"
+                className="ctrl-btn"
+                onClick={() => controller.toggleMute()}
+                aria-label={snap.muted ? "Unmute narration" : "Mute narration"}
+              >
+                {snap.muted ? "SOUND OFF" : "SOUND ON"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="ctrl-btn"
+              onClick={() => controller.togglePlay()}
+              aria-label={snap.playing ? "Pause introduction" : "Resume introduction"}
+            >
+              {snap.playing ? "PAUSE" : "PLAY"}
+            </button>
             <button
               type="button"
               className="ctrl-btn skip-intro-btn"
@@ -143,23 +161,16 @@ export function IntroOverlay({
             >
               SKIP INTRO
             </button>
-          ) : (
-            <button
-              type="button"
-              className="ctrl-btn"
-              onClick={() => controller.replay()}
-              aria-label="Replay introduction"
-            >
-              REPLAY
-            </button>
-          )}
-        </nav>
+          </nav>
+        )}
       </div>
 
-      <MindTypography
-        timelineSec={timelineSec}
-        reducedMotion={snap.reducedMotion}
-      />
+      {!snap.portfolioUnlocked && (
+        <MindTypography
+          timelineSec={timelineSec}
+          reducedMotion={snap.reducedMotion}
+        />
+      )}
     </>
   );
 }

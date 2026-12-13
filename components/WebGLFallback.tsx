@@ -131,16 +131,18 @@ export const WebGLFallback = memo(function WebGLFallback({
       const exploreCamT = bundle && exploration ? smoothstep(48.2, 55.2, t) : 0;
       const connectCamT = bundle && connection ? smoothstep(74.2, 85.0, t) : 0;
       const createCamT = bundle && creation ? smoothstep(93.2, 104.0, t) : 0;
+      const sparkFocusCamT = bundle && creation ? smoothstep(134.5, 147.8, t) : 0;
       const mindOrPortraitScale = portraitScale + (mindScale - portraitScale) * mindT;
       const preConnectScale =
         mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
       const preCreateScale =
         preConnectScale + (connectScale - preConnectScale) * connectCamT;
-      const scale = preCreateScale + (createScale - preCreateScale) * createCamT;
-      const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT : 0));
+      const preSparkScale = preCreateScale + (createScale - preCreateScale) * createCamT;
+      const scale = preSparkScale + (portraitScale - preSparkScale) * sparkFocusCamT;
+      const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT * (1 - sparkFocusCamT) : 0));
       const cy =
         targetH *
-        (0.5 - (aspect < 1 ? 0.07 * mindT + 0.06 * exploreCamT : 0.01 * mindT));
+        (0.5 - (aspect < 1 ? (0.07 * mindT + 0.06 * exploreCamT) * (1 - sparkFocusCamT) : 0.01 * mindT * (1 - sparkFocusCamT)));
 
       if (filaments && t > 33.6 && t < 56.5) {
         const filReveal = smoothstep(33.6, 39.4, t);
@@ -197,16 +199,18 @@ export const WebGLFallback = memo(function WebGLFallback({
         }
       }
 
-      if (createFilaments && t >= 93.4) {
+      if (createFilaments && t >= 93.4 && t < 125.0) {
+        const sparkFade = 1 - smoothstep(116.5, 124.8, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const crStep = Math.max(1, Math.floor(createFilaments.segmentCount / 1600));
         for (let s = 0; s < createFilaments.segmentCount; s += crStep) {
           const m0 = s * 8;
           const lum = createFilaments.meta[m0];
           const buildOrder = createFilaments.meta[m0 + 1];
-          const reveal = smoothstep(93.4 + buildOrder * 10.1, 96.0 + buildOrder * 10.1, t);
+          const reveal =
+            smoothstep(93.4 + buildOrder * 10.1, 96.0 + buildOrder * 10.1, t) * sparkFade;
           if (reveal <= 0.02) continue;
-          const alpha = lum * 0.34 * reveal;
+          const alpha = lum * 0.24 * reveal;
           const v0 = s * 6;
           const x0 = cx + createFilaments.positions[v0] * scale;
           const y0 = cy - createFilaments.positions[v0 + 1] * scale;
@@ -345,6 +349,35 @@ export const WebGLFallback = memo(function WebGLFallback({
                   pz = pz + (creation.positions[p3 + 2] - pz) * createT;
                   lum = lum + (creation.meta[p4] - lum) * createT;
                   size = size + (creation.meta[p4 + 1] - size) * createT;
+
+                  if (t >= 114.5) {
+                    const isFinalSpark = seed < 0.0001;
+                    const spRelStart = Math.max(114.6, 115.2 + (1 - buildOrd) * 6.0);
+                    const spRelT = smoothstep(spRelStart, spRelStart + 4.4, t);
+                    const rx =
+                      px * (1.48 + seed * 0.42) + (fract(seed * 17.31) - 0.5) * 1.45;
+                    const ry =
+                      py * (1.28 + (seed - 0.35) * 0.48) + (fract(seed * 23.79) - 0.38) * 0.95;
+                    const rz = pz * 1.35 + (seed - 0.5) * 1.65;
+                    const lx = px + (rx - px) * spRelT;
+                    const ly = py + (ry - py) * spRelT;
+                    const lz = pz + (rz - pz) * spRelT;
+
+                    const convStart = 131.8 + seed * 8.0;
+                    const convT = smoothstep(convStart, convStart + 7.2, t);
+                    px = lx + (0 - lx) * convT;
+                    py = ly + (0.06 - ly) * convT;
+                    pz = lz + (0 - lz) * convT;
+
+                    const nonSparkFade = 1 - smoothstep(142.8 + seed * 3.1, 148.5, t);
+                    const holdT = smoothstep(145.5, 148.8, t);
+                    if (isFinalSpark) {
+                      lum = lum + (0.94 - lum) * holdT;
+                      size = size + (2.4 - size) * holdT;
+                    } else {
+                      lum = (lum + (0.35 - lum) * spRelT * 0.65) * nonSparkFade;
+                    }
+                  }
                 }
               }
             } else {
@@ -388,17 +421,24 @@ export const WebGLFallback = memo(function WebGLFallback({
         p99FrameMs: 0,
         framesMeasured: 1,
         timelineSec: Number(t.toFixed(2)),
+        targetTimelineSec: snap.targetTimelineSec,
+        mode: snap.mode,
         phase: phaseAtTimelineTime(t),
         activeCueId: cue?.id ?? null,
         introCompleted: snap.introCompleted,
         playing: snap.playing,
+        pausedManual: snap.pausedManual,
+        portfolioUnlocked: snap.portfolioUnlocked,
         sceneProgress: Number(phaseProgressAtTime(t).toFixed(3)),
         totalProgress: Number((t / Math.max(0.001, TIMELINE_TOTAL_DURATION)).toFixed(3)),
-        scrollLocked: !snap.introCompleted,
+        scrollLocked: !snap.portfolioUnlocked,
         reducedMotion,
       };
 
-      if (snap.playing) {
+      if (
+        snap.playing ||
+        (snap.pausedManual && Math.abs(snap.timelineSec - snap.targetTimelineSec) > 0.002)
+      ) {
         rafId = requestAnimationFrame(renderFrame);
       }
     };
@@ -408,15 +448,20 @@ export const WebGLFallback = memo(function WebGLFallback({
       play: () => controller.play(),
       pause: () => controller.pause(),
       togglePlay: () => controller.togglePlay(),
+      addManualScrollDelta: (d) => controller.addManualScrollDelta(d),
       skipIntro: () => controller.skipIntro(),
       replay: () => controller.replay(),
       setMuted: (m) => controller.setMuted(m),
       getState: () => {
         const s = controller.getSnapshot();
         return {
+          mode: s.mode,
           timelineSec: s.timelineSec,
+          targetTimelineSec: s.targetTimelineSec,
           phase: s.phase,
           playing: s.playing,
+          pausedManual: s.pausedManual,
+          portfolioUnlocked: s.portfolioUnlocked,
           muted: s.muted,
           introCompleted: s.introCompleted,
           sceneProgress: s.sceneProgress,

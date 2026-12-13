@@ -325,14 +325,52 @@ void main() {
 
   vec3 createFinalPos = mix(connectFinalPos, aCreatePos + failOffset + createBreath, createT) + createArc;
 
-  // Select Void vs Portrait->Mind->Exploration->Connection->Creation seamlessly without step jumps
+  // =====================================================================
+  // SCENE 6 (114.5s - 158.0s): The Next Spark
+  // Continuous release -> Open reflection -> Spiral return -> Single luminous particle
+  // =====================================================================
+  float isFinalSpark = 1.0 - step(0.0001, seed);
+  float sparkReleaseStart = max(114.6, mix(115.2, 121.4, 1.0 - buildOrder) + (seed - 0.5) * 0.55);
+  float sparkReleaseT = smoothstep(sparkReleaseStart, sparkReleaseStart + 4.4, uTimeline) * uHasCreation;
+
+  vec3 sparkReleaseTarget = aCreatePos * vec3(1.48 + seed * 0.42, 1.28 + (seed - 0.35) * 0.48, 1.35)
+    + vec3(
+      (fract(seed * 17.31) - 0.5) * 1.45,
+      (fract(seed * 23.79) - 0.38) * 0.95,
+      (seed - 0.5) * 1.65
+    );
+  float openDriftMask = sparkReleaseT * (1.0 - smoothstep(139.0, 146.5, uTimeline)) * uMotionScale;
+  vec3 sparkOpenDrift = vec3(
+    sin(uTime * 0.16 + seed * 19.3),
+    cos(uTime * 0.13 + seed * 14.7),
+    sin(uTime * 0.14 + seed * 23.1)
+  ) * (0.13 + 0.09 * seed) * openDriftMask;
+
+  vec3 sparkLoosePos = mix(createFinalPos, sparkReleaseTarget, sparkReleaseT) + sparkOpenDrift;
+
+  float convergeStart = max(131.5, mix(131.8, 139.8, seed));
+  float convergeT = smoothstep(convergeStart, convergeStart + 7.2, uTimeline) * uHasCreation;
+  vec3 sparkFocalCenter = vec3(0.0, 0.06, 0.0);
+  vec3 toCenter = sparkFocalCenter - sparkLoosePos;
+  vec3 spiralTan = normalize(cross(normalize(toCenter + vec3(0.0001)), vec3(0.0, 1.0, 0.25)) + vec3(0.0001));
+  vec3 convergeArc = spiralTan * length(toCenter) * 0.22 * sin(convergeT * 3.14159265) * uMotionScale * (1.0 - isFinalSpark);
+  vec3 finalSparkHover = vec3(
+    sin(uTime * 0.52) * 0.004 * uMotionScale * isFinalSpark,
+    sin(uTime * 0.86) * 0.007 * uMotionScale * isFinalSpark,
+    0.0
+  );
+  vec3 sparkFinalPos = mix(sparkLoosePos, sparkFocalCenter + finalSparkHover, convergeT) + convergeArc;
+
+  // Select Void vs Portrait->Mind->Exploration->Connection->Creation->NextSpark smoothly
   float postBlackout = step(14.0, uTimeline);
   float inExplore = smoothstep(48.15, 48.25, uTimeline) * uHasExploration;
   float inConnect = smoothstep(73.95, 74.15, uTimeline) * uHasConnection;
   float inCreate  = smoothstep(93.0, 93.15, uTimeline) * uHasCreation;
+  float inSpark   = smoothstep(114.45, 114.65, uTimeline) * uHasCreation;
   vec3 scene3OrEarlier = mix(mindFlowPos, exploreFinalPos, inExplore);
   vec3 scene4OrEarlier = mix(scene3OrEarlier, connectFinalPos, inConnect);
-  vec3 postBlackoutPos = mix(scene4OrEarlier, createFinalPos, inCreate);
+  vec3 scene5OrEarlier = mix(scene4OrEarlier, createFinalPos, inCreate);
+  vec3 postBlackoutPos = mix(scene5OrEarlier, sparkFinalPos, inSpark);
   vec3 pos = mix(voidPos, postBlackoutPos, postBlackout);
 
   // =====================================================================
@@ -362,6 +400,10 @@ void main() {
   targetSize = mix(targetSize, exploreSize, expandT);
   targetSize = mix(targetSize, size4 * 0.94, connT);
   targetSize = mix(targetSize, size5 * 0.96, createT);
+  float sparkOpenSize = mix(0.55, 0.95, 1.0 - seed);
+  targetSize = mix(targetSize, sparkOpenSize, sparkReleaseT);
+  float finalSparkHoldT = smoothstep(145.5, 148.8, uTimeline) * uHasCreation;
+  targetSize = mix(targetSize, mix(0.32, 2.55, isFinalSpark), finalSparkHoldT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
   float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
@@ -397,7 +439,18 @@ void main() {
 
   float upToExploreLum = mix(mindAndPortraitLum, exploreTargetLum, expandT);
   float upToConnectLum = mix(upToExploreLum, connectTargetLum, connT);
-  float postBlackoutLum = mix(upToConnectLum, createTargetLum, createT);
+  float upToCreateLum = mix(upToConnectLum, createTargetLum, createT);
+
+  // Scene 6 fade down smoothly to pure silence + ONE single restrained white/silver spark
+  float sparkAmbientLum = mix(0.18, 0.62, 1.0 - seed);
+  float nonSparkFade = 1.0 - smoothstep(142.8 + seed * 3.1, 148.5, uTimeline);
+  float finalSparkGlow = (0.90 + 0.08 * sin(uTime * 1.45) * uMotionScale) * isFinalSpark;
+  float sparkTargetLum = mix(
+    mix(upToCreateLum, sparkAmbientLum, sparkReleaseT * 0.72) * nonSparkFade,
+    finalSparkGlow,
+    finalSparkHoldT * isFinalSpark
+  );
+  float postBlackoutLum = mix(upToCreateLum, sparkTargetLum, inSpark);
 
   float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
   float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);

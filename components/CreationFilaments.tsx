@@ -40,8 +40,10 @@ void main() {
   // Phase A (93.4s - 98.8s): early frameworks
   // Phase B (98.8s - 104.8s): modular architecture spans
   // Phase C (104.8s - 114.5s): learn -> subtle fail loosening -> improve -> create
+  // Scene 6 Phase A (116.5s - 125.5s): gracefully dissolve threads into quiet simplicity
   float startT = mix(93.4, 103.5, buildOrder);
-  float reveal = smoothstep(startT, startT + 2.6, uTimeline);
+  float sparkFade = 1.0 - smoothstep(116.5, 124.8, uTimeline);
+  float reveal = smoothstep(startT, startT + 2.6, uTimeline) * sparkFade;
 
   if (reveal <= 0.002) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -65,9 +67,10 @@ void main() {
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 
-  float archPulse = smoothstep(0.68, 1.0, sin(pos.y * 5.2 - uTime * 1.45 + curveSeed * 12.56)) * (0.14 + 0.14 * improveGlow) * uMotionScale;
+  // Restrain wireframe visibility so particles remain the primary volumetric sculptural mass
+  float archPulse = smoothstep(0.72, 1.0, sin(pos.y * 5.2 - uTime * 1.45 + curveSeed * 12.56)) * (0.08 + 0.09 * improveGlow) * uMotionScale;
   float dimFail = 1.0 - 0.45 * failBell;
-  vAlpha = clamp((lum * 0.36 * dimFail + archPulse) * reveal, 0.0, 0.62);
+  vAlpha = clamp((lum * 0.22 * dimFail + archPulse) * reveal, 0.0, 0.34);
 }
 `;
 

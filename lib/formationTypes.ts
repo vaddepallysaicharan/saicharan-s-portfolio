@@ -78,7 +78,19 @@ export type TimelinePhaseId =
   | "CONNECTION_PURPOSE"
   | "CREATION_EXPERIMENTS"
   | "CREATION_PROJECTS"
-  | "CREATION_LEARN_ITERATE";
+  | "CREATION_LEARN_ITERATE"
+  | "SPARK_LEARNING"
+  | "SPARK_CURIOSITY"
+  | "SPARK_TOMORROW"
+  | "SPARK_JOURNEY"
+  | "SPARK_IDENTITY"
+  | "SPARK_FINAL_HOLD";
+
+export type PlaybackMode =
+  | "AUTO_PLAYING"
+  | "PAUSED_MANUAL"
+  | "COMPLETED"
+  | "SKIPPED";
 
 export type TextPlacementMode =
   | "centeredIntro"
@@ -87,7 +99,9 @@ export type TextPlacementMode =
   | "mindSideMinimal"
   | "explorationSideMinimal"
   | "connectionSideMinimal"
-  | "creationSideMinimal";
+  | "creationSideMinimal"
+  | "sparkSideMinimal"
+  | "centeredClosing";
 
 export interface DialogueCue {
   readonly id: string;

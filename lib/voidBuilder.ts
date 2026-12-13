@@ -28,7 +28,8 @@ export function buildVoidFormation(
   for (let i = 0; i < count; i++) {
     const p3 = i * 3;
     const p4 = i * 4;
-    const pSeed = rand();
+    // Reserve pSeed === 0.0 strictly for particle 0 so the shader identifies the single final spark uniformly across all tiers
+    const pSeed = i === 0 ? 0.0 : 0.0002 + rand() * 0.9998;
     const layerRoll = rand();
 
     let x: number;

@@ -21,6 +21,7 @@ import {
 } from "../lib/cinematicTimeline";
 import type {
   ParticleFormation,
+  PlaybackMode,
   QualityTier,
   SceneFormationsBundle,
   TimelinePhaseId,
@@ -45,10 +46,14 @@ export interface PerfSnapshot {
   p99FrameMs: number;
   framesMeasured: number;
   timelineSec: number;
+  targetTimelineSec: number;
+  mode: PlaybackMode;
   phase: TimelinePhaseId;
   activeCueId: string | null;
   introCompleted: boolean;
   playing: boolean;
+  pausedManual: boolean;
+  portfolioUnlocked: boolean;
   sceneProgress: number;
   totalProgress: number;
   scrollLocked: boolean;
@@ -60,13 +65,18 @@ export interface TimelineControllerApi {
   play: () => void;
   pause: () => void;
   togglePlay: () => void;
+  addManualScrollDelta: (deltaSeconds: number) => void;
   skipIntro: () => void;
   replay: () => void;
   setMuted: (muted: boolean) => void;
   getState: () => {
+    mode: PlaybackMode;
     timelineSec: number;
+    targetTimelineSec: number;
     phase: TimelinePhaseId;
     playing: boolean;
+    pausedManual: boolean;
+    portfolioUnlocked: boolean;
     muted: boolean;
     introCompleted: boolean;
     sceneProgress: number;
@@ -249,6 +259,10 @@ function CinematicSimulation({
         controller.togglePlay();
         invalidate();
       },
+      addManualScrollDelta: (deltaSeconds: number) => {
+        controller.addManualScrollDelta(deltaSeconds);
+        invalidate();
+      },
       skipIntro: () => {
         controller.skipIntro();
         invalidate();
@@ -263,9 +277,13 @@ function CinematicSimulation({
       getState: () => {
         const s = controller.getSnapshot();
         return {
+          mode: s.mode,
           timelineSec: s.timelineSec,
+          targetTimelineSec: s.targetTimelineSec,
           phase: s.phase,
           playing: s.playing,
+          pausedManual: s.pausedManual,
+          portfolioUnlocked: s.portfolioUnlocked,
           muted: s.muted,
           introCompleted: s.introCompleted,
           sceneProgress: s.sceneProgress,
@@ -326,7 +344,7 @@ function CinematicSimulation({
     const animSec = controller.getAnimTimeSec();
     const snap = controller.getSnapshot();
 
-    // 2. Smooth Continuous Camera Choreography across Scenes 1-5
+    // 2. Smooth Continuous Camera Choreography across Scenes 1-6
     const voidToBlackout = smoothstep(0.0, 9.0, t);
     const voidGlide = (1 - smoothstep(14.1, 20.6, t)) * (0.65 - 0.30 * voidToBlackout);
     const fracturePullback =
@@ -340,20 +358,27 @@ function CinematicSimulation({
     const purposeDollyZ = -0.34 * smoothstep(86.0, 92.2, t) * (1 - smoothstep(93.0, 99.0, t));
     const createBlend = smoothstep(93.2, 104.0, t);
     const createFinalDolly = -0.18 * smoothstep(107.6, 113.0, t);
+    const sparkOpenBlend = smoothstep(115.0, 125.0, t);
+    const sparkFocusBlend = smoothstep(134.5, 147.8, t);
+    const sparkOpenPullback = 0.56 * sparkOpenBlend * (1 - sparkFocusBlend);
 
     const mindStageCamZ = portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend;
     const exploreStageCamZ =
       mindStageCamZ + (exploreCamZ - mindStageCamZ) * exploreBlend;
     const connectStageCamZ =
       exploreStageCamZ + (connectCamZ - exploreStageCamZ) * connectBlend;
+    const createStageCamZ =
+      connectStageCamZ + (createCamZ - connectStageCamZ) * createBlend;
+    const sparkCamZ = portraitCamZ * 0.96;
     const baseCamZ =
-      connectStageCamZ +
-      (createCamZ - connectStageCamZ) * createBlend +
+      createStageCamZ +
+      (sparkCamZ - createStageCamZ) * sparkFocusBlend +
       fracturePullback +
       voidGlide +
       exploreGlideZ +
       purposeDollyZ +
-      createFinalDolly;
+      createFinalDolly * (1 - sparkOpenBlend) +
+      sparkOpenPullback;
 
     state.camera.position.z = baseCamZ;
 
@@ -363,17 +388,19 @@ function CinematicSimulation({
       } else {
         const inVoid = 1 - smoothstep(7.6, 9.0, t);
         const inPortrait = smoothstep(16.4, 20.8, t);
-        const settleWeight = Math.max(inVoid * 0.45, inPortrait);
+        const settleWeight = Math.max(inVoid * 0.45, inPortrait) * (1 - sparkFocusBlend * 0.75);
         const voidDriftYaw = Math.sin(animSec * 0.16) * 0.032 * inVoid;
         const mindArc = Math.sin(smoothstep(30.2, 39.6, t) * Math.PI) * 0.085;
         const exploreArc = Math.sin(smoothstep(48.2, 68.5, t) * Math.PI) * 0.11;
         const connectArc = Math.sin(smoothstep(74.5, 91.5, t) * Math.PI) * 0.075;
         const createArc = Math.sin(smoothstep(93.2, 112.0, t) * Math.PI) * -0.095;
+        const sparkArc = Math.sin(sparkOpenBlend * (1 - sparkFocusBlend) * Math.PI) * 0.07;
         const ambientYaw =
           Math.sin(animSec * 0.30) *
           (0.036 + 0.024 * mindBlend + 0.022 * exploreBlend - 0.014 * connectBlend - 0.012 * createBlend) *
-          inPortrait;
-        const ambientPitch = Math.cos(animSec * 0.22) * 0.015 * inPortrait;
+          inPortrait *
+          (1 - sparkFocusBlend * 0.9);
+        const ambientPitch = Math.cos(animSec * 0.22) * 0.015 * inPortrait * (1 - sparkFocusBlend * 0.9);
         const targetYaw =
           voidDriftYaw +
           ambientYaw +
@@ -381,6 +408,7 @@ function CinematicSimulation({
           exploreArc +
           connectArc +
           createArc +
+          sparkArc +
           pointerRef.current.x * 0.055 * settleWeight;
         const targetPitch =
           ambientPitch + pointerRef.current.y * 0.025 * settleWeight;
@@ -403,8 +431,10 @@ function CinematicSimulation({
       const preConnX = mindOffX + (exploreOffX - mindOffX) * exploreBlend;
       const preCreateY = preConnY + (connectOffY - preConnY) * connectBlend;
       const preCreateX = preConnX + (connectOffX - preConnX) * connectBlend;
-      const targetOffsetY = preCreateY + (createOffY - preCreateY) * createBlend;
-      const targetOffsetX = preCreateX + (createOffX - preCreateX) * createBlend;
+      const preSparkY = preCreateY + (createOffY - preCreateY) * createBlend;
+      const preSparkX = preCreateX + (createOffX - preCreateX) * createBlend;
+      const targetOffsetY = preSparkY * (1 - sparkFocusBlend);
+      const targetOffsetX = preSparkX * (1 - sparkFocusBlend);
       groupRef.current.position.y +=
         (targetOffsetY - groupRef.current.position.y) * Math.min(1, dt * 6);
       groupRef.current.position.x +=
@@ -462,13 +492,17 @@ function CinematicSimulation({
         p99FrameMs: reducedMotion ? 0 : Number(p99.toFixed(2)),
         framesMeasured: frameCounterRef.current,
         timelineSec: Number(t.toFixed(2)),
+        targetTimelineSec: snap.targetTimelineSec,
+        mode: snap.mode,
         phase: phaseAtTimelineTime(t),
         activeCueId: activeCue?.id ?? null,
         introCompleted: snap.introCompleted,
         playing: snap.playing,
+        pausedManual: snap.pausedManual,
+        portfolioUnlocked: snap.portfolioUnlocked,
         sceneProgress: Number(phaseProgressAtTime(t).toFixed(3)),
         totalProgress: Number((t / Math.max(0.001, TIMELINE_TOTAL_DURATION)).toFixed(3)),
-        scrollLocked: !snap.introCompleted,
+        scrollLocked: !snap.portfolioUnlocked,
         reducedMotion,
       };
     }
