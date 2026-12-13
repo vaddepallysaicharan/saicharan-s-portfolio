@@ -12,9 +12,10 @@ export interface ParticleFormation {
   readonly positions: Float32Array;
   /**
    * Per-particle metadata (length = count * 4):
-   * - Void:     [voidLum, voidSize, depthFactor, seed]
-   * - Portrait: [luminance, sizeScale, escapeWeight, hierarchy]
-   * - Mind:     [luminance, sizeScale, coreWeight, arcU]
+   * - Void:        [voidLum, voidSize, depthFactor, seed]
+   * - Portrait:    [luminance, sizeScale, escapeWeight, hierarchy]
+   * - Mind:        [luminance, sizeScale, coreWeight, arcU]
+   * - Exploration: [luminance, sizeScale, clusterId, layerDepth]
    */
   readonly meta: Float32Array;
   /**
@@ -43,6 +44,7 @@ export interface NeuralFilamentData {
 export interface SceneFormationsBundle {
   readonly portrait: ParticleFormation;
   readonly mind: ParticleFormation;
+  readonly exploration: ParticleFormation;
   readonly filaments: NeuralFilamentData;
 }
 
@@ -59,13 +61,19 @@ export type TimelinePhaseId =
   | "PORTRAIT_FRACTURE"
   | "FRAGMENT_UNRAVEL"
   | "MIND_FORMATION"
-  | "MIND_HOLD";
+  | "MIND_HOLD"
+  | "EXPLORATION_MIND_HOLD"
+  | "NEURAL_EXPANSION"
+  | "INFINITE_EXPLORATION"
+  | "EXPLORATION_DISCOVERY"
+  | "EXPLORATION_CURIOSITY";
 
 export type TextPlacementMode =
   | "centeredIntro"
   | "centeredIdentity"
   | "portraitSideMinimal"
-  | "mindSideMinimal";
+  | "mindSideMinimal"
+  | "explorationSideMinimal";
 
 export interface DialogueCue {
   readonly id: string;

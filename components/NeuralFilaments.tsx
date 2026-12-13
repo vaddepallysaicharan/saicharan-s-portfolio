@@ -43,8 +43,23 @@ void main() {
   float endT   = mix(39.4, 38.0, coreWeight);
   float reveal = smoothstep(startT, endT, uTimeline);
 
+  // Scene 3 Phase B (48.2s - 55.6s): outer threads stretch outward first into the Exploration field
+  // while the central nexus threads linger briefly before dispersing cleanly.
+  float releaseStart = mix(49.8, 48.2, 1.0 - coreWeight) + curveSeed * 0.45;
+  float expandT = smoothstep(releaseStart, releaseStart + 5.2, uTimeline);
+  float expandFade = 1.0 - smoothstep(49.8 + coreWeight * 1.4, 54.6 + coreWeight * 1.2, uTimeline);
+
+  vec3 radial = normalize(position + vec3(0.001, -0.04, 0.001));
+  vec3 swirl = vec3(
+    sin(curveSeed * 12.566 + arcU * 4.2 + uTime * 0.25 * uMotionScale),
+    cos(curveSeed * 9.42 + arcU * 3.1),
+    sin(curveSeed * 18.84 - arcU * 3.8)
+  ) * (0.45 + 0.55 * (1.0 - coreWeight));
+
   vec3 pos = position * mix(1.10 - 0.04 * coreWeight, 1.0, reveal);
-  float breath = sin(uTime * 0.65 + arcU * 6.2831 + curveSeed * 18.0) * 0.0024 * uMotionScale * reveal;
+  pos += (radial * (1.45 + 1.15 * (1.0 - coreWeight)) + swirl) * expandT;
+
+  float breath = sin(uTime * 0.65 + arcU * 6.2831 + curveSeed * 18.0) * 0.0024 * uMotionScale * reveal * expandFade;
   pos.y += breath;
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -53,7 +68,7 @@ void main() {
   float signalWave = smoothstep(0.65, 1.0, sin(arcU * 12.566 - uTime * 1.45 + curveSeed * 31.4)) * 0.24 * uMotionScale;
   float baseAlpha = lum * (0.28 + 0.20 * coreWeight);
 
-  vAlpha = clamp((baseAlpha * threadMod + signalWave) * reveal, 0.0, 0.68);
+  vAlpha = clamp((baseAlpha * threadMod + signalWave) * reveal * expandFade, 0.0, 0.68);
 }
 `;
 

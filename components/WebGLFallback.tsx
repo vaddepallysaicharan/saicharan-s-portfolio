@@ -129,12 +129,15 @@ export function WebGLFallback({
       const aspect = width / Math.max(1, height);
       const portrait = bundle?.portrait;
       const mind = bundle?.mind;
+      const exploration = bundle?.exploration;
       const filaments = bundle?.filaments;
 
       const pWorldW = portrait?.worldWidth ?? 3.2;
       const pWorldH = portrait?.worldHeight ?? 1.8;
       const mWorldW = mind?.worldWidth ?? 1.72;
       const mWorldH = mind?.worldHeight ?? 2.04;
+      const eWorldW = exploration?.worldWidth ?? 5.4;
+      const eWorldH = exploration?.worldHeight ?? 3.2;
 
       const portraitScale =
         aspect < 1
@@ -144,28 +147,39 @@ export function WebGLFallback({
         aspect < 1
           ? Math.min((targetW * 0.82) / mWorldW, (targetH * 0.62) / mWorldH)
           : Math.min((targetW * 0.72) / mWorldW, (targetH * 0.76) / mWorldH);
+      const exploreScale =
+        aspect < 1
+          ? Math.min((targetW * 0.92) / 3.2, (targetH * 0.65) / eWorldH)
+          : Math.min((targetW * 0.88) / eWorldW, (targetH * 0.84) / eWorldH);
 
       const mindT = bundle ? smoothstep(36.2, 39.8, t) : 0;
-      const scale = portraitScale + (mindScale - portraitScale) * mindT;
+      const exploreCamT = bundle && exploration ? smoothstep(48.2, 55.2, t) : 0;
+      const mindOrPortraitScale = portraitScale + (mindScale - portraitScale) * mindT;
+      const scale = mindOrPortraitScale + (exploreScale - mindOrPortraitScale) * exploreCamT;
       const cx = targetW * (0.5 + (aspect >= 1 ? 0.03 * mindT : 0));
-      const cy = targetH * (0.5 - (aspect < 1 ? 0.07 * mindT : 0.01 * mindT));
+      const cy =
+        targetH *
+        (0.5 - (aspect < 1 ? 0.07 * mindT + 0.06 * exploreCamT : 0.01 * mindT));
 
-      if (filaments && t > 33.6) {
+      if (filaments && t > 33.6 && t < 56.5) {
         const filReveal = smoothstep(33.6, 39.4, t);
+        const filFade = 1 - smoothstep(49.5, 55.8, t);
+        const filExpand = smoothstep(48.2, 54.0, t);
         ctx.lineWidth = Math.max(0.75, 0.85 * dpr);
         const fStep = Math.max(1, Math.floor(filaments.segmentCount / 1800));
         for (let s = 0; s < filaments.segmentCount; s += fStep) {
           const m0 = s * 8;
           const lum = filaments.meta[m0];
           const coreW = filaments.meta[m0 + 1];
-          const alpha = lum * (0.24 + 0.18 * coreW) * filReveal;
+          const alpha = lum * (0.24 + 0.18 * coreW) * filReveal * filFade;
           if (alpha < 0.02) continue;
 
           const v0 = s * 6;
-          const x0 = cx + filaments.positions[v0] * scale;
-          const y0 = cy - filaments.positions[v0 + 1] * scale;
-          const x1 = cx + filaments.positions[v0 + 3] * scale;
-          const y1 = cy - filaments.positions[v0 + 4] * scale;
+          const stretch = 1 + filExpand * (1.2 + 0.8 * (1 - coreW));
+          const x0 = cx + filaments.positions[v0] * stretch * scale;
+          const y0 = cy - filaments.positions[v0 + 1] * stretch * scale;
+          const x1 = cx + filaments.positions[v0 + 3] * stretch * scale;
+          const y1 = cy - filaments.positions[v0 + 4] * stretch * scale;
           const v = Math.round(255 * alpha);
           ctx.strokeStyle = `rgb(${v},${v},${v})`;
           ctx.beginPath();
@@ -245,22 +259,51 @@ export function WebGLFallback({
               t
             );
             const threadBell = Math.sin(smoothstep(32.9, 39.8, t) * Math.PI);
-            px =
+            const mx =
               fx +
               (mind.positions[p3] - fx) * pMindT +
               Math.sin(seed * 20 + pMindT * 4) * 0.32 * threadBell;
-            py =
+            const my =
               fy +
               (mind.positions[p3 + 1] - fy) * pMindT +
               Math.cos(seed * 16 + pMindT * 3) * 0.24 * threadBell;
-            pz = baseZ + (mind.positions[p3 + 2] - baseZ) * pMindT;
+            const mz = baseZ + (mind.positions[p3 + 2] - baseZ) * pMindT;
 
-            lum =
-              portrait.meta[p4] * entryVis +
-              (mind.meta[p4] - portrait.meta[p4]) * pMindT;
-            size =
-              portrait.meta[p4 + 1] +
-              (mind.meta[p4 + 1] - portrait.meta[p4 + 1]) * pMindT;
+            if (exploration && t >= 48.15) {
+              const coreW = mind.meta[p4 + 2];
+              const clusterId = exploration.meta[p4 + 2];
+              const layerD = exploration.meta[p4 + 3];
+              const expT = smoothstep(48.2 + coreW * 1.3, 53.8, t);
+              const clStart =
+                clusterId < 0.1
+                  ? 57.6 + seed * 1.6
+                  : 58.8 + ((clusterId - 0.25) / 0.75) * 4.3 + seed * 0.6;
+              const clT = smoothstep(clStart, clStart + 3.6, t);
+              const streamAngle = seed * 12.566 + layerD * 6.283;
+              const ux =
+                mx +
+                (Math.cos(streamAngle) * (1.85 + layerD) - mx) * expT;
+              const uy =
+                my +
+                (Math.sin(streamAngle * 0.85) * 1.1 - my) * expT;
+              const uz = mz + ((layerD - 0.5) * 3.4 - mz) * expT;
+              px = ux + (exploration.positions[p3] - ux) * clT;
+              py = uy + (exploration.positions[p3 + 1] - uy) * clT;
+              pz = uz + (exploration.positions[p3 + 2] - uz) * clT;
+              const uLum = 0.28 + 0.38 * layerD;
+              lum = mind.meta[p4] + (uLum + (exploration.meta[p4] - uLum) * clT - mind.meta[p4]) * expT;
+              size = mind.meta[p4 + 1] + (exploration.meta[p4 + 1] - mind.meta[p4 + 1]) * expT;
+            } else {
+              px = mx;
+              py = my;
+              pz = mz;
+              lum =
+                portrait.meta[p4] * entryVis +
+                (mind.meta[p4] - portrait.meta[p4]) * pMindT;
+              size =
+                portrait.meta[p4 + 1] +
+                (mind.meta[p4 + 1] - portrait.meta[p4 + 1]) * pMindT;
+            }
           }
 
           const depthScale = Math.max(0.35, 1 + pz * 0.14);

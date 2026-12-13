@@ -1,3 +1,4 @@
+import { buildExplorationFormation } from "./explorationBuilder";
 import { buildMindFormation, type ReferenceDensityField } from "./mindBuilder";
 import { samplePortraitPixels } from "./portraitSampler";
 
@@ -28,6 +29,10 @@ export interface SceneWorkerResponse {
   readonly mindWorldHeight?: number;
   readonly mindPositions?: ArrayBuffer;
   readonly mindMeta?: ArrayBuffer;
+  readonly explorationPositions?: ArrayBuffer;
+  readonly explorationMeta?: ArrayBuffer;
+  readonly explorationWorldWidth?: number;
+  readonly explorationWorldHeight?: number;
   readonly filamentSegments?: number;
   readonly filamentPositions?: ArrayBuffer;
   readonly filamentMeta?: ArrayBuffer;
@@ -69,12 +74,16 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
       seed + 2506
     );
 
+    const exploration = buildExplorationFormation(targetCount, seed + 5606);
+
     const portraitPositions = portrait.positions.buffer as ArrayBuffer;
     const portraitMeta = portrait.meta.buffer as ArrayBuffer;
     const portraitShardPivots = portrait.shardPivots!.buffer as ArrayBuffer;
     const portraitShardMeta = portrait.shardMeta!.buffer as ArrayBuffer;
     const mindPositions = mind.positions.buffer as ArrayBuffer;
     const mindMeta = mind.meta.buffer as ArrayBuffer;
+    const explorationPositions = exploration.positions.buffer as ArrayBuffer;
+    const explorationMeta = exploration.meta.buffer as ArrayBuffer;
     const filamentPositions = filaments.positions.buffer as ArrayBuffer;
     const filamentMeta = filaments.meta.buffer as ArrayBuffer;
 
@@ -94,6 +103,10 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
         mindWorldHeight: mind.worldHeight,
         mindPositions,
         mindMeta,
+        explorationPositions,
+        explorationMeta,
+        explorationWorldWidth: exploration.worldWidth,
+        explorationWorldHeight: exploration.worldHeight,
         filamentSegments: filaments.segmentCount,
         filamentPositions,
         filamentMeta,
@@ -105,6 +118,8 @@ workerScope.onmessage = (event: MessageEvent<SceneWorkerRequest>) => {
         portraitShardMeta,
         mindPositions,
         mindMeta,
+        explorationPositions,
+        explorationMeta,
         filamentPositions,
         filamentMeta,
       ]

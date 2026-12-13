@@ -28,7 +28,7 @@ body::-webkit-scrollbar {
 .scroll-runway {
   position: relative;
   width: 100%;
-  height: 500dvh;
+  height: 900dvh;
   background-color: #000000;
 }
 
@@ -104,15 +104,26 @@ body::-webkit-scrollbar {
   text-align: left;
 }
 
-/* Mode 4: Minimal side dialogue in right negative space if active during The Mind */
+/* Mode 4: Minimal side dialogue in right negative space during The Mind */
 .dialogue-slot--mindSideMinimal {
   right: clamp(28px, 5.5vw, 84px);
-  bottom: clamp(32px, 6.8vh, 72px);
-  width: clamp(220px, 19vw, 280px);
+  bottom: clamp(36px, 7vh, 76px);
+  width: clamp(220px, 19vw, 285px);
   min-height: 4.8em;
   align-items: flex-end;
   justify-content: flex-end;
   text-align: right;
+}
+
+/* Mode 5: Minimal side editorial narration in lower-left empty sanctuary during Exploration */
+.dialogue-slot--explorationSideMinimal {
+  left: clamp(32px, 4.8vw, 76px);
+  bottom: clamp(38px, 6.8vh, 76px);
+  width: clamp(240px, 21vw, 315px);
+  min-height: 6.4em;
+  align-items: flex-end;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .dialogue-caption {
@@ -129,8 +140,9 @@ body::-webkit-scrollbar {
 }
 
 .dialogue-caption--portraitSideMinimal,
-.dialogue-caption--mindSideMinimal {
-  font-size: clamp(15.5px, 1.12vw, 17px);
+.dialogue-caption--mindSideMinimal,
+.dialogue-caption--explorationSideMinimal {
+  font-size: clamp(16px, 1.12vw, 17.5px);
   line-height: 1.6;
   letter-spacing: 0.025em;
   color: rgba(226, 226, 226, 0.78);
@@ -281,12 +293,13 @@ body::-webkit-scrollbar {
     text-align: left;
   }
 
-  .dialogue-slot--mindSideMinimal {
+  .dialogue-slot--mindSideMinimal,
+  .dialogue-slot--explorationSideMinimal {
     left: 24px;
     right: auto;
-    bottom: clamp(94px, 14vh, 128px);
-    width: min(255px, calc(100vw - 48px));
-    min-height: 4.5em;
+    bottom: clamp(56px, 8.5vh, 92px);
+    width: min(265px, calc(100vw - 48px));
+    min-height: 5.5em;
     align-items: flex-end;
     justify-content: flex-start;
     text-align: left;
@@ -297,9 +310,10 @@ body::-webkit-scrollbar {
   }
 
   .dialogue-caption--portraitSideMinimal,
-  .dialogue-caption--mindSideMinimal {
-    font-size: clamp(12px, 3.2vw, 14px);
-    line-height: 1.55;
+  .dialogue-caption--mindSideMinimal,
+  .dialogue-caption--explorationSideMinimal {
+    font-size: clamp(13px, 3.4vw, 14.5px);
+    line-height: 1.56;
   }
 
   .mind-typography-inner {

@@ -19,6 +19,7 @@ export interface ParticleCloudProps {
   voidFormation: ParticleFormation;
   portraitFormation?: ParticleFormation;
   mindFormation?: ParticleFormation;
+  explorationFormation?: ParticleFormation;
   timelineRef: React.RefObject<number>;
   timeRef: React.RefObject<number>;
   referenceDistance: number;
@@ -34,10 +35,13 @@ attribute vec3 aShardPivot;
 attribute vec4 aShardMeta;
 attribute vec3 aTargetPos;
 attribute vec4 aTargetMeta;
+attribute vec3 aExplorePos;
+attribute vec4 aExploreMeta;
 
 uniform float uTime;
 uniform float uTimeline;
 uniform float uHasPortrait;
+uniform float uHasExploration;
 uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
@@ -70,6 +74,11 @@ void main() {
   float size2 = aTargetMeta.y;
   float coreWeight = aTargetMeta.z;
   float arcU = aTargetMeta.w;
+
+  float lum3 = aExploreMeta.x;
+  float size3 = aExploreMeta.y;
+  float clusterId = aExploreMeta.z;
+  float layerDepth = aExploreMeta.w;
 
   // =====================================================================
   // PHASE 01-02 (0.0s - 10.2s): Infinite Void -> Complete Disappearance
@@ -165,15 +174,96 @@ void main() {
 
   vec3 mindFlowPos = mix(fracturedPos, aTargetPos, mindT) + threadOffset;
 
-  // Select Void vs Portrait-through-Mind trajectory cleanly across the 9.1s-14.1s blackout boundary
+  // =====================================================================
+  // SCENE 3 (48.2s - 74.0s): Exploration
+  // Phase B Neural Expansion -> Phase C Infinite Exploration ->
+  // Phase D Discovery Clusters -> Phase E Curiosity Hold
+  // =====================================================================
+  float releaseStart = mix(49.7, 48.2, 1.0 - coreWeight) + (seed - 0.5) * 0.48;
+  float expandT = smoothstep(releaseStart, 53.8, uTimeline) * uHasExploration;
+
+  float streamAngle = seed * 12.566 + layerDepth * 6.283 + arcU * 3.14159;
+  vec3 streamTarget = vec3(
+    cos(streamAngle) * (1.85 + 1.25 * layerDepth) + (aExplorePos.x * 0.25),
+    sin(streamAngle * 0.85 + seed * 4.3) * (1.05 + 0.65 * (1.0 - coreWeight)),
+    (layerDepth - 0.5) * 3.8 + sin(streamAngle * 1.4 + seed * 7.1) * 0.55
+  );
+  vec3 expandArc = vec3(
+    sin(seed * 19.1 + arcU * 6.283),
+    cos(seed * 13.7 + arcU * 4.18),
+    sin(seed * 27.3)
+  ) * 0.42 * sin(expandT * 3.14159265) * uMotionScale;
+
+  float inUniverse = smoothstep(49.2, 53.8, uTimeline) * (1.0 - smoothstep(59.4, 66.2, uTimeline)) * uHasExploration;
+  vec3 universeDrift = vec3(
+    sin(uTime * 0.19 + seed * 17.3 + streamTarget.y * 0.8),
+    cos(uTime * 0.16 + seed * 13.9 + streamTarget.x * 0.7),
+    sin(uTime * 0.14 + seed * 23.1 + streamTarget.z * 0.5)
+  ) * (0.14 + 0.14 * layerDepth) * uMotionScale * inUniverse;
+
+  vec3 universePos = mix(mindFlowPos, streamTarget, expandT) + expandArc + universeDrift;
+
+  float clusterStart = (clusterId < 0.1)
+    ? 57.6 + seed * 1.6
+    : mix(58.8, 63.1, (clusterId - 0.25) / 0.75) + (seed - 0.5) * 0.85;
+  float clusterEnd = clusterStart + mix(3.3, 4.1, seed);
+  float clusterT = smoothstep(clusterStart, clusterEnd, uTimeline) * uHasExploration;
+
+  vec3 settleArc = vec3(
+    cos(seed * 23.4 + clusterId * 6.28),
+    sin(seed * 17.9 + layerDepth * 3.14),
+    cos(seed * 31.1)
+  ) * 0.34 * sin(clusterT * 3.14159265) * uMotionScale;
+
+  // Ambient living kinetic motion inside settled Discovery & Curiosity clusters
+  float curiosityLive = smoothstep(64.5, 69.0, uTimeline) * uHasExploration * uMotionScale;
+  vec3 clusterBreath = vec3(0.0);
+  if (clusterId < 0.1) {
+    clusterBreath = vec3(
+      sin(uTime * 0.20 + seed * 19.7 + aExplorePos.y),
+      cos(uTime * 0.17 + seed * 14.3 + aExplorePos.x),
+      sin(uTime * 0.15 + seed * 27.1)
+    ) * 0.055 * curiosityLive;
+  } else if (clusterId < 0.35) {
+    clusterBreath = vec3(
+      sin(uTime * 0.45 + aExplorePos.y * 4.0) * 0.008,
+      cos(uTime * 0.45 + aExplorePos.x * 4.0) * 0.008,
+      sin(uTime * 0.35 + seed * 6.28) * 0.006
+    ) * curiosityLive;
+  } else if (clusterId < 0.62) {
+    clusterBreath = vec3(
+      cos(uTime * 0.55 + seed * 12.56) * 0.011,
+      sin(uTime * 0.50 + aExplorePos.z * 5.0) * 0.011,
+      sin(uTime * 0.55 + aExplorePos.x * 5.0) * 0.011
+    ) * curiosityLive;
+  } else if (clusterId < 0.88) {
+    float wavePhase = uTime * 0.95 + aExplorePos.x * 6.0;
+    clusterBreath = vec3(
+      0.0,
+      sin(wavePhase) * 0.015,
+      cos(wavePhase) * 0.015
+    ) * curiosityLive;
+  } else {
+    clusterBreath = vec3(
+      sin(uTime * 0.42 + seed * 9.4) * 0.012,
+      cos(uTime * 0.38 + aExplorePos.x * 3.5) * 0.012,
+      sin(uTime * 0.42 + aExplorePos.y * 3.5) * 0.010
+    ) * curiosityLive;
+  }
+
+  vec3 exploreFinalPos = mix(universePos, aExplorePos + clusterBreath, clusterT) + settleArc;
+
+  // Select Void vs Portrait->Mind->Exploration seamlessly
   float postBlackout = step(14.0, uTimeline);
-  vec3 pos = mix(voidPos, mindFlowPos, postBlackout);
+  float inExplore = step(48.15, uTimeline) * uHasExploration;
+  vec3 postBlackoutPos = mix(mindFlowPos, exploreFinalPos, inExplore);
+  vec3 pos = mix(voidPos, postBlackoutPos, postBlackout);
 
   // =====================================================================
   // Ambient Micro-Motion (settled Portrait & Mind Hold)
   // =====================================================================
   float settledPortrait = smoothstep(0.85, 1.0, entryT) * (1.0 - smoothstep(29.8, 31.0, uTimeline));
-  float mindState = smoothstep(38.4, 39.8, uTimeline);
+  float mindState = smoothstep(38.4, 39.8, uTimeline) * (1.0 - smoothstep(48.1, 50.5, uTimeline));
   float coreBreath = sin(uTime * 0.55 + pos.y * 1.7 + seed * 6.2831) * 0.0026 * uMotionScale * max(settledPortrait, mindState);
   float escapeDrift = settledPortrait * escape1 * (
     0.012 * sin(uTime * 0.75 + seed * 12.566) +
@@ -192,6 +282,8 @@ void main() {
   float perspectiveScale = uRefDist / dist;
 
   float targetSize = mix(size1, size2 * 0.84, mindT);
+  float exploreSize = mix(0.68 + 0.35 * layerDepth, size3 * 0.92, clusterT);
+  targetSize = mix(targetSize, exploreSize, expandT);
   float activeSize = mix(voidSize, targetSize, postBlackout);
   float flowShrink = 1.0 - 0.2 * threadBell;
   float basePx = mix(1.42, 2.70, activeSize * 0.62) * uPixelRatio * uPointScale * flowShrink;
@@ -207,7 +299,14 @@ void main() {
   float crackGlow = crackProx * smoothstep(29.8, 30.7, uTimeline) * (1.0 - smoothstep(32.2, 33.8, uTimeline)) * 0.24;
   float signalPulse = mindState * smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.35 + seed * 25.13)) * 0.24 * uMotionScale;
   float threadSpark = threadBell * (0.08 + 0.14 * smoothstep(0.7, 1.0, sin(seed * 31.4 + uTime * 1.8))) * uMotionScale;
-  float postBlackoutLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;
+  float mindAndPortraitLum = mix(basePortraitLum + crackGlow, lum2 + signalPulse, mindT) + threadSpark;
+
+  float universeLum = mix(0.24, 0.68, layerDepth) * (0.7 + 0.3 * sin(seed * 41.2));
+  float aiPulse = (clusterId > 0.4 && clusterId < 0.6)
+    ? smoothstep(0.75, 1.0, sin(uTime * 1.45 - length(aExplorePos - vec3(1.06, 0.42, -0.26)) * 14.0 + seed * 10.0)) * 0.18 * uMotionScale
+    : 0.0;
+  float exploreTargetLum = mix(universeLum, lum3 + aiPulse, clusterT);
+  float postBlackoutLum = mix(mindAndPortraitLum, exploreTargetLum, expandT);
 
   float shimmer = 1.0 + 0.03 * sin(uTime * 1.1 + seed * 19.3) * uMotionScale;
   float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer, postBlackout);
@@ -252,6 +351,7 @@ export function ParticleCloud({
   voidFormation,
   portraitFormation,
   mindFormation,
+  explorationFormation,
   timelineRef,
   timeRef,
   referenceDistance,
@@ -269,6 +369,7 @@ export function ParticleCloud({
     const geo = new BufferGeometry();
     const portrait = portraitFormation ?? voidFormation;
     const mind = mindFormation ?? portrait;
+    const exploration = explorationFormation ?? mind;
     const pivots = portrait.shardPivots ?? voidFormation.positions;
     const shardMeta = portrait.shardMeta ?? voidFormation.meta;
 
@@ -280,9 +381,11 @@ export function ParticleCloud({
     geo.setAttribute("aShardMeta", new BufferAttribute(shardMeta, 4));
     geo.setAttribute("aTargetPos", new BufferAttribute(mind.positions, 3));
     geo.setAttribute("aTargetMeta", new BufferAttribute(mind.meta, 4));
+    geo.setAttribute("aExplorePos", new BufferAttribute(exploration.positions, 3));
+    geo.setAttribute("aExploreMeta", new BufferAttribute(exploration.meta, 4));
     geo.computeBoundingSphere();
     return geo;
-  }, [voidFormation, portraitFormation, mindFormation]);
+  }, [voidFormation, portraitFormation, mindFormation, explorationFormation]);
 
   useEffect(() => {
     return () => {
@@ -295,6 +398,7 @@ export function ParticleCloud({
       uTime: { value: 0 },
       uTimeline: { value: 0 },
       uHasPortrait: { value: portraitFormation ? 1 : 0 },
+      uHasExploration: { value: explorationFormation ? 1 : 0 },
       uMotionScale: { value: reducedMotion ? 0 : 1 },
       uPixelRatio: { value: gl.getPixelRatio() },
       uPointScale: { value: pointSizeScale },
@@ -310,6 +414,7 @@ export function ParticleCloud({
     mat.uniforms.uTime.value = timeRef.current;
     mat.uniforms.uTimeline.value = timelineRef.current;
     mat.uniforms.uHasPortrait.value = portraitFormation ? 1 : 0;
+    mat.uniforms.uHasExploration.value = explorationFormation ? 1 : 0;
     mat.uniforms.uMotionScale.value = reducedMotion ? 0 : 1;
     mat.uniforms.uPixelRatio.value = gl.getPixelRatio();
     mat.uniforms.uPointScale.value = pointSizeScale;

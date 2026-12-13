@@ -1,3 +1,4 @@
+import { buildExplorationFormation } from "./explorationBuilder";
 import type { SceneFormationsBundle } from "./formationTypes";
 import { buildMindFormation, type ReferenceDensityField } from "./mindBuilder";
 import { samplePortraitPixels } from "./portraitSampler";
@@ -134,6 +135,8 @@ export async function loadSceneFormations(
           !msg.portraitShardMeta ||
           !msg.mindPositions ||
           !msg.mindMeta ||
+          !msg.explorationPositions ||
+          !msg.explorationMeta ||
           !msg.filamentPositions ||
           !msg.filamentMeta ||
           !msg.filamentSegments
@@ -141,6 +144,9 @@ export async function loadSceneFormations(
           reject(new Error(msg.error ?? "Scene formation worker returned invalid data"));
           return;
         }
+
+        const expW = msg.explorationWorldWidth ?? 5.4;
+        const expH = msg.explorationWorldHeight ?? 3.2;
 
         resolve({
           portrait: {
@@ -162,6 +168,15 @@ export async function loadSceneFormations(
             worldHeight: msg.mindWorldHeight ?? 2.04,
             positions: new Float32Array(msg.mindPositions),
             meta: new Float32Array(msg.mindMeta),
+          },
+          exploration: {
+            id: "exploration",
+            count: msg.count,
+            aspect: expW / expH,
+            worldWidth: expW,
+            worldHeight: expH,
+            positions: new Float32Array(msg.explorationPositions),
+            meta: new Float32Array(msg.explorationMeta),
           },
           filaments: {
             segmentCount: msg.filamentSegments,
@@ -187,7 +202,8 @@ export async function loadSceneFormations(
             refField,
             1703 + 2506
           );
-          resolve({ portrait, mind, filaments });
+          const exploration = buildExplorationFormation(targetCount, 1703 + 5606);
+          resolve({ portrait, mind, exploration, filaments });
         } catch (err) {
           reject(err);
         }
@@ -225,5 +241,6 @@ export async function loadSceneFormations(
     refField,
     1703 + 2506
   );
-  return { portrait, mind, filaments };
+  const exploration = buildExplorationFormation(targetCount, 1703 + 5606);
+  return { portrait, mind, exploration, filaments };
 }

@@ -88,7 +88,10 @@ function isTypingWindowActive(t: number): boolean {
     (t >= 1.35 && t <= 8.15) ||
     (t >= 10.35 && t <= 14.05) ||
     (t >= 21.1 && t <= 29.85) ||
-    (t >= 39.8 && t <= 42.8)
+    (t >= 39.8 && t <= 48.3) ||
+    (t >= 52.0 && t <= 58.3) ||
+    (t >= 58.8 && t <= 67.4) ||
+    (t >= 67.9 && t <= 74.0)
   );
 }
 
@@ -112,6 +115,15 @@ function computeMindCameraDistance(
   const distForWidth =
     (worldWidth * widthPadding) / (2 * halfTan * Math.max(0.3, aspect));
   return Math.max(distForHeight, distForWidth);
+}
+
+function computeExplorationCameraDistance(aspect: number): number {
+  const halfTan = Math.tan(FOV_RAD * 0.5);
+  const clusterW = aspect < 1 ? 3.55 : 3.25;
+  const clusterH = aspect < 1 ? 2.45 : 2.15;
+  const distForHeight = clusterH / (2 * halfTan);
+  const distForWidth = clusterW / (2 * halfTan * Math.max(0.3, aspect));
+  return Math.max(4.4, distForHeight, distForWidth);
 }
 
 interface SimulationProps {
@@ -175,6 +187,10 @@ function CinematicSimulation({
   const mindCamZ = useMemo(
     () => computeMindCameraDistance(aspect, mindWorldW, mindWorldH),
     [aspect, mindWorldW, mindWorldH]
+  );
+  const exploreCamZ = useMemo(
+    () => computeExplorationCameraDistance(aspect),
+    [aspect]
   );
 
   const pointSizeScale = useMemo(() => {
@@ -385,14 +401,24 @@ function CinematicSimulation({
       onTimelineUiTick(t);
     }
 
-    // 2. Camera Choreography across all 13 phases
+    // 2. Camera Choreography across Scenes 1, 2, and 3 (Exploration)
     const voidToBlackout = smoothstep(0.0, 9.0, t);
     const voidGlide = (1 - smoothstep(14.1, 20.6, t)) * (0.65 - 0.30 * voidToBlackout);
     const fracturePullback =
       Math.sin(smoothstep(29.8, 39.8, t) * Math.PI) * 0.58;
     const mindBlend = smoothstep(33.4, 39.8, t);
+    const exploreBlend = smoothstep(48.2, 55.2, t);
+    const exploreGlideZ = reducedMotion
+      ? 0
+      : -0.68 * Math.sin(smoothstep(49.5, 62.0, t) * Math.PI);
+
+    const mindStageCamZ = portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend;
     const baseCamZ =
-      portraitCamZ + (mindCamZ - portraitCamZ) * mindBlend + fracturePullback + voidGlide;
+      mindStageCamZ +
+      (exploreCamZ - mindStageCamZ) * exploreBlend +
+      fracturePullback +
+      voidGlide +
+      exploreGlideZ;
 
     state.camera.position.z = baseCamZ;
 
@@ -405,13 +431,17 @@ function CinematicSimulation({
         const settleWeight = Math.max(inVoid * 0.45, inPortrait);
         const voidDriftYaw = Math.sin(timeRef.current * 0.16) * 0.032 * inVoid;
         const mindArc = Math.sin(smoothstep(30.2, 39.6, t) * Math.PI) * 0.085;
+        const exploreArc = Math.sin(smoothstep(48.2, 68.5, t) * Math.PI) * 0.11;
         const ambientYaw =
-          Math.sin(timeRef.current * 0.30) * (0.036 + 0.024 * mindBlend) * inPortrait;
+          Math.sin(timeRef.current * 0.30) *
+          (0.036 + 0.024 * mindBlend + 0.022 * exploreBlend) *
+          inPortrait;
         const ambientPitch = Math.cos(timeRef.current * 0.22) * 0.015 * inPortrait;
         const targetYaw =
           voidDriftYaw +
           ambientYaw +
           mindArc +
+          exploreArc +
           pointerRef.current.x * 0.055 * settleWeight;
         const targetPitch =
           ambientPitch + pointerRef.current.y * 0.025 * settleWeight;
@@ -422,8 +452,12 @@ function CinematicSimulation({
           (targetPitch - groupRef.current.rotation.x) * Math.min(1, dt * 3.5);
       }
 
-      const targetOffsetY = (aspect < 1 ? 0.2 : 0.03) * mindBlend;
-      const targetOffsetX = (aspect >= 1 ? 0.08 : 0) * mindBlend;
+      const mindOffY = (aspect < 1 ? 0.2 : 0.03) * mindBlend;
+      const mindOffX = (aspect >= 1 ? 0.08 : 0) * mindBlend;
+      const exploreOffY = aspect < 1 ? 0.36 : 0.04;
+      const exploreOffX = aspect >= 1 ? 0.10 : 0;
+      const targetOffsetY = mindOffY + (exploreOffY - mindOffY) * exploreBlend;
+      const targetOffsetX = mindOffX + (exploreOffX - mindOffX) * exploreBlend;
       groupRef.current.position.y +=
         (targetOffsetY - groupRef.current.position.y) * Math.min(1, dt * 6);
       groupRef.current.position.x +=
@@ -516,6 +550,7 @@ function CinematicSimulation({
           voidFormation={voidFormation}
           portraitFormation={bundle?.portrait}
           mindFormation={bundle?.mind}
+          explorationFormation={bundle?.exploration}
           timelineRef={timelineRef}
           timeRef={timeRef}
           referenceDistance={portraitCamZ}

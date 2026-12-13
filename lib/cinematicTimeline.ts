@@ -24,17 +24,22 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "PORTRAIT_FRACTURE", startSec: 29.8, endSec: 33.0 },
   { id: "FRAGMENT_UNRAVEL", startSec: 33.0, endSec: 36.2 },
   { id: "MIND_FORMATION", startSec: 36.2, endSec: 39.8 },
-  { id: "MIND_HOLD", startSec: 39.8, endSec: 43.2 },
+  { id: "MIND_HOLD", startSec: 39.8, endSec: 44.0 },
+  { id: "EXPLORATION_MIND_HOLD", startSec: 44.0, endSec: 48.2 },
+  { id: "NEURAL_EXPANSION", startSec: 48.2, endSec: 52.8 },
+  { id: "INFINITE_EXPLORATION", startSec: 52.8, endSec: 59.0 },
+  { id: "EXPLORATION_DISCOVERY", startSec: 59.0, endSec: 68.0 },
+  { id: "EXPLORATION_CURIOSITY", startSec: 68.0, endSec: 74.0 },
 ] as const;
 
-export const TIMELINE_TOTAL_DURATION = 43.2;
+export const TIMELINE_TOTAL_DURATION = 74.0;
 
 /** Time when the opening portrait reconstruction finishes settling cleanly. */
 export const INTRO_COMPLETION_SEC = 20.8;
 
-/** Time window where scroll scrubs reversibly between Completed Portrait and Mind Hold. */
+/** Time window where scroll scrubs reversibly from Completed Portrait through Exploration. */
 export const SCROLL_START_SEC = 29.4;
-export const SCROLL_END_SEC = 42.6;
+export const SCROLL_END_SEC = 73.2;
 
 /**
  * Synchronized dialogue captions & narration cues sourced from
@@ -93,6 +98,66 @@ export const TYPED_DIALOGUE_CUES: readonly TypedCueSpec[] = [
     placementMode: "portraitSideMinimal",
     provisional: true,
   },
+  {
+    id: "cue-06-not-just-code",
+    text: "For me, technology has never been limited to just writing code.",
+    startSec: 44.1,
+    typingEndSec: 46.8,
+    holdEndSec: 47.6,
+    fadeOutEndSec: 48.2,
+    wordSpans: buildNaturalWordSpans(
+      "For me, technology has never been limited to just writing code.",
+      44.1,
+      46.8
+    ),
+    placementMode: "mindSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-07-endless-space",
+    text: "It's an endless space to explore, experiment, question, and create.",
+    startSec: 52.2,
+    typingEndSec: 55.6,
+    holdEndSec: 57.2,
+    fadeOutEndSec: 58.1,
+    wordSpans: buildNaturalWordSpans(
+      "It's an endless space to explore, experiment, question, and create.",
+      52.2,
+      55.6
+    ),
+    placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-08-discovery",
+    text: "From software development to artificial intelligence, from discovering new tools to imagining entirely new products...",
+    startSec: 59.0,
+    typingEndSec: 63.8,
+    holdEndSec: 66.2,
+    fadeOutEndSec: 67.2,
+    wordSpans: buildNaturalWordSpans(
+      "From software development to artificial intelligence, from discovering new tools to imagining entirely new products...",
+      59.0,
+      63.8
+    ),
+    placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-09-curiosity",
+    text: "There's always something that catches my curiosity.",
+    startSec: 68.1,
+    typingEndSec: 70.6,
+    holdEndSec: 72.8,
+    fadeOutEndSec: 73.9,
+    wordSpans: buildNaturalWordSpans(
+      "There's always something that catches my curiosity.",
+      68.1,
+      70.6
+    ),
+    placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
 ] as const;
 
 export const IDENTITY_TYPED_CUE: TypedCueSpec = {
@@ -112,6 +177,8 @@ export const MIND_TITLE_TYPED_CUE: TypedCueSpec = {
   text: "THE MIND",
   startSec: 40.0,
   typingEndSec: 40.85,
+  holdEndSec: 43.2,
+  fadeOutEndSec: 43.95,
   wordSpans: buildNaturalWordSpans("THE MIND", 40.0, 40.85),
   placementMode: "mindSideMinimal",
   provisional: true,
@@ -122,6 +189,8 @@ export const MIND_SUBTITLE_TYPED_CUE: TypedCueSpec = {
   text: "Where logic meets imagination.",
   startSec: 41.05,
   typingEndSec: 42.35,
+  holdEndSec: 43.2,
+  fadeOutEndSec: 43.95,
   wordSpans: buildNaturalWordSpans("Where logic meets imagination.", 41.05, 42.35),
   placementMode: "mindSideMinimal",
   provisional: true,
@@ -171,6 +240,42 @@ export const DIALOGUE_CUES: readonly DialogueCue[] = [
     startSec: 25.8,
     endSec: 29.7,
     placementMode: "portraitSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-06-not-just-code",
+    phase: "EXPLORATION_MIND_HOLD",
+    text: "For me, technology has never been limited to just writing code.",
+    startSec: 44.1,
+    endSec: 48.2,
+    placementMode: "mindSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-07-endless-space",
+    phase: "INFINITE_EXPLORATION",
+    text: "It's an endless space to explore, experiment, question, and create.",
+    startSec: 52.2,
+    endSec: 58.1,
+    placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-08-discovery",
+    phase: "EXPLORATION_DISCOVERY",
+    text: "From software development to artificial intelligence, from discovering new tools to imagining entirely new products...",
+    startSec: 59.0,
+    endSec: 67.2,
+    placementMode: "explorationSideMinimal",
+    provisional: true,
+  },
+  {
+    id: "cue-09-curiosity",
+    phase: "EXPLORATION_CURIOSITY",
+    text: "There's always something that catches my curiosity.",
+    startSec: 68.1,
+    endSec: 73.9,
+    placementMode: "explorationSideMinimal",
     provisional: true,
   },
 ] as const;
