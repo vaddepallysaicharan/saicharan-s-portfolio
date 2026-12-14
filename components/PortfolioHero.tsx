@@ -12,6 +12,7 @@ import { CinematicTypingText, useTypingClock } from "./CinematicTypingText";
 import { HeroPortraitCanvas } from "./HeroPortraitCanvas";
 import type { PortfolioAssemblyState } from "./PortfolioShell";
 import { MonochromeGithubIcon, MonochromeLinkedInIcon } from "./SocialIcons";
+import { StageErrorBoundary } from "./StageErrorBoundary";
 
 export interface PortfolioHeroProps {
   content: HeroContent;
@@ -193,11 +194,26 @@ export function PortfolioHero({
         </div>
 
         <div className="portfolio-hero-portrait-col">
-          <HeroPortraitCanvas
-            portraitFormation={portraitFormation}
-            portraitSrc={portraitSrc}
-            reducedMotion={reducedMotion}
-          />
+          <StageErrorBoundary
+            name="HeroPortraitCanvas"
+            fallback={
+              <div className="hero-portrait-stage">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={portraitSrc}
+                  alt="Monochrome portrait of Vaddepally Saicharan"
+                  className="hero-portrait-canvas"
+                  style={{ objectFit: "cover", filter: "grayscale(1) contrast(1.1)" }}
+                />
+              </div>
+            }
+          >
+            <HeroPortraitCanvas
+              portraitFormation={portraitFormation}
+              portraitSrc={portraitSrc}
+              reducedMotion={reducedMotion}
+            />
+          </StageErrorBoundary>
         </div>
       </div>
     </section>

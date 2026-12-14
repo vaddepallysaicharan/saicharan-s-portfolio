@@ -164,6 +164,7 @@ export class CinematicController {
       return;
     }
     audio.muted = this.muted;
+    audio.volume = 1.0;
     if (this.mode === "AUTO_PLAYING" && !this.muted) {
       audio
         .play()
@@ -202,6 +203,7 @@ export class CinematicController {
       return;
     }
     audio.muted = false;
+    audio.volume = 1.0;
     this.syncAudioCurrentTime(audio, this.timelineSec);
     if (this.mode === "AUTO_PLAYING") {
       audio

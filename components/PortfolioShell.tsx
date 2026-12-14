@@ -11,6 +11,7 @@ import { PortfolioJourney } from "./PortfolioJourney";
 import { PortfolioNav } from "./PortfolioNav";
 import { PortfolioProjects } from "./PortfolioProjects";
 import { PortfolioTechnologies } from "./PortfolioTechnologies";
+import { StageErrorBoundary } from "./StageErrorBoundary";
 
 export type PortfolioAssemblyState = "prestaging" | "assembling" | "ready";
 
@@ -70,10 +71,12 @@ export function PortfolioShell({
       aria-hidden={assemblyState !== "ready" ? true : undefined}
     >
       {assemblyState !== "prestaging" && (
-        <HeroSparkBackdrop
-          fromSparkCompletion={fromSparkCompletion}
-          reducedMotion={reducedMotion}
-        />
+        <StageErrorBoundary name="HeroSparkBackdrop">
+          <HeroSparkBackdrop
+            fromSparkCompletion={fromSparkCompletion}
+            reducedMotion={reducedMotion}
+          />
+        </StageErrorBoundary>
       )}
 
       <PortfolioNav

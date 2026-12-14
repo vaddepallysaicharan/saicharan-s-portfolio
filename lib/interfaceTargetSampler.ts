@@ -382,15 +382,15 @@ export function samplePortfolioInterfaceTargets(
       const btns = rootEl.querySelectorAll<HTMLElement>(".portfolio-hero-actions .portfolio-btn");
       btns.forEach((btn, idx) => {
         const br = btn.getBoundingClientRect();
-        sampleRoundedRectOutline(br, 999, isMobile ? 260 : 420, 3, idx === 0 ? 0.96 : 0.78, 0.96, rand, points);
-        sampleTextElementPixels(btn, 3, isMobile ? 340 : 560, idx === 0 ? 0.96 : 0.88, 0.92, rand, points, offCanvas, offCtx);
+        sampleRoundedRectOutline(br, 999, isMobile ? 320 : 520, 3, idx === 0 ? 0.98 : 0.84, 0.98, rand, points);
+        sampleTextElementPixels(btn, 3, isMobile ? 400 : 680, idx === 0 ? 0.98 : 0.9, 0.94, rand, points, offCanvas, offCtx);
       });
 
       const socials = rootEl.querySelectorAll<HTMLElement>(".portfolio-hero-socials .portfolio-social-link");
       socials.forEach((soc) => {
         const sr = soc.getBoundingClientRect();
-        sampleRoundedRectOutline(sr, 8, isMobile ? 90 : 140, 3, 0.56, 0.82, rand, points);
-        sampleTextElementPixels(soc, 3, isMobile ? 160 : 280, 0.82, 0.88, rand, points, offCanvas, offCtx);
+        sampleRoundedRectOutline(sr, 8, isMobile ? 110 : 170, 3, 0.64, 0.86, rand, points);
+        sampleTextElementPixels(soc, 3, isMobile ? 200 : 340, 0.88, 0.9, rand, points, offCanvas, offCtx);
       });
     }
 

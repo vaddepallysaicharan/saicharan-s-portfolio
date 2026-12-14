@@ -100,6 +100,7 @@ export interface PortraitSceneProps {
   controller: CinematicController;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
   onWebGLFailure: () => void;
+  onRendererReady?: () => void;
 }
 
 const FOV_DEG = 40;
@@ -168,6 +169,7 @@ interface SimulationProps {
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
   onContextLost: () => void;
   onContextRestored: () => void;
+  onRendererReady?: () => void;
 }
 
 function CinematicSimulation({
@@ -179,10 +181,12 @@ function CinematicSimulation({
   introOverlayRef,
   onContextLost,
   onContextRestored,
+  onRendererReady,
 }: SimulationProps) {
   const { size, gl, invalidate, setDpr } = useThree();
   const groupRef = useRef<Group>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
+  const readyNotifiedRef = useRef(false);
   const frameWindowRef = useRef<number[]>([]);
   const frameCounterRef = useRef(0);
   const dprSteppedDownRef = useRef(false);
@@ -287,6 +291,10 @@ function CinematicSimulation({
   }, [reducedMotion]);
 
   useFrame((state, delta) => {
+    if (!readyNotifiedRef.current) {
+      readyNotifiedRef.current = true;
+      onRendererReady?.();
+    }
     const dt = Math.min(0.05, Math.max(0.001, delta));
     const dtMs = delta * 1000;
 
@@ -539,6 +547,7 @@ export const PortraitScene = memo(function PortraitScene({
   controller,
   introOverlayRef,
   onWebGLFailure,
+  onRendererReady,
 }: PortraitSceneProps) {
   const [contextLost, setContextLost] = useState(false);
 
@@ -581,6 +590,7 @@ export const PortraitScene = memo(function PortraitScene({
               onWebGLFailure();
             }}
             onContextRestored={() => setContextLost(false)}
+            onRendererReady={onRendererReady}
           />
         </Canvas>
       )}

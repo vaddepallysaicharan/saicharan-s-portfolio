@@ -18,6 +18,7 @@ export interface InterfaceAssemblyCanvasProps {
   portfolioRootRef: RefObject<HTMLDivElement | null>;
   portraitFormation?: ParticleFormation;
   reducedMotion: boolean;
+  onTargetsReady?: () => void;
 }
 
 const VERTEX_SHADER = /* glsl */ `
@@ -212,6 +213,7 @@ export function InterfaceAssemblyCanvas({
   portfolioRootRef,
   portraitFormation,
   reducedMotion,
+  onTargetsReady,
 }: InterfaceAssemblyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [targets, setTargets] = useState<InterfaceSampleTargets | null>(null);
@@ -251,6 +253,7 @@ export function InterfaceAssemblyCanvas({
         );
         if (!cancelled) {
           setTargets(sampled);
+          onTargetsReady?.();
         }
       });
     };
@@ -267,7 +270,7 @@ export function InterfaceAssemblyCanvas({
       window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
     };
-  }, [active, cinematicFormation, portfolioRootRef, portraitFormation, reducedMotion]);
+  }, [active, cinematicFormation, onTargetsReady, portfolioRootRef, portraitFormation, reducedMotion]);
 
   // Upload sampled targets once and drive 60fps shader interpolation off controller timeline
   useEffect(() => {

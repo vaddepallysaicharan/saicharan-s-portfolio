@@ -20,6 +20,8 @@ export interface WebGLFallbackProps {
   reducedMotion: boolean;
   controller: CinematicController;
   introOverlayRef: React.RefObject<HTMLDivElement | null>;
+  onRendererReady?: () => void;
+  onCanvas2DFailure?: () => void;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -41,17 +43,26 @@ export const WebGLFallback = memo(function WebGLFallback({
   reducedMotion,
   controller,
   introOverlayRef,
+  onRendererReady,
+  onCanvas2DFailure,
 }: WebGLFallbackProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      onCanvas2DFailure?.();
+      return;
+    }
     const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
+    if (!ctx) {
+      onCanvas2DFailure?.();
+      return;
+    }
 
     let rafId = 0;
     let lastNow = performance.now();
+    let notifiedReady = false;
 
     const syncChromeVars = (t: number, introDone: boolean) => {
       if (!introOverlayRef.current) return;
@@ -74,10 +85,16 @@ export const WebGLFallback = memo(function WebGLFallback({
       syncChromeVars(t, snap.introCompleted);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const width = window.innerWidth;
-      const height = window.innerHeight;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(1, rect.width || window.innerWidth);
+      const height = Math.max(1, rect.height || window.innerHeight);
       const targetW = Math.max(1, Math.round(width * dpr));
       const targetH = Math.max(1, Math.round(height * dpr));
+
+      if (!notifiedReady) {
+        notifiedReady = true;
+        onRendererReady?.();
+      }
 
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
@@ -503,7 +520,15 @@ export const WebGLFallback = memo(function WebGLFallback({
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", scheduleFrame);
     };
-  }, [bundle, controller, introOverlayRef, reducedMotion, voidFormation]);
+  }, [
+    bundle,
+    controller,
+    introOverlayRef,
+    onCanvas2DFailure,
+    onRendererReady,
+    reducedMotion,
+    voidFormation,
+  ]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="stage-canvas" />;
 });

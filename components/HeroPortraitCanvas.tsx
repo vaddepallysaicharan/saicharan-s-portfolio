@@ -20,6 +20,10 @@ uniform float uMotionScale;
 uniform float uPixelRatio;
 uniform float uPointScale;
 uniform vec2 uTilt;
+uniform vec2 uPointerNdc;
+uniform float uPointerStrength;
+uniform float uInteractionRadius;
+uniform float uInteractionStrength;
 uniform float uAspect;
 uniform float uReveal;
 
@@ -71,6 +75,18 @@ void main() {
   float projX = (r2.x * focal) / (dist * max(0.45, uAspect));
   float projY = (r2.y * focal) / dist;
 
+  // Localized GPU particle repulsion & tangential flow around cursor/touch
+  vec2 isoDelta = vec2((projX - uPointerNdc.x) * min(1.0, uAspect), projY - uPointerNdc.y);
+  float ptrDist = length(isoDelta);
+  float radFalloff = exp(-(ptrDist * ptrDist) / max(0.0004, uInteractionRadius * uInteractionRadius));
+  float regionFreedom = mix(0.28, 1.0, 1.0 - coreBox * 0.85);
+  vec2 pushDir = normalize(isoDelta + vec2(0.0001, 0.0002));
+  vec2 flowTangent = vec2(-pushDir.y, pushDir.x) * (seed < 0.5 ? 1.0 : -1.0);
+  float dispAmp = radFalloff * uPointerStrength * uInteractionStrength * regionFreedom * uMotionScale;
+  vec2 dispNdc = pushDir * dispAmp + flowTangent * (dispAmp * 0.42 * (1.0 - coreBox * 0.6));
+  projX += dispNdc.x / max(0.45, min(1.0, uAspect));
+  projY += dispNdc.y;
+
   gl_Position = vec4(projX, projY, 0.0, 1.0);
 
   // High-definition 4-tier particle size distribution + optical pinpoint life
@@ -86,7 +102,8 @@ void main() {
   float innerPulse = (0.14 + 0.11 * focalTier) * sin(uTime * 1.12 + seed * 18.8495 + aPos.y * 1.65);
   float innerLife = 1.0 + (innerPulse + 0.18 * waveFocus) * uMotionScale;
   float depthCue = clamp(0.88 + r2.z * 0.48, 0.72, 1.08);
-  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.09 * focalTier) * uReveal, 0.0, 1.0);
+  float ptrGlow = radFalloff * uPointerStrength * 0.24 * uMotionScale;
+  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.09 * focalTier) * uReveal + ptrGlow * silhouetteFade, 0.0, 1.0);
 }
 `;
 
@@ -186,11 +203,12 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
     if (typeof window === "undefined") return 26000;
     if (window.innerWidth < 768) {
       const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
-      return mem <= 2 ? 16000 : 24000;
+      return mem <= 2 ? 10000 : 16000;
     }
     return 52000;
   });
   const [forceCanvas2d, setForceCanvas2d] = useState(false);
+  const [useStaticFallback, setUseStaticFallback] = useState(false);
 
   useEffect(() => {
     if (portraitFormation) return;
@@ -210,7 +228,10 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         c.width = w;
         c.height = h;
         const ctx = c.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return;
+        if (!ctx) {
+          if (!aborted) setUseStaticFallback(true);
+          return;
+        }
         ctx.drawImage(img, 0, 0, w, h);
         const imgData = ctx.getImageData(0, 0, w, h);
         const sampled = samplePortraitPixels(
@@ -222,7 +243,9 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
           setFallbackPortrait(sampled);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!aborted) setUseStaticFallback(true);
+      });
     return () => {
       aborted = true;
     };
@@ -244,26 +267,54 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
 
     let rafId = 0;
     let disposed = false;
-    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0, active: false, strength: 0 };
 
-    const onPointerMove = (e: PointerEvent) => {
+    const updatePointerFromClient = (clientX: number, clientY: number) => {
       if (reducedMotion) return;
       const rect = canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-      pointer.tx = Math.max(-1, Math.min(1, nx));
-      pointer.ty = Math.max(-1, Math.min(1, ny));
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+      if (nx >= -1.12 && nx <= 1.12 && ny >= -1.12 && ny <= 1.12) {
+        pointer.tx = Math.max(-1.05, Math.min(1.05, nx));
+        pointer.ty = Math.max(-1.05, Math.min(1.05, ny));
+        pointer.active = true;
+      } else {
+        pointer.active = false;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      updatePointerFromClient(e.clientX, e.clientY);
     };
 
     const onPointerLeave = () => {
-      pointer.tx = 0;
-      pointer.ty = 0;
+      pointer.active = false;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        updatePointerFromClient(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const onTouchEnd = () => {
+      pointer.active = false;
     };
 
     if (!reducedMotion) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
       canvas.addEventListener("pointerleave", onPointerLeave);
+      canvas.addEventListener("touchstart", onTouchStart, { passive: true });
+      canvas.addEventListener("touchmove", onTouchMove, { passive: true });
+      canvas.addEventListener("touchend", onTouchEnd, { passive: true });
+      canvas.addEventListener("touchcancel", onTouchEnd, { passive: true });
     }
 
     const webglCtx = !force2d
@@ -324,6 +375,10 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
           const uDprLoc = gl.getUniformLocation(program, "uPixelRatio");
           const uPointScaleLoc = gl.getUniformLocation(program, "uPointScale");
           const uTiltLoc = gl.getUniformLocation(program, "uTilt");
+          const uPtrNdcLoc = gl.getUniformLocation(program, "uPointerNdc");
+          const uPtrStrLoc = gl.getUniformLocation(program, "uPointerStrength");
+          const uIntRadLoc = gl.getUniformLocation(program, "uInteractionRadius");
+          const uIntStrLoc = gl.getUniformLocation(program, "uInteractionStrength");
           const uAspectLoc = gl.getUniformLocation(program, "uAspect");
           const uRevealLoc = gl.getUniformLocation(program, "uReveal");
 
@@ -348,8 +403,13 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
               canvas.height = targetH;
             }
 
-            pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 4.0);
-            pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 4.0);
+            const posAlpha = 1 - Math.exp(-dt * 14.0);
+            pointer.x += (pointer.tx - pointer.x) * posAlpha;
+            pointer.y += (pointer.ty - pointer.y) * posAlpha;
+            const targetStrength = pointer.active ? 1.0 : 0.0;
+            const strRate = pointer.active ? 11.0 : 4.2;
+            pointer.strength +=
+              (targetStrength - pointer.strength) * (1 - Math.exp(-dt * strRate));
 
             gl.viewport(0, 0, targetW, targetH);
             gl.clearColor(0, 0, 0, 0);
@@ -374,6 +434,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             gl.vertexAttribPointer(aMetaLoc, 4, gl.FLOAT, false, 0, 0);
 
             const aspect = cssW / Math.max(1, cssH);
+            const isMobileCanvas = cssW < 520;
             const pointScale = Math.max(0.72, Math.min(1.06, cssW / 540));
 
             gl.uniform1f(uTimeLoc, reducedMotion ? 0 : elapsed);
@@ -382,9 +443,13 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             gl.uniform1f(uPointScaleLoc, pointScale);
             gl.uniform2f(
               uTiltLoc,
-              pointer.x * 0.028,
-              pointer.y * 0.018
+              pointer.x * 0.022 * pointer.strength,
+              -pointer.y * 0.014 * pointer.strength
             );
+            gl.uniform2f(uPtrNdcLoc, pointer.x, pointer.y);
+            gl.uniform1f(uPtrStrLoc, reducedMotion ? 0 : pointer.strength);
+            gl.uniform1f(uIntRadLoc, 0.22);
+            gl.uniform1f(uIntStrLoc, isMobileCanvas ? 0.055 : 0.085);
             gl.uniform1f(uAspectLoc, aspect);
             gl.uniform1f(uRevealLoc, 1.0);
 
@@ -425,6 +490,10 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             if (!reducedMotion) {
               window.removeEventListener("pointermove", onPointerMove);
               canvas.removeEventListener("pointerleave", onPointerLeave);
+              canvas.removeEventListener("touchstart", onTouchStart);
+              canvas.removeEventListener("touchmove", onTouchMove);
+              canvas.removeEventListener("touchend", onTouchEnd);
+              canvas.removeEventListener("touchcancel", onTouchEnd);
             }
             gl.deleteBuffer(posBuf);
             gl.deleteBuffer(metaBuf);
@@ -441,10 +510,14 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
 
     // Crisp Canvas2D fallback if WebGL is unavailable
     const ctx2d = canvas.getContext("2d", { alpha: false });
-    if (!ctx2d) return;
+    if (!ctx2d) {
+      setUseStaticFallback(true);
+      return;
+    }
 
     const drawFallback2d = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 1.75;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const rect = canvas.getBoundingClientRect();
       const targetW = Math.max(1, Math.round(rect.width * dpr));
       const targetH = Math.max(1, Math.round(rect.height * dpr));
@@ -480,6 +553,10 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       if (!reducedMotion) {
         window.removeEventListener("pointermove", onPointerMove);
         canvas.removeEventListener("pointerleave", onPointerLeave);
+        canvas.removeEventListener("touchstart", onTouchStart);
+        canvas.removeEventListener("touchmove", onTouchMove);
+        canvas.removeEventListener("touchend", onTouchEnd);
+        canvas.removeEventListener("touchcancel", onTouchEnd);
       }
     };
   }, [activeSample, forceCanvas2d, reducedMotion]);
@@ -489,12 +566,22 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       className="hero-portrait-stage"
       data-portrait-particles={activeSample?.count ?? 0}
     >
-      <canvas
-        ref={canvasRef}
-        className="hero-portrait-canvas"
-        role="img"
-        aria-label="Monochrome particle portrait of Vaddepally Saicharan"
-      />
+      {useStaticFallback ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={portraitSrc}
+          alt="Monochrome portrait of Vaddepally Saicharan"
+          className="hero-portrait-canvas"
+          style={{ objectFit: "cover", filter: "grayscale(1) contrast(1.1)" }}
+        />
+      ) : (
+        <canvas
+          ref={canvasRef}
+          className="hero-portrait-canvas"
+          role="img"
+          aria-label="Monochrome particle portrait of Vaddepally Saicharan"
+        />
+      )}
     </div>
   );
 });

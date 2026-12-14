@@ -1,3 +1,15 @@
+import type { PlaybackMode } from "./formationTypes";
+
+export type HandoffStateId =
+  | "INTRO_PLAYING"
+  | "FINAL_DIALOGUE_HOLD"
+  | "PARTICLE_CLOSURE"
+  | "INTERFACE_TARGETS_READY"
+  | "PARTICLE_REDISTRIBUTION"
+  | "INTERFACE_CONSTRUCTION"
+  | "HTML_HANDOFF"
+  | "PORTFOLIO_ACTIVE";
+
 export interface InterfaceRevealWeights {
   readonly nav: number;
   readonly name: number;
@@ -11,6 +23,40 @@ export interface InterfaceRevealWeights {
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Authoritative state machine governing the final dialogue hold, particle closure,
+ * DOM target readiness, particle redistribution, interface construction, HTML handoff,
+ * and final active portfolio state.
+ */
+export function resolveHandoffState(
+  mode: PlaybackMode,
+  timelineSec: number,
+  targetsReady: boolean
+): HandoffStateId {
+  if (mode === "COMPLETED" || mode === "SKIPPED") {
+    return "PORTFOLIO_ACTIVE";
+  }
+  if (timelineSec < 109.68) {
+    return "INTRO_PLAYING";
+  }
+  if (timelineSec < 112.0) {
+    return "FINAL_DIALOGUE_HOLD";
+  }
+  if (timelineSec < 112.85) {
+    return "PARTICLE_CLOSURE";
+  }
+  if (timelineSec < 113.2) {
+    return targetsReady ? "INTERFACE_TARGETS_READY" : "PARTICLE_CLOSURE";
+  }
+  if (timelineSec < 114.25) {
+    return "PARTICLE_REDISTRIBUTION";
+  }
+  if (timelineSec < 117.65) {
+    return "INTERFACE_CONSTRUCTION";
+  }
+  return "HTML_HANDOFF";
 }
 
 /**

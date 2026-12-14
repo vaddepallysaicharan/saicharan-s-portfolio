@@ -5,7 +5,7 @@ import { CinematicController } from "../lib/cinematicController";
 import { TIMELINE_TOTAL_DURATION } from "../lib/cinematicTimeline";
 import {
   prefersReducedMotion,
-  probeWebGL,
+  probeWebGLCapabilities,
   selectQualityTier,
 } from "../lib/deviceTier";
 import type {
@@ -14,7 +14,11 @@ import type {
   SceneFormationsBundle,
 } from "../lib/formationTypes";
 import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
-import { computeInterfaceRevealWeights } from "../lib/interfaceAssemblyProgress";
+import {
+  computeInterfaceRevealWeights,
+  resolveHandoffState,
+  type HandoffStateId,
+} from "../lib/interfaceAssemblyProgress";
 import { loadSceneFormations } from "../lib/loadSceneFormations";
 import { buildVoidFormation } from "../lib/voidBuilder";
 import { InterfaceAssemblyCanvas } from "./InterfaceAssemblyCanvas";
@@ -24,7 +28,18 @@ import {
   type PortfolioAssemblyState,
 } from "./PortfolioShell";
 import { PortraitScene } from "./PortraitScene";
+import { StageErrorBoundary } from "./StageErrorBoundary";
 import { WebGLFallback } from "./WebGLFallback";
+
+export type BootState =
+  | "BOOT"
+  | "INTRO_LOADING"
+  | "INTRO_PLAYING"
+  | "INTERFACE_FORMATION"
+  | "PORTFOLIO_ACTIVE"
+  | "FALLBACK_PORTFOLIO";
+
+const INTRO_INIT_TIMEOUT_MS = 4500;
 
 declare global {
   interface Window {
@@ -72,9 +87,14 @@ export default function ClientStage({
   const [useFallback, setUseFallback] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("fallback") === "canvas2d") return true;
-    return !probeWebGL().webgl;
+    const caps = probeWebGLCapabilities();
+    return !caps.compatibleForFullCinematic;
   });
   const [bundle, setBundle] = useState<SceneFormationsBundle | null>(null);
+  const [rendererReady, setRendererReady] = useState<boolean>(false);
+  const [forceFallbackPortfolio, setForceFallbackPortfolio] = useState<boolean>(
+    () => new URLSearchParams(window.location.search).get("fallback") === "html"
+  );
 
   const voidFormation = useMemo(
     () => buildVoidFormation(tier.particleCount),
@@ -109,6 +129,10 @@ export default function ClientStage({
   const [assemblyTimelineSec, setAssemblyTimelineSec] = useState<number>(() =>
     controller.getSnapshot().timelineSec
   );
+  const [targetsReady, setTargetsReady] = useState<boolean>(false);
+  const [handoffState, setHandoffState] = useState<HandoffStateId>(() =>
+    resolveHandoffState(controller.getMode(), controller.getSnapshot().timelineSec, false)
+  );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
@@ -123,8 +147,25 @@ export default function ClientStage({
     setUseFallback(true);
   }, []);
 
+  const handleRendererReady = useCallback(() => {
+    setRendererReady(true);
+  }, []);
+
+  const enterFallbackPortfolio = useCallback(() => {
+    setForceFallbackPortfolio(true);
+    setUseFallback(true);
+    setCinematicGpuMounted(false);
+    controller.skipIntro();
+  }, [controller]);
+
+  const handleTargetsReady = useCallback(() => {
+    setTargetsReady(true);
+  }, []);
+
   const handleReplay = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
+    setForceFallbackPortfolio(false);
+    setRendererReady(false);
     setCinematicGpuMounted(true);
     controller.replay();
   }, [controller]);
@@ -189,9 +230,10 @@ export default function ClientStage({
         }
       }
       setAssemblyWindow((prev) => (prev === nextWin ? prev : nextWin));
-      if (!unlocked && nextWin === "assembling") {
+      if (!unlocked && (nextWin === "assembling" || snap.timelineSec >= 109.68)) {
         setAssemblyTimelineSec(snap.timelineSec);
       }
+      setHandoffState(resolveHandoffState(snap.mode, snap.timelineSec, targetsReady));
       applyRevealWeights(
         snap.timelineSec,
         !unlocked && nextWin !== "none",
@@ -201,7 +243,7 @@ export default function ClientStage({
 
     syncFromSnap(controller.getSnapshot());
     return controller.subscribe(syncFromSnap);
-  }, [controller]);
+  }, [controller, targetsReady]);
 
   // Expose diagnostic controller API only in dev mode or when explicitly requested with ?debug=1
   useEffect(() => {
@@ -271,11 +313,17 @@ export default function ClientStage({
 
     if (!unlocked) return;
 
-    const releaseDelayMs = reducedMotion
-      ? 40
-      : playbackMode === "SKIPPED"
-        ? 450
-        : 950;
+    const releaseDelayMs = forceFallbackPortfolio
+      ? 0
+      : reducedMotion
+        ? 40
+        : playbackMode === "SKIPPED"
+          ? tier.isMobile
+            ? 80
+            : 450
+          : tier.isMobile
+            ? 120
+            : 950;
     const timer = window.setTimeout(() => {
       setCinematicGpuMounted(false);
     }, releaseDelayMs);
@@ -283,7 +331,25 @@ export default function ClientStage({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [playbackMode, reducedMotion]);
+  }, [forceFallbackPortfolio, playbackMode, reducedMotion, tier.isMobile]);
+
+  // Bounded initialization timeout: never leave mobile/low-end users stuck in INTRO_LOADING
+  useEffect(() => {
+    if (
+      rendererReady ||
+      forceFallbackPortfolio ||
+      playbackMode === "COMPLETED" ||
+      playbackMode === "SKIPPED"
+    ) {
+      return;
+    }
+    const timeoutId = window.setTimeout(() => {
+      enterFallbackPortfolio();
+    }, INTRO_INIT_TIMEOUT_MS);
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [enterFallbackPortfolio, forceFallbackPortfolio, playbackMode, rendererReady]);
 
   useEffect(() => {
     return () => {
@@ -401,7 +467,9 @@ export default function ClientStage({
   }, [controller, portraitSrc, mindRefSrc, tier]);
 
   const portfolioUnlocked =
-    playbackMode === "COMPLETED" || playbackMode === "SKIPPED";
+    forceFallbackPortfolio ||
+    playbackMode === "COMPLETED" ||
+    playbackMode === "SKIPPED";
   const shouldMountPortfolio =
     portfolioUnlocked ||
     (!useFallback && !reducedMotion && assemblyWindow !== "none");
@@ -410,6 +478,16 @@ export default function ClientStage({
     : assemblyWindow === "assembling"
       ? "assembling"
       : "prestaging";
+
+  const bootState: BootState = forceFallbackPortfolio
+    ? "FALLBACK_PORTFOLIO"
+    : portfolioUnlocked
+      ? "PORTFOLIO_ACTIVE"
+      : !rendererReady
+        ? "INTRO_LOADING"
+        : assemblyWindow !== "none"
+          ? "INTERFACE_FORMATION"
+          : "INTRO_PLAYING";
 
   useEffect(() => {
     const shellEl = portfolioShellRef.current;
@@ -433,46 +511,57 @@ export default function ClientStage({
     <div
       className={`cinematic-shell${portfolioUnlocked ? " cinematic-shell--unlocked" : ""}`}
       data-playback-mode={playbackMode}
+      data-handoff-state={handoffState}
+      data-boot-state={bootState}
     >
-      {cinematicGpuMounted && (
-        <main
-          className={`stage${portfolioUnlocked ? " stage--fading" : ""}`}
-          tabIndex={portfolioUnlocked ? -1 : 0}
-          aria-hidden={portfolioUnlocked}
-          aria-label="Vaddepally Saicharan: Continuous Cinematic Developer Portfolio"
-        >
-          <p className="sr-only">
-            Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Technology Solar System, Connection, Technology Structures, and The Next Spark.
-          </p>
-          {!useFallback && (
-            <PortraitScene
-              voidFormation={voidFormation}
-              bundle={bundle}
-              tier={tier}
-              reducedMotion={reducedMotion}
+      {cinematicGpuMounted && !forceFallbackPortfolio && (
+        <StageErrorBoundary name="CinematicStageLayer" onError={enterFallbackPortfolio}>
+          <main
+            className={`stage${portfolioUnlocked ? " stage--fading" : ""}`}
+            tabIndex={portfolioUnlocked ? -1 : 0}
+            aria-hidden={portfolioUnlocked}
+            aria-label="Vaddepally Saicharan: Continuous Cinematic Developer Portfolio"
+          >
+            <p className="sr-only">
+              Automatic continuous particle film: Infinite Space, Identity Reveal, Portrait Reconstruction, Chiseled Fracture, The Mind, Technology Solar System, Connection, Technology Structures, and The Next Spark.
+            </p>
+            {!useFallback && (
+              <StageErrorBoundary name="PortraitScene" onError={handleWebGLFailure}>
+                <PortraitScene
+                  voidFormation={voidFormation}
+                  bundle={bundle}
+                  tier={tier}
+                  reducedMotion={reducedMotion}
+                  controller={controller}
+                  introOverlayRef={introOverlayRef}
+                  onWebGLFailure={handleWebGLFailure}
+                  onRendererReady={handleRendererReady}
+                />
+              </StageErrorBoundary>
+            )}
+            {useFallback && (
+              <StageErrorBoundary name="WebGLFallback" onError={enterFallbackPortfolio}>
+                <WebGLFallback
+                  voidFormation={voidFormation}
+                  bundle={bundle}
+                  reducedMotion={reducedMotion}
+                  controller={controller}
+                  introOverlayRef={introOverlayRef}
+                  onRendererReady={handleRendererReady}
+                  onCanvas2DFailure={enterFallbackPortfolio}
+                />
+              </StageErrorBoundary>
+            )}
+            <IntroOverlay
+              containerRef={introOverlayRef}
               controller={controller}
-              introOverlayRef={introOverlayRef}
-              onWebGLFailure={handleWebGLFailure}
+              narrationSrc={narrationSrc}
+              audioRef={audioRef}
+              onAudioAttached={handleAudioAttached}
+              bundleReady={Boolean(bundle)}
             />
-          )}
-          {useFallback && (
-            <WebGLFallback
-              voidFormation={voidFormation}
-              bundle={bundle}
-              reducedMotion={reducedMotion}
-              controller={controller}
-              introOverlayRef={introOverlayRef}
-            />
-          )}
-          <IntroOverlay
-            containerRef={introOverlayRef}
-            controller={controller}
-            narrationSrc={narrationSrc}
-            audioRef={audioRef}
-            onAudioAttached={handleAudioAttached}
-            bundleReady={Boolean(bundle)}
-          />
-        </main>
+          </main>
+        </StageErrorBoundary>
       )}
 
       {shouldMountPortfolio && (
@@ -481,7 +570,8 @@ export default function ClientStage({
           assemblyState={resolvedAssemblyState}
           assemblyTimelineSec={assemblyTimelineSec}
           fromSparkCompletion={
-            playbackMode === "COMPLETED" || resolvedAssemblyState !== "ready"
+            !forceFallbackPortfolio &&
+            (playbackMode === "COMPLETED" || resolvedAssemblyState !== "ready")
           }
           portraitFormation={bundle?.portrait}
           portraitSrc={portraitSrc}
@@ -494,14 +584,17 @@ export default function ClientStage({
         !useFallback &&
         !reducedMotion &&
         assemblyWindow !== "none" && (
-          <InterfaceAssemblyCanvas
-            cinematicFormation={voidFormation}
-            active={true}
-            controller={controller}
-            portfolioRootRef={portfolioShellRef}
-            portraitFormation={bundle?.portrait}
-            reducedMotion={reducedMotion}
-          />
+          <StageErrorBoundary name="InterfaceAssemblyCanvas">
+            <InterfaceAssemblyCanvas
+              cinematicFormation={voidFormation}
+              active={true}
+              controller={controller}
+              portfolioRootRef={portfolioShellRef}
+              portraitFormation={bundle?.portrait}
+              reducedMotion={reducedMotion}
+              onTargetsReady={handleTargetsReady}
+            />
+          </StageErrorBoundary>
         )}
     </div>
   );
