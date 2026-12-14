@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CinematicController } from "../lib/cinematicController";
-import { TIMELINE_TOTAL_DURATION } from "../lib/cinematicTimeline";
+import {
+  HANDOFF_TIMING,
+  TIMELINE_TOTAL_DURATION,
+} from "../lib/cinematicTimeline";
 import {
   prefersReducedMotion,
   probeWebGLCapabilities,
@@ -13,7 +16,6 @@ import type {
   QualityTier,
   SceneFormationsBundle,
 } from "../lib/formationTypes";
-import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
 import {
   computeInterfaceRevealWeights,
   resolveHandoffState,
@@ -223,14 +225,14 @@ export default function ClientStage({
       const unlocked = snap.mode === "COMPLETED" || snap.mode === "SKIPPED";
       let nextWin: "none" | "prestaging" | "assembling" = "none";
       if (!unlocked) {
-        if (snap.timelineSec >= TIMELINE_MARKERS.pageFormationStart - 0.02) {
+        if (snap.timelineSec >= HANDOFF_TIMING.pageFormationStart - 0.02) {
           nextWin = "assembling";
-        } else if (snap.timelineSec >= 110.2) {
+        } else if (snap.timelineSec >= HANDOFF_TIMING.prestageStart) {
           nextWin = "prestaging";
         }
       }
       setAssemblyWindow((prev) => (prev === nextWin ? prev : nextWin));
-      if (!unlocked && (nextWin === "assembling" || snap.timelineSec >= 109.68)) {
+      if (!unlocked && (nextWin === "assembling" || snap.timelineSec >= HANDOFF_TIMING.finalDialogueStart)) {
         setAssemblyTimelineSec(snap.timelineSec);
       }
       setHandoffState(resolveHandoffState(snap.mode, snap.timelineSec, targetsReady));
@@ -474,7 +476,7 @@ export default function ClientStage({
     playbackMode === "SKIPPED";
   const shouldMountPortfolio =
     portfolioUnlocked ||
-    (!useFallback && !reducedMotion && assemblyWindow !== "none");
+    (!reducedMotion && assemblyWindow !== "none");
   const resolvedAssemblyState: PortfolioAssemblyState = portfolioUnlocked
     ? "ready"
     : assemblyWindow === "assembling"
@@ -571,6 +573,7 @@ export default function ClientStage({
           shellRef={portfolioShellRef}
           assemblyState={resolvedAssemblyState}
           assemblyTimelineSec={assemblyTimelineSec}
+          deferBelowFold={resolvedAssemblyState !== "ready"}
           fromSparkCompletion={
             !forceFallbackPortfolio &&
             (playbackMode === "COMPLETED" || resolvedAssemblyState !== "ready")
@@ -583,7 +586,6 @@ export default function ClientStage({
       )}
 
       {!portfolioUnlocked &&
-        !useFallback &&
         !reducedMotion &&
         assemblyWindow !== "none" && (
           <StageErrorBoundary name="InterfaceAssemblyCanvas">
@@ -594,6 +596,7 @@ export default function ClientStage({
               portfolioRootRef={portfolioShellRef}
               portraitFormation={bundle?.portrait}
               reducedMotion={reducedMotion}
+              forceCanvas2d={useFallback}
               onTargetsReady={handleTargetsReady}
             />
           </StageErrorBoundary>

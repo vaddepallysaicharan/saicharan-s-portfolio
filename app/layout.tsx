@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Comfortaa } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const comfortaa = Comfortaa({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const comfortaa = localFont({
+  src: "./fonts/comfortaa-latin.woff2",
+  weight: "300 700",
   variable: "--font-comfortaa",
   display: "swap",
 });

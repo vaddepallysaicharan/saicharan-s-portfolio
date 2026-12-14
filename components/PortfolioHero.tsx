@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { HeroContent } from "../config/portfolioContent";
+import { HANDOFF_TIMING } from "../lib/cinematicTimeline";
 import type { ParticleFormation } from "../lib/formationTypes";
 import {
   createPortfolioTypedCue,
@@ -50,8 +51,8 @@ export function PortfolioHero({
       return createTypedCue({
         id: "hero-name-cue",
         text: content.name,
-        startSec: 114.25,
-        typingEndSec: 115.75,
+        startSec: HANDOFF_TIMING.pageFormationStart + 1.05,
+        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.05,
         placementMode: "centeredIdentity",
       });
     }
@@ -63,8 +64,8 @@ export function PortfolioHero({
       return createTypedCue({
         id: "hero-identity-cue",
         text: content.identity,
-        startSec: 115.4,
-        typingEndSec: 117.15,
+        startSec: HANDOFF_TIMING.pageFormationStart + 1.65,
+        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.75,
         placementMode: "centeredIdentity",
       });
     }
@@ -81,8 +82,8 @@ export function PortfolioHero({
       return createTypedCue({
         id: "hero-statement-cue",
         text: content.statement,
-        startSec: 116.15,
-        typingEndSec: 117.6,
+        startSec: HANDOFF_TIMING.pageFormationStart + 2.05,
+        typingEndSec: HANDOFF_TIMING.pageFormationStart + 3.1,
         placementMode: "centeredIdentity",
       });
     }

@@ -5,6 +5,7 @@ import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { CinematicController } from "../lib/cinematicController";
+import { HANDOFF_TIMING } from "../lib/cinematicTimeline";
 import type { ParticleFormation } from "../lib/formationTypes";
 import {
   samplePortfolioInterfaceTargets,
@@ -18,6 +19,7 @@ export interface InterfaceAssemblyCanvasProps {
   portfolioRootRef: RefObject<HTMLDivElement | null>;
   portraitFormation?: ParticleFormation;
   reducedMotion: boolean;
+  forceCanvas2d?: boolean;
   onTargetsReady?: () => void;
 }
 
@@ -29,6 +31,8 @@ attribute vec4 aMeta; // x=lum, y=size, z=seed, w=group(0..5)
 attribute float aCharOrder; // 0..1 progressive character order, or -1.0
 
 uniform float uTimeline;
+uniform float uFormationStart;
+uniform float uFormationSpan;
 uniform float uTime;
 uniform float uDpr;
 uniform float uAspect;
@@ -48,79 +52,73 @@ void main() {
   float seed = aMeta.z;
   float groupId = floor(aMeta.w + 0.5);
 
-  // Fade in smoothly as PortraitScene central closure finishes converging at 112.35s..113.10s
-  float entryAlpha = ss(112.85, 113.23, uTimeline);
-  float exitAlpha = 1.0 - ss(118.60, 119.45, uTimeline);
+  // Normalized 0..1 progress across shared HANDOFF_TIMING span
+  float p = clamp((uTimeline - uFormationStart) / max(0.1, uFormationSpan), 0.0, 1.0);
+  float entryAlpha = ss(0.14, 0.24, p);
+  float exitAlpha = 1.0 - ss(0.90, 1.00, p);
 
-  // Per-group travel & HTML handoff windows matched cleanly to computeInterfaceRevealWeights
-  float startT = 113.10;
-  float endT = 115.60;
-  float fadeStart = 115.0;
-  float fadeEnd = 115.8;
+  float startP = 0.20;
+  float endP = 0.55;
+  float fadeStart = 0.48;
+  float fadeEnd = 0.62;
 
-  float stagger = aCharOrder >= 0.0 ? seed * 0.14 : seed * 0.42;
+  float stagger = aCharOrder >= 0.0 ? seed * 0.025 : seed * 0.075;
 
   if (groupId < 0.5) {
-    // 0: Header / Nav (Brand forms progressively, links & chrome follow)
     if (aCharOrder >= 0.0) {
-      startT = 113.15 + aCharOrder * 0.90;
-      endT = startT + 0.52;
-      fadeStart = 114.80 + aCharOrder * 0.45;
-      fadeEnd = fadeStart + 0.50;
+      startP = 0.20 + aCharOrder * 0.16;
+      endP = startP + 0.14;
+      fadeStart = 0.42 + aCharOrder * 0.08;
+      fadeEnd = fadeStart + 0.12;
     } else {
-      startT = 113.25;
-      endT = 114.55;
-      fadeStart = 114.90;
-      fadeEnd = 115.75;
+      startP = 0.22;
+      endP = 0.44;
+      fadeStart = 0.44;
+      fadeEnd = 0.58;
     }
   } else if (groupId < 1.5) {
-    // 1: Eyebrow & Hero Display Name (character-by-character construction)
     if (aCharOrder >= 0.0) {
-      startT = 113.40 + aCharOrder * 1.45;
-      endT = startT + 0.62;
-      fadeStart = 114.25 + aCharOrder * 1.45;
-      fadeEnd = fadeStart + 0.52;
+      startP = 0.24 + aCharOrder * 0.22;
+      endP = startP + 0.14;
+      fadeStart = 0.34 + aCharOrder * 0.22;
+      fadeEnd = fadeStart + 0.12;
     } else {
-      startT = 113.20;
-      endT = 114.40;
-      fadeStart = 114.95;
-      fadeEnd = 115.75;
+      startP = 0.22;
+      endP = 0.42;
+      fadeStart = 0.45;
+      fadeEnd = 0.60;
     }
   } else if (groupId < 2.5) {
-    // 2: Identity (character-by-character construction) & Intro Statement
     if (aCharOrder >= 0.0) {
-      startT = 114.60 + aCharOrder * 1.65;
-      endT = startT + 0.58;
-      fadeStart = 115.40 + aCharOrder * 1.65;
-      fadeEnd = fadeStart + 0.48;
+      startP = 0.38 + aCharOrder * 0.24;
+      endP = startP + 0.14;
+      fadeStart = 0.52 + aCharOrder * 0.24;
+      fadeEnd = fadeStart + 0.12;
     } else {
-      startT = 114.30;
-      endT = 115.95;
-      fadeStart = 116.45;
-      fadeEnd = 117.45;
+      startP = 0.34;
+      endP = 0.58;
+      fadeStart = 0.62;
+      fadeEnd = 0.78;
     }
   } else if (groupId < 3.5) {
-    // 3: Action CTA Pills & Social Links
-    startT = 113.95;
-    endT = 116.40;
-    fadeStart = 116.75;
-    fadeEnd = 117.85;
+    startP = 0.30;
+    endP = 0.66;
+    fadeStart = 0.68;
+    fadeEnd = 0.85;
   } else if (groupId < 4.5) {
-    // 4: Hero Particle Portrait (locks smoothly right onto HeroPortraitCanvas pixels)
-    startT = 113.45;
-    endT = 116.86;
-    fadeStart = 117.40;
-    fadeEnd = 118.75;
+    startP = 0.24;
+    endP = 0.72;
+    fadeStart = 0.74;
+    fadeEnd = 0.92;
   } else {
-    // 5: Persistent 3D Atmospheric Field
-    startT = 113.20;
-    endT = 118.00;
-    fadeStart = 118.15;
-    fadeEnd = 119.35;
+    startP = 0.20;
+    endP = 0.84;
+    fadeStart = 0.85;
+    fadeEnd = 0.99;
   }
 
-  float travel = ss(startT + stagger * 0.45, endT + stagger * 0.35, uTimeline);
-  float handoffFade = 1.0 - ss(fadeStart, fadeEnd, uTimeline);
+  float travel = ss(startP + stagger * 0.45, endP + stagger * 0.35, p);
+  float handoffFade = 1.0 - ss(fadeStart, fadeEnd, p);
 
   // Phase A (112.0..113.1): compact central spark breathing gently
   vec3 corePos = closurePosition(seed, uAspect);
@@ -173,6 +171,7 @@ function compileShader(
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.warn("[InterfaceAssemblyCanvas] Shader compile error:", gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }
@@ -186,14 +185,25 @@ function linkProgram(
 ): WebGLProgram | null {
   const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource);
   const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource);
-  if (!vs || !fs) return null;
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    return null;
+  }
   const prog = gl.createProgram();
-  if (!prog) return null;
+  if (!prog) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    console.warn("[InterfaceAssemblyCanvas] Program link error:", gl.getProgramInfoLog(prog));
     gl.deleteProgram(prog);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
     return null;
   }
   gl.deleteShader(vs);
@@ -213,10 +223,18 @@ export function InterfaceAssemblyCanvas({
   portfolioRootRef,
   portraitFormation,
   reducedMotion,
+  forceCanvas2d = false,
   onTargetsReady,
 }: InterfaceAssemblyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [targets, setTargets] = useState<InterfaceSampleTargets | null>(null);
+  const [rendererMode, setRendererMode] = useState<"webgl" | "canvas2d">(() => {
+    if (forceCanvas2d) return "canvas2d";
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fallback") === "canvas2d") {
+      return "canvas2d";
+    }
+    return "webgl";
+  });
   const timelineRef = useRef<number>(controller.getSnapshot().timelineSec);
 
   useEffect(() => {
@@ -253,7 +271,11 @@ export function InterfaceAssemblyCanvas({
         );
         if (!cancelled) {
           setTargets(sampled);
-          onTargetsReady?.();
+          if (sampled.valid) {
+            onTargetsReady?.();
+          } else {
+            timer = window.setTimeout(measure, 120);
+          }
         }
       });
     };
@@ -278,12 +300,14 @@ export function InterfaceAssemblyCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const forceFallback =
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
+    const formationStart = HANDOFF_TIMING.pageFormationStart;
+    const formationSpan = Math.max(
+      0.1,
+      HANDOFF_TIMING.totalDuration - HANDOFF_TIMING.pageFormationStart
+    );
 
     let gl: WebGLRenderingContext | null = null;
-    if (!forceFallback) {
+    if (rendererMode === "webgl") {
       gl =
         (canvas.getContext("webgl2", {
           alpha: true,
@@ -295,6 +319,10 @@ export function InterfaceAssemblyCanvas({
           antialias: true,
           powerPreference: "high-performance",
         }) as WebGLRenderingContext | null);
+      if (!gl) {
+        setRendererMode("canvas2d");
+        return;
+      }
     }
 
     let ctx2d: CanvasRenderingContext2D | null = null;
@@ -306,6 +334,11 @@ export function InterfaceAssemblyCanvas({
 
     if (gl) {
       prog = linkProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
+      if (!prog) {
+        // Fresh canvas element required before acquiring a 2D context
+        setRendererMode("canvas2d");
+        return;
+      }
 
       targetBuf = gl.createBuffer();
       metaBuf = gl.createBuffer();
@@ -369,6 +402,8 @@ export function InterfaceAssemblyCanvas({
         }
 
         gl.uniform1f(gl.getUniformLocation(prog, "uTimeline"), tl);
+        gl.uniform1f(gl.getUniformLocation(prog, "uFormationStart"), formationStart);
+        gl.uniform1f(gl.getUniformLocation(prog, "uFormationSpan"), formationSpan);
         gl.uniform1f(gl.getUniformLocation(prog, "uTime"), simTime);
         gl.uniform1f(gl.getUniformLocation(prog, "uDpr"), dpr);
         gl.uniform1f(gl.getUniformLocation(prog, "uAspect"), cw / Math.max(1, ch));
@@ -384,25 +419,29 @@ export function InterfaceAssemblyCanvas({
         ctx2d.clearRect(0, 0, w, h);
         ctx2d.save();
         ctx2d.scale(dpr, dpr);
-        const travel = Math.max(0, Math.min(1, (tl - 113.1) / 4.2));
-        const eased = travel * travel * (3 - 2 * travel);
-        const entryA = Math.max(0, Math.min(1, (tl - 112.35) / 0.75));
-        const exitA = Math.max(0, Math.min(1, 1 - (tl - 118.4) / 1.0));
+        const p = Math.max(0, Math.min(1, (tl - formationStart) / formationSpan));
+        const entryA = Math.max(0, Math.min(1, (p - 0.12) / 0.14));
+        const exitA = Math.max(0, Math.min(1, 1 - (p - 0.88) / 0.12));
         const alphaScale = entryA * exitA;
 
         for (let i = 0; i < targets.particleCount; i += 2) {
           const i3 = i * 3;
           const i4 = i * 4;
+          const cOrder = targets.charOrder[i];
+          const startP = cOrder >= 0 ? 0.22 + cOrder * 0.22 : 0.24;
+          const endP = startP + 0.36;
+          const tRaw = Math.max(0, Math.min(1, (p - startP) / Math.max(0.05, endP - startP)));
+          const eased = tRaw * tRaw * (3 - 2 * tRaw);
           const sx = (targets.seedPositions[i3] * 0.5 + 0.5) * cw;
           const sy = (0.5 - targets.seedPositions[i3 + 1] * 0.5) * ch;
           const tx = (targets.targetPositions[i3] * 0.5 + 0.5) * cw;
           const ty = (0.5 - targets.targetPositions[i3 + 1] * 0.5) * ch;
           const px = sx + (tx - sx) * eased;
           const py = sy + (ty - sy) * eased;
-          const a = Math.min(1, targets.meta[i4] * alphaScale);
+          const a = Math.min(1, targets.meta[i4] * alphaScale * 1.15);
           if (a < 0.04) continue;
-          ctx2d.fillStyle = `rgba(242,245,250,${a.toFixed(2)})`;
-          ctx2d.fillRect(px, py, 1.35, 1.35);
+          ctx2d.fillStyle = `rgba(248,250,255,${a.toFixed(2)})`;
+          ctx2d.fillRect(px, py, 1.5, 1.5);
         }
         ctx2d.restore();
       }
@@ -423,12 +462,13 @@ export function InterfaceAssemblyCanvas({
         if (prog) gl.deleteProgram(prog);
       }
     };
-  }, [active, targets, reducedMotion]);
+  }, [active, targets, reducedMotion, rendererMode]);
 
   if (!active || reducedMotion) return null;
 
   return (
     <canvas
+      key={rendererMode}
       ref={canvasRef}
       className="interface-assembly-canvas"
       aria-hidden="true"

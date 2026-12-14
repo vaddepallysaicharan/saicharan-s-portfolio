@@ -145,6 +145,7 @@ function compileShader(
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.warn("[HeroPortraitCanvas] Shader compile error:", gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }
@@ -207,8 +208,12 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
     }
     return 52000;
   });
-  const [forceCanvas2d, setForceCanvas2d] = useState(false);
-  const [useStaticFallback, setUseStaticFallback] = useState(false);
+  const [rendererMode, setRendererMode] = useState<"webgl" | "canvas2d" | "static">(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fallback") === "canvas2d") {
+      return "canvas2d";
+    }
+    return "webgl";
+  });
 
   useEffect(() => {
     if (portraitFormation) return;
@@ -229,7 +234,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         c.height = h;
         const ctx = c.getContext("2d", { willReadFrequently: true });
         if (!ctx) {
-          if (!aborted) setUseStaticFallback(true);
+          if (!aborted) setRendererMode("static");
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
@@ -244,7 +249,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         }
       })
       .catch(() => {
-        if (!aborted) setUseStaticFallback(true);
+        if (!aborted) setRendererMode("static");
       });
     return () => {
       aborted = true;
@@ -258,12 +263,9 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
   }, [fallbackPortrait, particleBudget, portraitFormation]);
 
   useEffect(() => {
+    if (rendererMode === "static") return;
     const canvas = canvasRef.current;
     if (!canvas || !activeSample) return;
-
-    const params = new URLSearchParams(window.location.search);
-    const force2d =
-      forceCanvas2d || params.get("fallback") === "canvas2d";
 
     let rafId = 0;
     let disposed = false;
@@ -317,24 +319,27 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       canvas.addEventListener("touchcancel", onTouchEnd, { passive: true });
     }
 
-    const webglCtx = !force2d
-      ? ((canvas.getContext("webgl2", {
+    if (rendererMode === "webgl") {
+      const webglCtx = (canvas.getContext("webgl2", {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+      }) ??
+        canvas.getContext("webgl", {
           alpha: true,
           premultipliedAlpha: true,
           antialias: false,
           depth: false,
           stencil: false,
-        }) ??
-          canvas.getContext("webgl", {
-            alpha: true,
-            premultipliedAlpha: true,
-            antialias: false,
-            depth: false,
-            stencil: false,
-          })) as WebGL2RenderingContext | WebGLRenderingContext | null)
-      : null;
+        })) as WebGL2RenderingContext | WebGLRenderingContext | null;
 
-    if (webglCtx) {
+      if (!webglCtx) {
+        setRendererMode("canvas2d");
+        return;
+      }
+
       const gl = webglCtx;
       const isWebGL2 =
         typeof WebGL2RenderingContext !== "undefined" &&
@@ -492,7 +497,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             e.preventDefault();
             disposed = true;
             cancelAnimationFrame(rafId);
-            setForceCanvas2d(true);
+            setRendererMode("canvas2d");
           };
           canvas.addEventListener("webglcontextlost", onContextLost);
 
@@ -517,17 +522,21 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             gl.deleteShader(vs);
             gl.deleteShader(fs);
           };
+        } else {
+          console.warn("[HeroPortraitCanvas] Program link error:", gl.getProgramInfoLog(program));
         }
         gl.deleteProgram(program);
       }
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
+      setRendererMode("canvas2d");
+      return;
     }
 
-    // Crisp Canvas2D fallback if WebGL is unavailable
+    // Crisp animated Canvas2D fallback on a fresh <canvas> element
     const ctx2d = canvas.getContext("2d", { alpha: false });
     if (!ctx2d) {
-      setUseStaticFallback(true);
+      setRendererMode("static");
       return;
     }
 
@@ -614,14 +623,15 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         canvas.removeEventListener("touchcancel", onTouchEnd);
       }
     };
-  }, [activeSample, forceCanvas2d, reducedMotion]);
+  }, [activeSample, reducedMotion, rendererMode]);
 
   return (
     <div
       className="hero-portrait-stage"
       data-portrait-particles={activeSample?.count ?? 0}
+      data-portrait-renderer={rendererMode}
     >
-      {useStaticFallback ? (
+      {rendererMode === "static" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={portraitSrc}
@@ -631,6 +641,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         />
       ) : (
         <canvas
+          key={rendererMode}
           ref={canvasRef}
           className="hero-portrait-canvas"
           role="img"

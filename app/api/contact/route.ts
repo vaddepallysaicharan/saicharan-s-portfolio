@@ -3,8 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_REQUESTS = 5;
+const DUPLICATE_WINDOW_MS = 60 * 1000;
+const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
+const RECIPIENT_EMAIL = "vaddepallysaicharan938@gmail.com";
 
 const ipBuckets = new Map<string, number[]>();
+const recentSubmissions = new Map<string, number>();
 
 function isRateLimited(ip: string, now: number): boolean {
   const recent = (ipBuckets.get(ip) ?? []).filter(
@@ -16,6 +20,27 @@ function isRateLimited(ip: string, now: number): boolean {
   }
   recent.push(now);
   ipBuckets.set(ip, recent);
+  return false;
+}
+
+function isDuplicateSubmission(
+  ip: string,
+  email: string,
+  subject: string,
+  message: string,
+  now: number
+): boolean {
+  for (const [k, ts] of recentSubmissions.entries()) {
+    if (now - ts >= DUPLICATE_WINDOW_MS) {
+      recentSubmissions.delete(k);
+    }
+  }
+  const key = `${ip}|${email.toLowerCase()}|${subject}|${message}`;
+  const prev = recentSubmissions.get(key);
+  if (prev !== undefined && now - prev < DUPLICATE_WINDOW_MS) {
+    return true;
+  }
+  recentSubmissions.set(key, now);
   return false;
 }
 
@@ -117,108 +142,83 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const resendKey = process.env.RESEND_API_KEY;
-  const webhookUrl = process.env.CONTACT_WEBHOOK_URL;
-  const recipient =
-    process.env.CONTACT_TO_EMAIL || "vaddepallysaicharan938@gmail.com";
-  const sender = process.env.CONTACT_FROM_EMAIL || "onboarding@resend.dev";
+  if (isDuplicateSubmission(clientIp, email, subject, message, now)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: "duplicate",
+        error:
+          "This message was already submitted. Please wait a moment before sending again.",
+      },
+      { status: 409 }
+    );
+  }
 
-  if (resendKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: sender,
-          to: [recipient],
-          reply_to: email,
-          subject: `[Portfolio] ${subject}`,
-          text: `From: ${name} <${email}>\nSubject: ${subject}\n\n${message}`,
-        }),
-      });
+  const accessKey = process.env.WEB3FORMS_ACCESS_KEY?.trim();
+  if (!accessKey) {
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: "delivery-error",
+        error:
+          "Email delivery is not configured yet. Please try again later or email directly.",
+      },
+      { status: 503 }
+    );
+  }
 
-      if (!res.ok) {
-        return NextResponse.json(
-          {
-            ok: false,
-            mode: "delivery-error",
-            error:
-              "The configured email delivery service returned an error. You can open a prefilled email draft below instead.",
-          },
-          { status: 502 }
-        );
-      }
+  try {
+    const res = await fetch(WEB3FORMS_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        access_key: accessKey,
+        name,
+        email,
+        replyto: email,
+        to: RECIPIENT_EMAIL,
+        from_name: "Vaddepally Saicharan Portfolio",
+        subject: `[Portfolio] ${subject}`,
+        message,
+        botcheck: false,
+      }),
+    });
 
-      return NextResponse.json({
-        ok: true,
-        mode: "delivered",
-        message: "Your message was sent directly to Vaddepally Saicharan.",
-      });
-    } catch {
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      message?: string;
+    } | null;
+
+    if (!res.ok || !data?.success) {
       return NextResponse.json(
         {
           ok: false,
           mode: "delivery-error",
           error:
-            "Could not reach the configured email delivery service. Please use the email draft fallback below.",
+            data?.message ||
+            "Unable to send your message right now. Please try again later.",
         },
         { status: 502 }
       );
     }
+
+    return NextResponse.json({
+      ok: true,
+      mode: "delivered",
+      message: "Message sent successfully!",
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        ok: false,
+        mode: "delivery-error",
+        error:
+          "Could not reach the email delivery service. Please check your connection and try again.",
+      },
+      { status: 502 }
+    );
   }
-
-  if (webhookUrl) {
-    try {
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          email,
-          subject,
-          message,
-          submittedAt: new Date(now).toISOString(),
-        }),
-      });
-      if (!res.ok) {
-        return NextResponse.json(
-          {
-            ok: false,
-            mode: "delivery-error",
-            error:
-              "The message endpoint did not accept the submission. Please use the email draft fallback below.",
-          },
-          { status: 502 }
-        );
-      }
-
-      return NextResponse.json({
-        ok: true,
-        mode: "delivered",
-        message: "Your message was sent directly to Vaddepally Saicharan.",
-      });
-    } catch {
-      return NextResponse.json(
-        {
-          ok: false,
-          mode: "delivery-error",
-          error:
-            "Could not reach the message endpoint. Please use the email draft fallback below.",
-        },
-        { status: 502 }
-      );
-    }
-  }
-
-  // Honest unconfigured fallback: do NOT claim "Message sent"
-  return NextResponse.json({
-    ok: false,
-    configured: false,
-    mode: "mailto-fallback",
-    error:
-      "Automated server email delivery is not configured in this environment. Use the button below to open this message as a prefilled draft in your email app.",
-  });
 }

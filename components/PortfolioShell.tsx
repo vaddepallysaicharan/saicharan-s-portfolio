@@ -19,6 +19,7 @@ export interface PortfolioShellProps {
   fromSparkCompletion: boolean;
   assemblyState?: PortfolioAssemblyState;
   assemblyTimelineSec?: number;
+  deferBelowFold?: boolean;
   shellRef?: RefObject<HTMLDivElement | null>;
   portraitFormation?: ParticleFormation;
   portraitSrc: string;
@@ -34,6 +35,7 @@ export function PortfolioShell({
   fromSparkCompletion,
   assemblyState = "ready",
   assemblyTimelineSec,
+  deferBelowFold = false,
   shellRef,
   portraitFormation,
   portraitSrc,
@@ -97,38 +99,41 @@ export function PortfolioShell({
           assemblyGuided={fromSparkCompletion || assemblyState !== "ready"}
         />
 
-        <div className="portfolio-sections-stack">
-          <PortfolioAbout
-            content={PORTFOLIO_CONTENT.about}
-            reducedMotion={reducedMotion}
-          />
+        {!deferBelowFold && (
+          <div className="portfolio-sections-stack">
+            <PortfolioAbout
+              content={PORTFOLIO_CONTENT.about}
+              reducedMotion={reducedMotion}
+            />
 
-          <PortfolioTechnologies
-            content={PORTFOLIO_CONTENT.technologyUniverse}
-            reducedMotion={reducedMotion}
-          />
+            <PortfolioTechnologies
+              content={PORTFOLIO_CONTENT.technologyUniverse}
+              reducedMotion={reducedMotion}
+            />
 
-          <PortfolioProjects
-            content={PORTFOLIO_CONTENT.projectExhibition}
-            reducedMotion={reducedMotion}
-            selectedSlug={selectedProjectSlug}
-            onSelectSlug={setSelectedProjectSlug}
-          />
+            <PortfolioProjects
+              content={PORTFOLIO_CONTENT.projectExhibition}
+              reducedMotion={reducedMotion}
+              selectedSlug={selectedProjectSlug}
+              onSelectSlug={setSelectedProjectSlug}
+            />
 
-          <PortfolioJourney
-            content={PORTFOLIO_CONTENT.journeySection}
-            reducedMotion={reducedMotion}
-            onNavigateToProject={(slug) => setSelectedProjectSlug(slug)}
-          />
+            <PortfolioJourney
+              content={PORTFOLIO_CONTENT.journeySection}
+              reducedMotion={reducedMotion}
+              onNavigateToProject={(slug) => setSelectedProjectSlug(slug)}
+            />
 
-          <PortfolioContact
-            content={contactMeta}
-            reducedMotion={reducedMotion}
-          />
-        </div>
+            <PortfolioContact
+              content={contactMeta}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+        )}
       </main>
 
-      <footer className="portfolio-footer">
+      {!deferBelowFold && (
+        <footer className="portfolio-footer">
         <div className="portfolio-footer-inner">
           <div className="portfolio-footer-identity">
             <p className="portfolio-footer-name">{contactMeta.copyrightName}</p>
@@ -186,6 +191,7 @@ export function PortfolioShell({
           </div>
         </div>
       </footer>
+      )}
     </div>
   );
 }

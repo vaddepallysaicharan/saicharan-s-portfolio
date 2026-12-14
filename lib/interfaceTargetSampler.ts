@@ -2,6 +2,8 @@ import type { ParticleFormation } from "./formationTypes";
 
 export interface InterfaceSampleTargets {
   readonly particleCount: number;
+  readonly valid: boolean;
+  readonly groupCounts: readonly [number, number, number, number, number, number];
   /** Viewport size when targets were measured, used to scale/invalidate on resize. */
   readonly viewportWidth: number;
   readonly viewportHeight: number;
@@ -75,6 +77,13 @@ function extractVisualLines(el: HTMLElement): VisualLineInfo[] {
   let totalChars = 0;
 
   while ((node = walker.nextNode())) {
+    const parentEl = node.parentElement;
+    if (
+      parentEl?.closest(".typed-cursor") ||
+      parentEl?.closest(".sr-only")
+    ) {
+      continue;
+    }
     const raw = node.textContent ?? "";
     if (!raw.trim()) continue;
     textNodes.push(node as Text);
@@ -461,8 +470,12 @@ export function samplePortfolioInterfaceTargets(
   const charOrder = new Float32Array(totalBudget);
   const seedPositions = new Float32Array(totalBudget * 3);
 
+  const groupCounts: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
+
   for (let i = 0; i < totalBudget; i++) {
     const pt = points[i];
+    const gIdx = Math.max(0, Math.min(5, Math.round(pt.group)));
+    groupCounts[gIdx]++;
     const i3 = i * 3;
     const i4 = i * 4;
 
@@ -486,8 +499,18 @@ export function samplePortfolioInterfaceTargets(
     seedPositions[i3 + 1] = 0.025 + Math.sin(angle * 0.7) * radius * 0.74;
   }
 
+  const valid =
+    groupCounts[0] > 0 &&
+    groupCounts[1] > 0 &&
+    groupCounts[2] > 0 &&
+    groupCounts[3] > 0 &&
+    groupCounts[4] > 0 &&
+    groupCounts[5] > 0;
+
   return {
     particleCount: totalBudget,
+    valid,
+    groupCounts,
     viewportWidth: vw,
     viewportHeight: vh,
     targetPositions,

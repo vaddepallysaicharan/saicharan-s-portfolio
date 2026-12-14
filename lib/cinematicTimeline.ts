@@ -10,15 +10,34 @@ import {
 } from "./typingSync";
 
 /**
+ * Single authoritative handoff & interface-construction timing configuration
+ * shared across `cinematicTimeline`, `interfaceAssemblyProgress`, `InterfaceAssemblyCanvas`,
+ * `ParticleCloud`, `PortfolioHero`, and `ClientStage`.
+ */
+export const HANDOFF_TIMING = {
+  prestageStart: 106.79,
+  finalDialogueStart: 109.68,
+  finalDialogueTypingEnd: 110.68,
+  finalDialogueHoldSec: 0.65,
+  finalDialogueFadeSec: 0.27,
+  pageFormationStart: 111.6,
+  closurePeak: 112.25,
+  redistributionStart: 112.3,
+  constructionStart: 112.75,
+  htmlHandoffStart: 114.35,
+  totalDuration: 115.05,
+} as const;
+
+/**
  * Authoritative timeline boundary markers synchronized 1:1 with the non-destructive
- * derived voiceover asset (`public/audio/intro-voiceover.wav`, 117.000s), preserving
+ * derived voiceover asset (`public/audio/intro-voiceover.wav`), preserving
  * the untouched original recording (`Generated Audio December 14, 2026 - 1_21AM.wav`,
  * 82.520s) without time-stretching or cutting words.
  */
 export const TIMELINE_MARKERS = {
-  totalDuration: 119.5,
+  totalDuration: HANDOFF_TIMING.totalDuration,
   origAudioDuration: 82.52,
-  insertedSilenceTotal: 36.98,
+  insertedSilenceTotal: 32.53,
 
   // Phase boundaries
   voidStart: 0.0,
@@ -57,9 +76,9 @@ export const TIMELINE_MARKERS = {
   sparkCuriosityStart: 85.8,
   sparkTomorrowStart: 92.2,
   sparkJourneyStart: 100.1,
-  sparkIdentityStart: 106.79,
-  sparkFinalHoldStart: 111.0,
-  pageFormationStart: 112.0,
+  sparkIdentityStart: HANDOFF_TIMING.prestageStart,
+  sparkFinalHoldStart: HANDOFF_TIMING.finalDialogueTypingEnd,
+  pageFormationStart: HANDOFF_TIMING.pageFormationStart,
 } as const;
 
 export const TIMELINE_TOTAL_DURATION = TIMELINE_MARKERS.totalDuration;
@@ -144,9 +163,11 @@ export const SILENT_INTERVALS: readonly SilentIntervalSpec[] = [
   },
   {
     id: "sil-10-final-hold-handoff",
-    startSec: 110.8,
-    endSec: 119.5,
-    durationSec: 8.7,
+    startSec: HANDOFF_TIMING.finalDialogueTypingEnd,
+    endSec: HANDOFF_TIMING.totalDuration,
+    durationSec: Number(
+      (HANDOFF_TIMING.totalDuration - HANDOFF_TIMING.finalDialogueTypingEnd).toFixed(2)
+    ),
     origAnchorSec: 82.52,
     purpose: "Final dialogue hold ('Is just the beginning.') and complete particle-to-interface portfolio formation",
   },
@@ -187,9 +208,9 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "SPARK_CURIOSITY", startSec: 85.8, endSec: 92.2 },
   { id: "SPARK_TOMORROW", startSec: 92.2, endSec: 100.1 },
   { id: "SPARK_JOURNEY", startSec: 100.1, endSec: 106.79 },
-  { id: "SPARK_IDENTITY", startSec: 106.79, endSec: 111.0 },
-  { id: "SPARK_FINAL_HOLD", startSec: 111.0, endSec: 112.0 },
-  { id: "PAGE_FORMATION", startSec: 112.0, endSec: 119.5 },
+  { id: "SPARK_IDENTITY", startSec: HANDOFF_TIMING.prestageStart, endSec: HANDOFF_TIMING.finalDialogueTypingEnd },
+  { id: "SPARK_FINAL_HOLD", startSec: HANDOFF_TIMING.finalDialogueTypingEnd, endSec: HANDOFF_TIMING.pageFormationStart },
+  { id: "PAGE_FORMATION", startSec: HANDOFF_TIMING.pageFormationStart, endSec: HANDOFF_TIMING.totalDuration },
 ] as const;
 
 export interface NarratedCueDefinition extends TypedCueSpec {
@@ -536,8 +557,8 @@ export const TYPED_DIALOGUE_CUES: readonly NarratedCueDefinition[] = [
     origStartSec: 81.4,
     origEndSec: 82.4,
     timelineOffsetSec: 28.28,
-    holdDurationSec: 0.85,
-    fadeOutDurationSec: 0.42,
+    holdDurationSec: HANDOFF_TIMING.finalDialogueHoldSec,
+    fadeOutDurationSec: HANDOFF_TIMING.finalDialogueFadeSec,
     placementMode: "centeredClosing",
   }),
 ] as const;

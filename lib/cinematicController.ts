@@ -11,6 +11,7 @@ export type AudioPlaybackStatus =
   | "loading"
   | "playing"
   | "paused"
+  | "interrupted"
   | "blocked"
   | "failed";
 
@@ -141,7 +142,11 @@ export class CinematicController {
   }
 
   setBundleReady(ready: boolean): void {
+    const wasReady = this.bundleReady;
     this.bundleReady = ready;
+    if (ready && !wasReady && this.mode === "AUTO_PLAYING" && !this.muted && this.audioEl?.paused && this.audioStatus !== "blocked" && this.audioStatus !== "failed") {
+      this.attemptAudioPlay();
+    }
   }
 
   setReducedMotion(rm: boolean): void {
@@ -249,6 +254,9 @@ export class CinematicController {
         if (errName === "NotSupportedError" || audio.error) {
           this.audioNeedsGesture = false;
           this.audioStatus = "failed";
+        } else if (errName === "AbortError") {
+          this.audioNeedsGesture = false;
+          this.audioStatus = "interrupted";
         } else {
           // Browser autoplay policy blocked playback; continue intro automatically,
           // keep intended sound preference enabled, and retry on trusted interaction.
@@ -444,11 +452,16 @@ export class CinematicController {
         : TIMELINE_MARKERS.voidFadeStart - 0.15;
 
       if (audioSynced && audioEl) {
-        const targetT = Math.min(maxAllowed, audioEl.currentTime);
-        if (this.timelineSec - targetT > 0.6 && targetT < 0.6) {
-          this.syncAudioCurrentTime(audioEl, this.timelineSec);
-        } else if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
-          this.timelineSec = targetT;
+        if (!this.bundleReady && audioEl.currentTime >= maxAllowed) {
+          audioEl.pause();
+          this.timelineSec = maxAllowed;
+        } else {
+          const targetT = Math.min(maxAllowed, audioEl.currentTime);
+          if (this.timelineSec - targetT > 0.6 && targetT < 0.6) {
+            this.syncAudioCurrentTime(audioEl, this.timelineSec);
+          } else if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
+            this.timelineSec = targetT;
+          }
         }
       } else {
         const rate = this.reducedMotion ? 1.85 : 1.0;

@@ -22,7 +22,6 @@ type SubmitState =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "delivered"; message: string }
-  | { kind: "mailto-fallback"; message: string; mailtoHref: string }
   | { kind: "error"; message: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -177,17 +176,10 @@ export function PortfolioContact({
     return errs;
   }, [name, email, subject, message]);
 
-  const buildMailtoHref = useCallback(() => {
-    const mailSubject = encodeURIComponent(subject.trim());
-    const mailBody = encodeURIComponent(
-      `From: ${name.trim()} (${email.trim()})\n\n${message.trim()}`
-    );
-    return `mailto:${content.email}?subject=${mailSubject}&body=${mailBody}`;
-  }, [content.email, email, message, name, subject]);
-
   const handleSubmit = useCallback(
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      if (submitState.kind === "submitting") return;
       const clientErrors = validateClient();
       setFieldErrors(clientErrors);
       if (Object.keys(clientErrors).length > 0) {
@@ -224,9 +216,7 @@ export function PortfolioContact({
         if (res.ok && data.ok && data.mode === "delivered") {
           setSubmitState({
             kind: "delivered",
-            message:
-              data.message ??
-              "Message delivered directly to Vaddepally Saicharan.",
+            message: data.message ?? "Message sent successfully!",
           });
           setName("");
           setEmail("");
@@ -240,33 +230,21 @@ export function PortfolioContact({
           setFieldErrors(data.fieldErrors);
         }
 
-        if (data.mode === "mailto-fallback" || data.mode === "delivery-error") {
-          setSubmitState({
-            kind: "mailto-fallback",
-            message:
-              data.error ??
-              "Direct server delivery is not configured in this environment. You can open this message cleanly as a draft in your email application.",
-            mailtoHref: buildMailtoHref(),
-          });
-          return;
-        }
-
         setSubmitState({
           kind: "error",
           message:
             data.error ??
-            "Unable to submit right now. Please try your email application directly.",
+            "Unable to send your message right now. Please try again later.",
         });
       } catch {
         setSubmitState({
-          kind: "mailto-fallback",
+          kind: "error",
           message:
-            "Could not reach the delivery endpoint. You can open this message directly in your email application instead.",
-          mailtoHref: buildMailtoHref(),
+            "Could not reach the delivery service. Please check your connection and try again.",
         });
       }
     },
-    [buildMailtoHref, email, message, name, subject, validateClient, websiteTrap]
+    [email, message, name, subject, submitState.kind, validateClient, websiteTrap]
   );
 
   return (
@@ -534,18 +512,6 @@ export function PortfolioContact({
                 <p className="contact-feedback contact-feedback--success">
                   {submitState.message}
                 </p>
-              )}
-
-              {submitState.kind === "mailto-fallback" && (
-                <div className="contact-feedback contact-feedback--fallback">
-                  <p>{submitState.message}</p>
-                  <a
-                    href={submitState.mailtoHref}
-                    className="contact-fallback-link"
-                  >
-                    Open Prefilled Email App →
-                  </a>
-                </div>
               )}
 
               {submitState.kind === "error" && (
