@@ -23,13 +23,13 @@ export interface LuminousParticleSpotOptions {
 export function buildLuminousParticleSpotGLSL(
   options: LuminousParticleSpotOptions = {}
 ): string {
-  const coreB = (options.coreBrightness ?? 1.0).toFixed(3);
-  const coreF = (options.coreFalloff ?? 18.5).toFixed(3);
-  const discF = (options.discFalloff ?? 5.2).toFixed(3);
-  const discI = (options.discIntensity ?? 0.36).toFixed(3);
+  const coreB = (options.coreBrightness ?? 1.24).toFixed(3);
+  const coreF = (options.coreFalloff ?? 19.0).toFixed(3);
+  const discF = (options.discFalloff ?? 4.9).toFixed(3);
+  const discI = (options.discIntensity ?? 0.42).toFixed(3);
   const haloF = (options.haloFalloff ?? 2.05).toFixed(3);
-  const haloI = (options.haloIntensity ?? 0.17).toFixed(3);
-  const edgeS = (options.edgeSoftness ?? 0.76).toFixed(3);
+  const haloI = (options.haloIntensity ?? 0.24).toFixed(3);
+  const edgeS = (options.edgeSoftness ?? 0.80).toFixed(3);
 
   return /* glsl */ `
 float luminousSpot(vec2 pointCoord, out float outCore) {

@@ -296,10 +296,12 @@ export default function ClientStage({
       controller.enableAudioFromGesture();
     };
 
-    window.addEventListener("pointerdown", unlockFromGesture, { once: true, passive: true });
-    window.addEventListener("keydown", unlockFromGesture, { once: true });
+    window.addEventListener("click", unlockFromGesture, { passive: true });
+    window.addEventListener("touchend", unlockFromGesture, { passive: true });
+    window.addEventListener("keydown", unlockFromGesture);
     return () => {
-      window.removeEventListener("pointerdown", unlockFromGesture);
+      window.removeEventListener("click", unlockFromGesture);
+      window.removeEventListener("touchend", unlockFromGesture);
       window.removeEventListener("keydown", unlockFromGesture);
     };
   }, [audioGesturePending, controller, playbackMode]);

@@ -118,7 +118,14 @@ export function IntroOverlay({
         data-playback-mode={snap.mode}
       >
         {narrationSrc && (
-          <audio ref={audioRef} src={narrationSrc} preload="auto" aria-hidden="true" />
+          <audio
+            ref={audioRef}
+            src={narrationSrc}
+            preload="auto"
+            autoPlay
+            playsInline
+            aria-hidden="true"
+          />
         )}
 
         {/* Phase 03 centered identity typing reveal ("I am Saicharan") */}
@@ -160,28 +167,48 @@ export function IntroOverlay({
             className={`playback-controls${inBlackout ? " playback-controls--blackout" : ""}`}
             aria-label="Cinematic playback controls"
           >
-            {narrationSrc && snap.audioNeedsGesture && !snap.muted && (
-              <button
-                type="button"
-                className="ctrl-btn"
-                onClick={() => controller.enableAudioFromGesture()}
-                aria-label="Enable voiceover narration"
-              >
-                <MonochromeSoundIcon muted={false} />
-                <span>Enable Sound</span>
-              </button>
-            )}
-            {narrationSrc && (!snap.audioNeedsGesture || snap.muted) && (
-              <button
-                type="button"
-                className="ctrl-btn"
-                onClick={() => controller.toggleMute()}
-                aria-label={snap.muted ? "Unmute narration" : "Mute narration"}
-              >
-                <MonochromeSoundIcon muted={snap.muted} />
-                <span>{snap.muted ? "Sound Off" : "Sound On"}</span>
-              </button>
-            )}
+            {narrationSrc &&
+              !snap.muted &&
+              snap.audioStatus !== "failed" &&
+              (snap.audioNeedsGesture || snap.audioStatus === "blocked") && (
+                <button
+                  type="button"
+                  className="ctrl-btn"
+                  onClick={() => controller.enableAudioFromGesture()}
+                  aria-label="Enable voiceover narration"
+                >
+                  <MonochromeSoundIcon muted={false} />
+                  <span>Enable Sound</span>
+                </button>
+              )}
+            {narrationSrc &&
+              (snap.muted ||
+                (snap.audioStatus !== "blocked" && !snap.audioNeedsGesture)) && (
+                <button
+                  type="button"
+                  className="ctrl-btn"
+                  disabled={snap.audioStatus === "failed" && !snap.muted}
+                  onClick={() => controller.toggleMute()}
+                  aria-label={
+                    snap.muted
+                      ? "Unmute narration"
+                      : snap.audioStatus === "failed"
+                        ? "Narration audio unavailable"
+                        : "Mute narration"
+                  }
+                >
+                  <MonochromeSoundIcon
+                    muted={snap.muted || snap.audioStatus === "failed"}
+                  />
+                  <span>
+                    {snap.muted
+                      ? "Sound Off"
+                      : snap.audioStatus === "failed"
+                        ? "Sound Unavailable"
+                        : "Sound On"}
+                  </span>
+                </button>
+              )}
             <button
               type="button"
               className="ctrl-btn"

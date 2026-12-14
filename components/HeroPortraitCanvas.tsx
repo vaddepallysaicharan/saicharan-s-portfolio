@@ -94,16 +94,16 @@ void main() {
   float shimmerWave = sin(uTime * 1.15 - aPos.y * 2.25 + aPos.x * 1.45) * 0.5 + 0.5;
   float waveFocus = pow(shimmerWave, 2.0);
   float sizeLife = 1.0 + (0.042 + 0.045 * focalTier) * cos(uTime * 0.88 + seed * 12.566) * uMotionScale + 0.06 * waveFocus * uMotionScale;
-  float refinedSize = pow(clamp(sizeScale, 0.28, 1.5), 1.18) * (1.0 + 0.14 * focalTier);
-  float basePx = mix(0.96, 2.68, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
-  gl_PointSize = clamp(basePx * (camZ / dist), 0.92, 5.4);
+  float refinedSize = pow(clamp(sizeScale, 0.28, 1.5), 1.15) * (1.0 + 0.16 * focalTier);
+  float basePx = mix(1.18, 3.05, clamp(refinedSize * 0.65, 0.0, 1.25)) * uPixelRatio * uPointScale * sizeLife;
+  gl_PointSize = clamp(basePx * (camZ / dist), 1.05, 6.2);
 
   // Subtle living optical pulse + gentle traveling diagonal shimmer across cheekbones, hair & shoulders
-  float innerPulse = (0.14 + 0.11 * focalTier) * sin(uTime * 1.12 + seed * 18.8495 + aPos.y * 1.65);
-  float innerLife = 1.0 + (innerPulse + 0.18 * waveFocus) * uMotionScale;
-  float depthCue = clamp(0.88 + r2.z * 0.48, 0.72, 1.08);
-  float ptrGlow = radFalloff * uPointerStrength * 0.24 * uMotionScale;
-  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.09 * focalTier) * uReveal + ptrGlow * silhouetteFade, 0.0, 1.0);
+  float innerPulse = (0.14 + 0.12 * focalTier) * sin(uTime * 1.12 + seed * 18.8495 + aPos.y * 1.65);
+  float innerLife = 1.0 + (innerPulse + 0.20 * waveFocus) * uMotionScale;
+  float depthCue = clamp(0.98 + r2.z * 0.46, 0.82, 1.18);
+  float ptrGlow = radFalloff * uPointerStrength * 0.28 * uMotionScale;
+  vIntensity = clamp(lum * 1.14 * silhouetteFade * depthCue * innerLife * (1.0 + 0.14 * focalTier) * uReveal + ptrGlow * silhouetteFade, 0.0, 1.0);
 }
 `;
 
@@ -116,7 +116,7 @@ void main() {
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
   if (spot <= 0.004) discard;
-  float silver = min(1.0, vIntensity * spot * (1.0 + core * 0.1));
+  float silver = min(1.0, vIntensity * spot * (1.06 + core * 0.22));
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;
@@ -130,7 +130,7 @@ void main() {
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
   if (spot <= 0.004) discard;
-  float silver = min(1.0, vIntensity * spot * (1.0 + core * 0.1));
+  float silver = min(1.0, vIntensity * spot * (1.06 + core * 0.22));
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;

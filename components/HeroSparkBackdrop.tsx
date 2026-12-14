@@ -104,20 +104,20 @@ void main() {
   gl_Position = vec4(projX, projY, 0.0, 1.0);
 
   float perspScale = camZ / dist;
-  float focalAccent = smoothstep(0.92, 0.992, fract(seed * 23.41));
-  float basePt = mix(0.88, 2.75, clamp(size * (1.0 + 0.25 * focalAccent), 0.15, 1.5)) * uPixelRatio * perspScale;
-  gl_PointSize = clamp(basePt, 0.85, 5.4 * uPixelRatio);
+  float focalAccent = smoothstep(0.90, 0.992, fract(seed * 23.41));
+  float basePt = mix(1.15, 3.25, clamp(size * (1.0 + 0.28 * focalAccent), 0.18, 1.55)) * uPixelRatio * perspScale;
+  gl_PointSize = clamp(basePt, 1.05, 6.4 * uPixelRatio);
 
   float centerBandDist = abs(projX);
   float verticalCenter = abs(projY);
-  float readingCalm = mix(0.54, 1.0, smoothstep(0.16, 0.72, centerBandDist) * 0.78 + smoothstep(0.30, 0.86, verticalCenter) * 0.22);
+  float readingCalm = mix(0.66, 1.0, smoothstep(0.16, 0.72, centerBandDist) * 0.78 + smoothstep(0.30, 0.86, verticalCenter) * 0.22);
 
-  float twinkle = 0.76 + 0.24 * sin(uTime * (0.85 + 0.55 * depthW) + phase * 2.0) * uMotionScale;
+  float twinkle = 0.78 + 0.22 * sin(uTime * (0.95 + 0.60 * depthW) + phase * 2.0) * uMotionScale;
   float wrapFade = (1.0 - smoothstep(1.12, 1.35, abs(wrappedY))) * (1.0 - smoothstep(1.24, 1.45, abs(wrappedX)));
-  float alpha = lum * readingCalm * twinkle * wrapFade * uReveal * (0.68 + 0.36 * depthW);
+  float alpha = lum * readingCalm * twinkle * wrapFade * uReveal * (0.84 + 0.44 * depthW);
 
-  vAlpha = clamp(alpha, 0.0, 0.96);
-  vTone = 0.82 + 0.18 * lum;
+  vAlpha = clamp(alpha, 0.0, 1.0);
+  vTone = 0.90 + 0.10 * lum;
 }
 `;
 
@@ -130,9 +130,9 @@ void main() {
   if (vAlpha <= 0.005) discard;
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
-  float a = spot * vAlpha;
+  float a = min(1.0, spot * vAlpha * 1.12);
   if (a < 0.006) discard;
-  float silver = min(1.0, vTone + core * 0.18);
+  float silver = min(1.0, vTone + core * 0.28);
   gl_FragColor = vec4(silver * a, silver * a, silver * a, a);
 }
 `;
@@ -235,15 +235,15 @@ varying float vAlpha;
 
 void main() {
   if (vAlpha <= 0.004) discard;
-  float crossFade = exp(-vAcross * vAcross * 4.2);
-  float trailDecay = pow(clamp(vAlong, 0.0, 1.0), 2.35);
+  float crossFade = exp(-vAcross * vAcross * 4.0);
+  float trailDecay = pow(clamp(vAlong, 0.0, 1.0), 2.25);
   float headDist = (1.0 - vAlong) * 5.2;
-  float headCore = exp(-(headDist * headDist + vAcross * vAcross * 2.6)) * 0.95;
-  float headHalo = exp(-(headDist * headDist * 0.35 + vAcross * vAcross * 1.1)) * 0.24;
+  float headCore = exp(-(headDist * headDist + vAcross * vAcross * 2.4)) * 1.22;
+  float headHalo = exp(-(headDist * headDist * 0.35 + vAcross * vAcross * 1.05)) * 0.36;
 
-  float intensity = (trailDecay * 0.62 + headCore + headHalo) * crossFade * vAlpha;
+  float intensity = (trailDecay * 0.78 + headCore + headHalo) * crossFade * vAlpha;
   if (intensity <= 0.005) discard;
-  float silver = min(1.0, 0.88 + headCore * 0.14);
+  float silver = min(1.0, 0.92 + headCore * 0.22);
   gl_FragColor = vec4(silver * intensity, silver * intensity, silver * intensity, min(1.0, intensity));
 }
 `;

@@ -112,9 +112,9 @@ const PARTICLE_FRAGMENT_SHADER = `
   void main() {
     float core = 0.0;
     float spot = luminousSpot(gl_PointCoord, core);
-    float a = spot * vAlpha;
+    float a = min(1.0, spot * vAlpha * 1.14);
     if (a < 0.01) discard;
-    float c = min(1.0, vTone + core * 0.18);
+    float c = min(1.0, vTone + core * 0.26);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
   }
 `;
