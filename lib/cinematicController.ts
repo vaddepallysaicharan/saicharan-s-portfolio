@@ -34,26 +34,6 @@ export interface CinematicPlaybackSnapshot {
   readonly reducedMotion: boolean;
 }
 
-const SOUND_MUTE_STORAGE_KEY = "portfolio_sound_muted";
-
-function readPersistedMute(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return window.localStorage.getItem(SOUND_MUTE_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function persistMutePreference(muted: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SOUND_MUTE_STORAGE_KEY, muted ? "true" : "false");
-  } catch {
-    // Ignore storage restriction
-  }
-}
-
 type Listener = (snapshot: CinematicPlaybackSnapshot) => void;
 
 function isTypingWindow(t: number): boolean {
@@ -101,7 +81,8 @@ export class CinematicController {
   ) {
     this.reducedMotion = reducedMotion;
     this.hasAudio = hasAudio;
-    this.muted = readPersistedMute();
+    // Every new page opening starts with sound enabled by default (in-session mute only)
+    this.muted = false;
     this.audioNeedsGesture = false;
 
     if (initialSkipped) {
@@ -269,8 +250,8 @@ export class CinematicController {
           this.audioNeedsGesture = false;
           this.audioStatus = "failed";
         } else {
-          // Browser autoplay policy blocked playback; preserve sound-enabled preference
-          // and wait for an appropriate user interaction without falsely showing Sound On.
+          // Browser autoplay policy blocked playback; continue intro automatically,
+          // keep intended sound preference enabled, and retry on trusted interaction.
           this.audioNeedsGesture = true;
           this.audioStatus = "blocked";
         }
@@ -313,7 +294,6 @@ export class CinematicController {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    persistMutePreference(muted);
     if (muted) {
       this.audioNeedsGesture = false;
       this.audioStatus = "paused";
@@ -459,19 +439,19 @@ export class CinematicController {
           audioEl.readyState >= 2
       );
 
+      const maxAllowed = this.bundleReady
+        ? TIMELINE_TOTAL_DURATION
+        : TIMELINE_MARKERS.voidFadeStart - 0.15;
+
       if (audioSynced && audioEl) {
-        const targetT = Math.min(TIMELINE_TOTAL_DURATION, audioEl.currentTime);
+        const targetT = Math.min(maxAllowed, audioEl.currentTime);
         if (this.timelineSec - targetT > 0.6 && targetT < 0.6) {
-          // Audio element started at 0 before metadata finished loading; push it forward to timelineSec
           this.syncAudioCurrentTime(audioEl, this.timelineSec);
         } else if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
           this.timelineSec = targetT;
         }
       } else {
         const rate = this.reducedMotion ? 1.85 : 1.0;
-        const maxAllowed = this.bundleReady
-          ? TIMELINE_TOTAL_DURATION
-          : TIMELINE_MARKERS.voidFadeStart - 0.15;
         this.timelineSec = Math.min(maxAllowed, this.timelineSec + dtSec * rate);
       }
 

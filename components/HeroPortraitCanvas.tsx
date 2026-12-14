@@ -48,12 +48,12 @@ void main() {
     (1.0 - smoothstep(0.24, 0.44, abs(aPos.y - 0.06)));
   float surfaceWeight = clamp((1.0 - coreBox * 0.88) * (1.0 - escapeWeight * 0.65), 0.12, 1.0);
 
-  float curlA = sin(uTime * 1.02 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
-  float curlB = cos(uTime * 0.88 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
-  float surfAmp = (0.0004 + 0.0068 * surfaceWeight) * uMotionScale;
+  float curlA = sin(uTime * 1.18 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
+  float curlB = cos(uTime * 0.98 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
+  float surfAmp = (0.0006 + 0.0105 * surfaceWeight) * uMotionScale;
 
-  float rimOrb = escapeWeight * uMotionScale * 0.0155;
-  float rimTheta = uTime * 0.72 + seed * 18.8495;
+  float rimOrb = escapeWeight * uMotionScale * 0.022;
+  float rimTheta = uTime * 0.85 + seed * 18.8495;
 
   vec3 pos = aPos;
   pos.x += curlA * surfAmp + cos(rimTheta) * rimOrb;
@@ -464,14 +464,29 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             if (reducedMotion) drawWebGL(performance.now());
           };
           window.addEventListener("resize", onResize);
-          const observer = new IntersectionObserver(([entry]) => {
+          let inViewport = true;
+          const observer = new IntersectionObserver(
+            ([entry]) => {
+              inViewport = entry.isIntersecting;
+              cancelAnimationFrame(rafId);
+              if (inViewport && !document.hidden) {
+                lastNow = performance.now();
+                rafId = requestAnimationFrame(drawWebGL);
+              }
+            },
+            { rootMargin: "120px 0px" }
+          );
+          observer.observe(canvas);
+          const onVisibilityChange = () => {
             cancelAnimationFrame(rafId);
-            if (entry.isIntersecting) {
+            if (!document.hidden && inViewport && !reducedMotion) {
               lastNow = performance.now();
               rafId = requestAnimationFrame(drawWebGL);
             }
-          });
-          observer.observe(canvas);
+          };
+          document.addEventListener("visibilitychange", onVisibilityChange);
+          // Render immediately so the portrait never waits on IntersectionObserver
+          drawWebGL(performance.now());
 
           const onContextLost = (e: Event) => {
             e.preventDefault();
@@ -484,6 +499,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
           return () => {
             disposed = true;
             observer.disconnect();
+            document.removeEventListener("visibilitychange", onVisibilityChange);
             cancelAnimationFrame(rafId);
             canvas.removeEventListener("webglcontextlost", onContextLost);
             window.removeEventListener("resize", onResize);
@@ -515,12 +531,26 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       return;
     }
 
-    const drawFallback2d = () => {
+    const start2d = performance.now();
+    let last2d = start2d;
+    const drawFallback2d = (now = performance.now()) => {
+      if (disposed) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - last2d) / 1000));
+      const elapsed = reducedMotion ? 0 : (now - start2d) / 1000;
+      last2d = now;
+
+      const posAlpha = 1 - Math.exp(-dt * 14.0);
+      pointer.x += (pointer.tx - pointer.x) * posAlpha;
+      pointer.y += (pointer.ty - pointer.y) * posAlpha;
+      const targetStr = pointer.active ? 1.0 : 0.0;
+      pointer.strength +=
+        (targetStr - pointer.strength) * (1 - Math.exp(-dt * (pointer.active ? 11.0 : 4.2)));
+
       const maxDpr = window.innerWidth < 768 ? 1.5 : 1.75;
       const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const rect = canvas.getBoundingClientRect();
-      const targetW = Math.max(1, Math.round(rect.width * dpr));
-      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      const targetW = Math.max(120, Math.round(rect.width * dpr));
+      const targetH = Math.max(120, Math.round(rect.height * dpr));
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -531,25 +561,50 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       const scale = Math.min(targetW * 0.9, targetH * 1.15) / 2.2;
       const cx = targetW * 0.5;
       const cy = targetH * 0.52;
-      const step = Math.max(1, Math.floor(activeSample.count / 12000));
+      const step = Math.max(1, Math.floor(activeSample.count / 9000));
       for (let i = 0; i < activeSample.count; i += step) {
         const px = activeSample.positions[i * 3];
         const py = activeSample.positions[i * 3 + 1];
+        const seed = activeSample.meta[i * 4 + 3];
+        const esc = activeSample.meta[i * 4 + 2];
         const edge = Math.hypot(px / 1.48, (py + 0.04) / 0.88);
         const fade = edge >= 1.08 ? 0 : edge <= 0.76 ? 1 : 1 - (edge - 0.76) / 0.32;
-        const v = Math.round(255 * activeSample.meta[i * 4] * fade);
+        const pulse = reducedMotion ? 1 : 0.86 + 0.14 * Math.sin(elapsed * 1.2 + seed * 12.56);
+        const v = Math.min(255, Math.round(255 * activeSample.meta[i * 4] * 1.12 * fade * pulse));
         if (v < 8) continue;
-        const r = Math.max(0.85, activeSample.meta[i * 4 + 1] * 0.8 * dpr);
+        const driftX = reducedMotion ? 0 : Math.sin(elapsed * 1.1 + seed * 12.56) * (0.004 + 0.012 * esc);
+        const driftY = reducedMotion ? 0 : Math.cos(elapsed * 0.95 + seed * 15.7) * (0.004 + 0.01 * esc);
+        let sx = cx + (px + driftX) * scale;
+        let sy = cy - (py + driftY) * scale;
+        if (pointer.strength > 0.01) {
+          const ndcX = ((sx / targetW) * 2 - 1);
+          const ndcY = (1 - (sy / targetH) * 2);
+          const dx = ndcX - pointer.x;
+          const dy = ndcY - pointer.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 0.08) {
+            const push = Math.exp(-d2 / 0.025) * pointer.strength * 14 * dpr;
+            const dLen = Math.hypot(dx, dy) || 1;
+            sx += (dx / dLen) * push;
+            sy -= (dy / dLen) * push;
+          }
+        }
+        const r = Math.max(0.95, activeSample.meta[i * 4 + 1] * 0.85 * dpr);
         ctx2d.fillStyle = `rgb(${v},${v},${v})`;
-        ctx2d.fillRect(cx + px * scale, cy - py * scale, r, r);
+        ctx2d.fillRect(sx, sy, r, r);
+      }
+      if (!reducedMotion && !disposed) {
+        rafId = requestAnimationFrame(drawFallback2d);
       }
     };
 
-    drawFallback2d();
-    window.addEventListener("resize", drawFallback2d);
+    const onResize2d = () => drawFallback2d(performance.now());
+    drawFallback2d(performance.now());
+    window.addEventListener("resize", onResize2d);
     return () => {
       disposed = true;
-      window.removeEventListener("resize", drawFallback2d);
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", onResize2d);
       if (!reducedMotion) {
         window.removeEventListener("pointermove", onPointerMove);
         canvas.removeEventListener("pointerleave", onPointerLeave);

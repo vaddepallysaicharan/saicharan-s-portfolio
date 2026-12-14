@@ -59,7 +59,7 @@ export function useTypingClock({
 export function useSectionEntry(
   ref: RefObject<HTMLElement | null>,
   reducedMotion: boolean,
-  threshold = 0.14
+  threshold = 0.02
 ): boolean {
   const [entered, setEntered] = useState<boolean>(reducedMotion);
 
@@ -75,7 +75,7 @@ export function useSectionEntry(
           io.disconnect();
         }
       },
-      { threshold }
+      { threshold: Math.min(threshold, 0.05) }
     );
     io.observe(node);
     return () => io.disconnect();

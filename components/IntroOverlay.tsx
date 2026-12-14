@@ -122,7 +122,6 @@ export function IntroOverlay({
             ref={audioRef}
             src={narrationSrc}
             preload="auto"
-            autoPlay
             playsInline
             aria-hidden="true"
           />
@@ -204,7 +203,7 @@ export function IntroOverlay({
                     {snap.muted
                       ? "Sound Off"
                       : snap.audioStatus === "failed"
-                        ? "Sound Unavailable"
+                        ? "Audio Unavailable"
                         : "Sound On"}
                   </span>
                 </button>
