@@ -40,7 +40,7 @@ export function PortfolioJourney({
       createPortfolioTypedCue(
         "journey-heading-cue",
         content.heading,
-        0.64,
+        0.95,
         0.04
       ),
     [content.heading]
@@ -51,8 +51,8 @@ export function PortfolioJourney({
       createPortfolioTypedCue(
         `journey-title-${activeMilestone.slug}`,
         activeMilestone.title,
-        0.48,
-        0.02
+        undefined,
+        0.03
       ),
     [activeMilestone.slug, activeMilestone.title]
   );
@@ -63,8 +63,8 @@ export function PortfolioJourney({
       createPortfolioTypedCue(
         `journey-caption-${activeMilestone.slug}`,
         activeCaptionText,
-        0.58,
-        0.1
+        undefined,
+        0.16
       ),
     [activeCaptionText, activeMilestone.slug]
   );
@@ -72,14 +72,14 @@ export function PortfolioJourney({
   const headingClock = useTypingClock({
     active: hasEntered,
     resetKey: "journey-heading",
-    durationSec: 0.78,
+    durationSec: 1.05,
     reducedMotion,
   });
 
   const milestoneClock = useTypingClock({
     active: hasEntered,
     resetKey: `journey-${activeMilestone.slug}`,
-    durationSec: 0.75,
+    durationSec: Math.max(activeTitleCue.typingEndSec, activeCaptionCue.typingEndSec),
     reducedMotion,
   });
 

@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ParticleFormation } from "../lib/formationTypes";
+import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 import { samplePortraitPixels } from "../lib/portraitSampler";
 
 export interface HeroPortraitCanvasProps {
@@ -92,19 +93,13 @@ void main() {
 const FRAGMENT_SHADER_MAX = /* glsl */ `
 precision mediump float;
 varying float vIntensity;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vIntensity <= 0.004) discard;
-  vec2 centered = gl_PointCoord - vec2(0.5);
-  float r = length(centered) * 2.0;
-  if (r >= 1.0) discard;
-
-  float pinpoint = exp(-r * r * 14.5) * 0.92;
-  float disc = exp(-r * r * 4.8) * 0.34;
-  float corona = exp(-r * r * 1.95) * 0.13;
-  float edge = 1.0 - smoothstep(0.72, 1.0, r);
-  float silver = vIntensity * min(1.0, (pinpoint + disc + corona) * edge);
-
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  if (spot <= 0.004) discard;
+  float silver = min(1.0, vIntensity * spot * (1.0 + core * 0.1));
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;
@@ -112,19 +107,13 @@ void main() {
 const FRAGMENT_SHADER_ALPHA = /* glsl */ `
 precision mediump float;
 varying float vIntensity;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vIntensity <= 0.004) discard;
-  vec2 centered = gl_PointCoord - vec2(0.5);
-  float r = length(centered) * 2.0;
-  if (r >= 1.0) discard;
-
-  float pinpoint = exp(-r * r * 14.5) * 0.92;
-  float disc = exp(-r * r * 4.8) * 0.34;
-  float corona = exp(-r * r * 1.95) * 0.13;
-  float edge = 1.0 - smoothstep(0.72, 1.0, r);
-  float silver = vIntensity * min(1.0, (pinpoint + disc + corona) * edge);
-
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  if (spot <= 0.004) discard;
+  float silver = min(1.0, vIntensity * spot * (1.0 + core * 0.1));
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;

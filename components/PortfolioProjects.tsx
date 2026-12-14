@@ -50,7 +50,7 @@ export function PortfolioProjects({
       createPortfolioTypedCue(
         "projects-heading-cue",
         content.heading,
-        0.68,
+        1.25,
         0.04
       ),
     [content.heading]
@@ -61,8 +61,8 @@ export function PortfolioProjects({
       createPortfolioTypedCue(
         `project-title-${activeProject.slug}`,
         activeProject.title,
-        0.46,
-        0.02
+        undefined,
+        0.03
       ),
     [activeProject.slug, activeProject.title]
   );
@@ -73,8 +73,8 @@ export function PortfolioProjects({
       createPortfolioTypedCue(
         `project-caption-${activeProject.slug}`,
         activeCaptionText,
-        0.58,
-        0.1
+        undefined,
+        0.16
       ),
     [activeCaptionText, activeProject.slug]
   );
@@ -82,21 +82,21 @@ export function PortfolioProjects({
   const headingClock = useTypingClock({
     active: hasEntered,
     resetKey: "projects-heading",
-    durationSec: 0.8,
+    durationSec: 1.35,
     reducedMotion,
   });
 
   const projectClock = useTypingClock({
     active: hasEntered,
     resetKey: `project-${activeProject.slug}`,
-    durationSec: 0.75,
+    durationSec: Math.max(activeTitleCue.typingEndSec, activeCaptionCue.typingEndSec),
     reducedMotion,
   });
 
   const detailTitleClock = useTypingClock({
     active: detailOpen,
     resetKey: `project-detail-${activeProject.slug}-${detailOpen}`,
-    durationSec: 0.55,
+    durationSec: activeTitleCue.typingEndSec,
     reducedMotion,
   });
 

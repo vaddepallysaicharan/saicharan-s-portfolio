@@ -40,7 +40,7 @@ export function PortfolioTechnologies({
       createPortfolioTypedCue(
         "tech-universe-heading-cue",
         content.heading,
-        0.68,
+        1.25,
         0.04
       ),
     [content.heading]
@@ -63,8 +63,8 @@ export function PortfolioTechnologies({
       createPortfolioTypedCue(
         `tech-overview-${activeCategoryMeta.id}`,
         activeCategoryMeta.title,
-        0.48,
-        0.03
+        undefined,
+        0.04
       ),
     [activeCategoryMeta.id, activeCategoryMeta.title]
   );
@@ -74,29 +74,29 @@ export function PortfolioTechnologies({
     return createPortfolioTypedCue(
       `tech-selected-${selectedTech.id}`,
       selectedTech.name,
-      0.38,
-      0.02
+      undefined,
+      0.03
     );
   }, [selectedTech]);
 
   const headingClock = useTypingClock({
     active: hasEntered,
     resetKey: "tech-heading",
-    durationSec: 0.8,
+    durationSec: 1.35,
     reducedMotion,
   });
 
   const overviewClock = useTypingClock({
     active: hasEntered && !selectedTech,
     resetKey: `tech-overview-${activeCategoryMeta.id}`,
-    durationSec: 0.58,
+    durationSec: overviewTitleCue.typingEndSec,
     reducedMotion,
   });
 
   const titleClock = useTypingClock({
     active: Boolean(selectedTech),
     resetKey: `tech-selected-${selectedTech?.id ?? "none"}`,
-    durationSec: 0.45,
+    durationSec: selectedTitleCue?.typingEndSec ?? 0.6,
     reducedMotion,
   });
 

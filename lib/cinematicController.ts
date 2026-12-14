@@ -24,6 +24,26 @@ export interface CinematicPlaybackSnapshot {
   readonly reducedMotion: boolean;
 }
 
+const SOUND_MUTE_STORAGE_KEY = "portfolio_sound_muted";
+
+function readPersistedMute(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SOUND_MUTE_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function persistMutePreference(muted: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SOUND_MUTE_STORAGE_KEY, muted ? "true" : "false");
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
 type Listener = (snapshot: CinematicPlaybackSnapshot) => void;
 
 function isTypingWindow(t: number): boolean {
@@ -67,7 +87,8 @@ export class CinematicController {
   ) {
     this.reducedMotion = reducedMotion;
     this.hasAudio = hasAudio;
-    this.audioNeedsGesture = hasAudio && !initialSkipped && initialSeekSec === null;
+    this.muted = readPersistedMute();
+    this.audioNeedsGesture = false;
 
     if (initialSkipped) {
       this.mode = "SKIPPED";
@@ -169,8 +190,12 @@ export class CinematicController {
   }
 
   enableAudioFromGesture(): void {
+    if (this.muted) {
+      this.audioNeedsGesture = false;
+      this.emit();
+      return;
+    }
     const audio = this.audioEl;
-    this.muted = false;
     if (!audio) {
       this.audioNeedsGesture = false;
       this.emit();
@@ -197,9 +222,17 @@ export class CinematicController {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    persistMutePreference(muted);
+    if (muted) {
+      this.audioNeedsGesture = false;
+    }
     if (this.audioEl) {
       this.audioEl.muted = muted;
-      if (!muted && this.mode === "AUTO_PLAYING") {
+      if (muted) {
+        if (!this.audioEl.paused) {
+          this.audioEl.pause();
+        }
+      } else if (this.mode === "AUTO_PLAYING") {
         this.syncAudioCurrentTime(this.audioEl, this.timelineSec);
         this.audioEl
           .play()

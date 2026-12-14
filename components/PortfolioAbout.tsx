@@ -31,7 +31,7 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
   const entryClock = useTypingClock({
     active: hasEntered,
     resetKey: "about-section",
-    durationSec: 1.9,
+    durationSec: 2.9,
     reducedMotion,
   });
 
@@ -42,7 +42,7 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
 
   const headlineCue = useMemo<TypedCueSpec>(
     () =>
-      createPortfolioTypedCue("about-headline-cue", content.headline, 0.72, 0.05),
+      createPortfolioTypedCue("about-headline-cue", content.headline, 1.75, 0.06),
     [content.headline]
   );
 
@@ -52,8 +52,8 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
         createPortfolioTypedCue(
           `about-philosophy-${idx}`,
           word,
-          0.32,
-          0.54 + idx * 0.28
+          0.52,
+          0.95 + idx * 0.44
         )
       ),
     [content.philosophyWords]

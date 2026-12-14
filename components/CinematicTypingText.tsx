@@ -11,9 +11,9 @@ export interface UseTypingClockOptions {
 }
 
 /**
- * Deterministic frame-synced typing clock for portfolio UI headings, titles, and captions.
- * Resets synchronously on `resetKey` changes during render so switching items never flashes
- * the incoming full string for a single frame.
+ * Deterministic, frame-delta-clamped typing clock for portfolio UI headings, titles, and captions.
+ * Clamps per-frame `dt` to `33ms` so WebGL shader compilation or layout stalls never skip
+ * intermediate characters, and resets synchronously on `resetKey` changes during render.
  */
 export function useTypingClock({
   active,
@@ -30,13 +30,16 @@ export function useTypingClock({
     if (!active || reducedMotion) return;
 
     let rafId = 0;
-    const t0 = performance.now();
-    const targetEnd = durationSec + 0.08;
+    let lastNow = performance.now();
+    let elapsed = 0;
+    const targetEnd = durationSec + 0.1;
 
     const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setClock({ key: resetKey, sec });
-      if (sec < targetEnd) {
+      const dt = Math.min(0.033, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+      elapsed += dt;
+      setClock({ key: resetKey, sec: elapsed });
+      if (elapsed < targetEnd) {
         rafId = requestAnimationFrame(tick);
       }
     };
@@ -93,7 +96,7 @@ export interface CinematicTypingTextProps {
 }
 
 /**
- * Unified global character-by-character typing animation component.
+ * Unified global grapheme-aware character-by-character typing animation component.
  * Reserves complete final wrapped layout with invisible trailing text so zero layout
  * shifts occur, reveals every character individually with punctuation pauses, and keeps
  * screen-reader semantics complete via `aria-label`.
@@ -129,12 +132,13 @@ export function CinematicTypingText({
     );
   }
 
-  const fullSlice = cue.text.slice(0, state.fullChars);
+  const chars = cue.chars;
+  const fullSlice = chars.slice(0, state.fullChars).join("");
   const activeChar =
-    state.fullChars < cue.text.length ? cue.text[state.fullChars] : "";
+    state.fullChars < chars.length ? chars[state.fullChars] : "";
   const restSlice =
-    state.fullChars + 1 < cue.text.length
-      ? cue.text.slice(state.fullChars + 1)
+    state.fullChars + 1 < chars.length
+      ? chars.slice(state.fullChars + 1).join("")
       : "";
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import { closureShader } from "../lib/closureShader";
+import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -533,41 +534,25 @@ void main() {
 
 const FRAGMENT_SHADER = /* glsl */ `
 varying float vIntensity;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vIntensity <= 0.002) discard;
-
-  vec2 centered = gl_PointCoord - vec2(0.5);
-  float r = length(centered) * 2.0;
-  if (r >= 1.0) discard;
-
-  // High-definition 3-tier optical profile: crisp specular pinpoint core + clean silver disc + whisper corona
-  float pinpoint = exp(-r * r * 14.5) * 0.92;
-  float disc = exp(-r * r * 4.8) * 0.34;
-  float corona = exp(-r * r * 1.95) * 0.13;
-  float edge = 1.0 - smoothstep(0.72, 1.0, r);
-  float spot = min(1.0, (pinpoint + disc + corona) * edge);
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  if (spot <= 0.002) discard;
   float silver = vIntensity * spot;
-
   gl_FragColor = vec4(silver, silver, silver, 1.0);
 }
 `;
 
 const FRAGMENT_SHADER_FALLBACK = /* glsl */ `
 varying float vIntensity;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vIntensity <= 0.002) discard;
-
-  vec2 centered = gl_PointCoord - vec2(0.5);
-  float r = length(centered) * 2.0;
-  if (r >= 1.0) discard;
-
-  float pinpoint = exp(-r * r * 14.5) * 0.92;
-  float disc = exp(-r * r * 4.8) * 0.34;
-  float corona = exp(-r * r * 1.95) * 0.13;
-  float edge = 1.0 - smoothstep(0.72, 1.0, r);
-  float spot = min(1.0, (pinpoint + disc + corona) * edge);
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  if (spot <= 0.002) discard;
   gl_FragColor = vec4(vec3(vIntensity), spot * vIntensity);
 }
 `;

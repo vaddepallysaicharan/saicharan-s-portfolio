@@ -25,6 +25,7 @@ export interface PhraseGapSpec {
 export interface TypedCueSpec {
   readonly id: string;
   readonly text: string;
+  readonly chars: readonly string[];
   readonly startSec: number;
   readonly typingEndSec: number;
   /** Omit holdEndSec/fadeOutEndSec for text that stays visible once typed (e.g. headings). */
@@ -53,40 +54,38 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 function charRevealWeight(ch: string): number {
-  if (ch === " ") return 0.34;
+  if (ch === " ") return 0.36;
   if (ch === "," || ch === ";" || ch === ":" || ch === "—" || ch === "–") {
-    return 0.72;
+    return 0.74;
   }
   if (ch === "." || ch === "!" || ch === "?" || ch === "…") {
-    return 0.7;
+    return 0.72;
   }
   return 1.0;
 }
 
 function postCharPauseWeight(
-  text: string,
+  chars: readonly string[],
   index: number,
   extraGaps: ReadonlyMap<number, number>
 ): number {
-  const ch = text[index];
-  const isLast = index >= text.length - 1;
+  const ch = chars[index];
+  const isLast = index >= chars.length - 1;
   let pause = extraGaps.get(index) ?? 0;
 
   if (isLast) return pause;
 
   if (ch === "," || ch === ";" || ch === ":" || ch === "—" || ch === "–") {
-    pause += 2.55;
+    pause += 2.6;
   } else if (ch === "." || ch === "!" || ch === "?" || ch === "…") {
-    const prevIsDot = index > 0 && text[index - 1] === ".";
-    const nextIsDot = text[index + 1] === ".";
+    const prevIsDot = index > 0 && chars[index - 1] === ".";
+    const nextIsDot = chars[index + 1] === ".";
     if (ch === "." && nextIsDot) {
-      // Ellipsis internal cadence: reveal dots sequentially with brief dramatic beats
       pause += prevIsDot ? 0.75 : 0.75;
     } else if (ch === "." && prevIsDot) {
-      // End of ellipsis before continuing phrase
       pause += 2.6;
     } else {
-      pause += 3.1;
+      pause += 3.15;
     }
   }
 
@@ -94,7 +93,7 @@ function postCharPauseWeight(
 }
 
 /**
- * Generates deterministic per-character timing spans across `[startSec, typingEndSec]`.
+ * Generates deterministic grapheme-aware per-character timing spans across `[startSec, typingEndSec]`.
  * Punctuation marks reveal cleanly at natural speed and introduce an authentic breathing
  * pause *after* the mark before the following character begins.
  */
@@ -104,7 +103,8 @@ export function buildCharacterSpans(
   typingEndSec: number,
   phraseGaps?: readonly PhraseGapSpec[]
 ): CharSpan[] {
-  if (text.length === 0) return [];
+  const chars = Array.from(text);
+  if (chars.length === 0) return [];
 
   const gapMap = new Map<number, number>();
   if (phraseGaps) {
@@ -118,27 +118,27 @@ export function buildCharacterSpans(
 
   const units: { reveal: number; pause: number }[] = [];
   let totalUnits = 0;
-  for (let i = 0; i < text.length; i++) {
-    const reveal = charRevealWeight(text[i]);
-    const pause = postCharPauseWeight(text, i, gapMap);
+  for (let i = 0; i < chars.length; i++) {
+    const reveal = charRevealWeight(chars[i]);
+    const pause = postCharPauseWeight(chars, i, gapMap);
     units.push({ reveal, pause });
     totalUnits += reveal + pause;
   }
 
-  const spanDuration = Math.max(0.08, typingEndSec - startSec);
+  const spanDuration = Math.max(0.12, typingEndSec - startSec);
   const unitSec = spanDuration / Math.max(0.001, totalUnits);
 
   const spans: CharSpan[] = [];
   let cursor = startSec;
-  for (let i = 0; i < text.length; i++) {
+  for (let i = 0; i < chars.length; i++) {
     const { reveal, pause } = units[i];
     const chStart = cursor;
     const chEnd =
-      i === text.length - 1 && pause <= 0
+      i === chars.length - 1 && pause <= 0
         ? startSec + spanDuration
         : chStart + reveal * unitSec;
     spans.push({
-      char: text[i],
+      char: chars[i],
       index: i,
       startSec: chStart,
       endSec: Math.max(chStart + 0.001, chEnd),
@@ -159,20 +159,21 @@ export function buildNaturalWordSpans(
   typingEndSec: number,
   phraseGaps?: readonly PhraseGapSpec[]
 ): WordSpan[] {
+  const chars = Array.from(text);
   const charSpans = buildCharacterSpans(text, startSec, typingEndSec, phraseGaps);
   const spans: WordSpan[] = [];
   let i = 0;
 
-  while (i < text.length) {
-    while (i < text.length && text[i] === " ") i++;
-    if (i >= text.length) break;
+  while (i < chars.length) {
+    while (i < chars.length && chars[i] === " ") i++;
+    if (i >= chars.length) break;
     const startChar = i;
-    while (i < text.length && text[i] !== " ") i++;
-    const endChar = i < text.length && text[i] === " " ? i + 1 : i;
+    while (i < chars.length && chars[i] !== " ") i++;
+    const endChar = i < chars.length && chars[i] === " " ? i + 1 : i;
     const first = charSpans[startChar];
     const last = charSpans[Math.max(startChar, endChar - 1)];
     spans.push({
-      word: text.slice(startChar, endChar),
+      word: chars.slice(startChar, endChar).join(""),
       startChar,
       endChar,
       startSec: first?.startSec ?? startSec,
@@ -197,9 +198,10 @@ export interface CreateTypedCueOptions {
 }
 
 /**
- * Creates a complete `TypedCueSpec` with per-character timing and punctuation pauses.
+ * Creates a complete `TypedCueSpec` with grapheme-aware per-character timing and punctuation pauses.
  */
 export function createTypedCue(options: CreateTypedCueOptions): TypedCueSpec {
+  const chars = Array.from(options.text);
   const charSpans = buildCharacterSpans(
     options.text,
     options.startSec,
@@ -215,6 +217,7 @@ export function createTypedCue(options: CreateTypedCueOptions): TypedCueSpec {
   return {
     id: options.id,
     text: options.text,
+    chars,
     startSec: options.startSec,
     typingEndSec: options.typingEndSec,
     holdEndSec: options.holdEndSec,
@@ -228,19 +231,24 @@ export function createTypedCue(options: CreateTypedCueOptions): TypedCueSpec {
 
 /**
  * Convenience helper for persistent portfolio headings, titles, and captions
- * that type letter-by-letter from `startDelaySec` over `durationSec` and stay visible.
+ * that type letter-by-letter at natural readable speed (~55 ms/char) and stay visible.
  */
 export function createPortfolioTypedCue(
   id: string,
   text: string,
-  durationSec: number,
-  startDelaySec = 0.02
+  durationSec?: number,
+  startDelaySec = 0.04
 ): TypedCueSpec {
+  const charCount = Array.from(text).length;
+  const resolvedDuration =
+    durationSec !== undefined
+      ? Math.max(0.42, durationSec)
+      : Math.max(0.55, Math.min(2.6, charCount * 0.056));
   return createTypedCue({
     id,
     text,
     startSec: startDelaySec,
-    typingEndSec: startDelaySec + Math.max(0.16, durationSec),
+    typingEndSec: startDelaySec + resolvedDuration,
     placementMode: "centeredIdentity",
   });
 }
@@ -254,6 +262,8 @@ export function evaluateTypedCue(
   timelineSec: number,
   reducedMotion: boolean
 ): TypedCueEval {
+  const totalChars = cue.chars.length;
+
   if (timelineSec < cue.startSec) {
     return {
       visible: false,
@@ -267,7 +277,7 @@ export function evaluateTypedCue(
   if (cue.fadeOutEndSec !== undefined && timelineSec >= cue.fadeOutEndSec) {
     return {
       visible: false,
-      fullChars: cue.text.length,
+      fullChars: totalChars,
       nextCharAlpha: 0,
       containerOpacity: 0,
       showCursor: false,
@@ -284,7 +294,7 @@ export function evaluateTypedCue(
   if (reducedMotion) {
     return {
       visible: containerOpacity > 0.005,
-      fullChars: cue.text.length,
+      fullChars: totalChars,
       nextCharAlpha: 0,
       containerOpacity,
       showCursor: false,
@@ -294,7 +304,7 @@ export function evaluateTypedCue(
   if (timelineSec >= cue.typingEndSec) {
     return {
       visible: containerOpacity > 0.005,
-      fullChars: cue.text.length,
+      fullChars: totalChars,
       nextCharAlpha: 0,
       containerOpacity,
       showCursor: false,
@@ -312,13 +322,10 @@ export function evaluateTypedCue(
       const local =
         (timelineSec - span.startSec) /
         Math.max(0.001, span.endSec - span.startSec);
-      nextCharAlpha = Number(
-        smoothstep(0, 1, local).toFixed(3)
-      );
+      nextCharAlpha = Number(smoothstep(0, 1, local).toFixed(3));
       fullChars = i;
       break;
     } else {
-      // Currently holding in a natural punctuation/phrase pause after previous character
       fullChars = i;
       nextCharAlpha = 0;
       break;
@@ -330,6 +337,6 @@ export function evaluateTypedCue(
     fullChars,
     nextCharAlpha,
     containerOpacity,
-    showCursor: fullChars < cue.text.length && containerOpacity > 0.12,
+    showCursor: fullChars < totalChars && containerOpacity > 0.12,
   };
 }

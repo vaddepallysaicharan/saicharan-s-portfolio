@@ -97,6 +97,9 @@ export default function ClientStage({
   const [playbackMode, setPlaybackMode] = useState<PlaybackMode>(() =>
     controller.getMode()
   );
+  const [audioGesturePending, setAudioGesturePending] = useState<boolean>(
+    () => controller.getSnapshot().audioNeedsGesture
+  );
   const [cinematicGpuMounted, setCinematicGpuMounted] = useState<boolean>(
     () => !initialOpts.skipped
   );
@@ -171,6 +174,7 @@ export default function ClientStage({
 
     const syncFromSnap = (snap: ReturnType<typeof controller.getSnapshot>) => {
       setPlaybackMode(snap.mode);
+      setAudioGesturePending(snap.audioNeedsGesture && !snap.muted);
       if (snap.mode === "AUTO_PLAYING" || snap.mode === "PAUSED_MANUAL") {
         setCinematicGpuMounted(true);
       }
@@ -240,6 +244,23 @@ export default function ClientStage({
       delete window.__BTC_TIMELINE__;
     };
   }, [controller]);
+
+  useEffect(() => {
+    if (!audioGesturePending || playbackMode !== "AUTO_PLAYING") return;
+
+    const unlockFromGesture = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest(".playback-controls")) return;
+      controller.enableAudioFromGesture();
+    };
+
+    window.addEventListener("pointerdown", unlockFromGesture, { once: true, passive: true });
+    window.addEventListener("keydown", unlockFromGesture, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlockFromGesture);
+      window.removeEventListener("keydown", unlockFromGesture);
+    };
+  }, [audioGesturePending, controller, playbackMode]);
 
   // Unlock native vertical scroll when COMPLETED or SKIPPED, and unmount heavy cinematic GPU
   // cleanly after the seamless visual handoff completes.

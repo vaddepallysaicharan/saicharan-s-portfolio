@@ -6,6 +6,7 @@ import {
   buildAllProjectFormations,
   snapshotCurrentMorphState,
 } from "../lib/projectSculptureBuilder";
+import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 
 export interface ProjectSculptureCanvasProps {
   projectKind: ProjectSculptureKind;
@@ -107,18 +108,13 @@ const PARTICLE_FRAGMENT_SHADER = `
   precision mediump float;
   varying float vAlpha;
   varying float vTone;
-
+  ${LUMINOUS_SPOT_GLSL}
   void main() {
-    vec2 p = gl_PointCoord - 0.5;
-    float r2 = dot(p, p) * 4.0;
-    if (r2 > 1.0) discard;
-    float pinpoint = exp(-r2 * 8.0) * 0.94;
-    float disc = exp(-r2 * 4.8) * 0.34;
-    float corona = exp(-r2 * 1.95) * 0.13;
-    float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
-    float a = (pinpoint + disc + corona) * edge * vAlpha;
+    float core = 0.0;
+    float spot = luminousSpot(gl_PointCoord, core);
+    float a = spot * vAlpha;
     if (a < 0.01) discard;
-    float c = min(1.0, vTone + pinpoint * 0.16);
+    float c = min(1.0, vTone + core * 0.18);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
   }
 `;

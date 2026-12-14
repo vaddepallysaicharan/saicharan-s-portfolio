@@ -47,13 +47,13 @@ export function PortfolioContact({
   const headingClock = useTypingClock({
     active: hasEntered,
     resetKey: "contact-heading",
-    durationSec: 0.88,
+    durationSec: 2.1,
     reducedMotion,
   });
   const closingClock = useTypingClock({
     active: closingEntered,
     resetKey: "contact-closing",
-    durationSec: 0.85,
+    durationSec: 1.85,
     reducedMotion,
   });
 
@@ -78,7 +78,7 @@ export function PortfolioContact({
       createPortfolioTypedCue(
         "contact-heading-cue",
         content.heading,
-        0.74,
+        1.95,
         0.04
       ),
     [content.heading]
@@ -89,7 +89,7 @@ export function PortfolioContact({
       createPortfolioTypedCue(
         "contact-closing-cue",
         content.closingStatement,
-        0.72,
+        1.75,
         0.05
       ),
     [content.closingStatement]

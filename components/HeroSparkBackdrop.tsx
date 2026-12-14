@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
+import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 import { createPrng } from "../lib/prng";
 
 export interface HeroSparkBackdropProps {
@@ -118,22 +119,14 @@ const FRAGMENT_SHADER = /* glsl */ `
 precision mediump float;
 varying float vAlpha;
 varying float vTone;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vAlpha <= 0.005) discard;
-  vec2 centered = gl_PointCoord - vec2(0.5);
-  float r2 = dot(centered, centered) * 4.0;
-  if (r2 >= 1.0) discard;
-
-  // High-definition 3-tier optical profile: sharp pinpoint core + silver disc + subtle halo
-  float pinpoint = exp(-r2 * 15.5) * 0.96;
-  float disc = exp(-r2 * 4.8) * 0.36;
-  float corona = exp(-r2 * 1.8) * 0.16;
-  float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
-  float a = (pinpoint + disc + corona) * edge * vAlpha;
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  float a = spot * vAlpha;
   if (a < 0.006) discard;
-
-  float silver = min(1.0, vTone + pinpoint * 0.16);
+  float silver = min(1.0, vTone + core * 0.18);
   gl_FragColor = vec4(silver * a, silver * a, silver * a, a);
 }
 `;

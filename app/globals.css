@@ -2863,14 +2863,17 @@ body.portfolio-unlocked {
 }
 
 .ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 4px;
   border: 0;
   background: transparent;
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 10px;
   font-weight: 400;
-  letter-spacing: 0.2em;
-  color: rgba(235, 235, 235, 0.56);
+  letter-spacing: 0.14em;
+  color: rgba(235, 235, 235, 0.68);
   cursor: pointer;
   transition: color 0.25s ease, opacity 0.25s ease;
 }

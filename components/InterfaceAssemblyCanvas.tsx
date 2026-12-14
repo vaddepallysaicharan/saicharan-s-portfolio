@@ -1,6 +1,7 @@
 "use client";
 
 import { closureShader } from "../lib/closureShader";
+import { LUMINOUS_SPOT_GLSL } from "../lib/particleShader";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import type { CinematicController } from "../lib/cinematicController";
@@ -150,16 +151,14 @@ void main() {
 const FRAGMENT_SHADER = /* glsl */ `
 precision mediump float;
 varying float vAlpha;
-
+${LUMINOUS_SPOT_GLSL}
 void main() {
   if (vAlpha <= 0.008) discard;
-  vec2 uv = gl_PointCoord - vec2(0.5);
-  float r2 = dot(uv, uv) * 4.0;
-  if (r2 > 1.0) discard;
-  float core = exp(-r2 * 13.0) * 0.94;
-  float halo = exp(-r2 * 4.2) * 0.32;
-  float alpha = clamp((core + halo) * vAlpha, 0.0, 1.0);
-  gl_FragColor = vec4(vec3(0.98), alpha);
+  float core = 0.0;
+  float spot = luminousSpot(gl_PointCoord, core);
+  float alpha = clamp(spot * vAlpha, 0.0, 1.0);
+  if (alpha <= 0.006) discard;
+  gl_FragColor = vec4(vec3(min(1.0, 0.94 + core * 0.08)), alpha);
 }
 `;
 

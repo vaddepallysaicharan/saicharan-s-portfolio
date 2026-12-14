@@ -40,7 +40,7 @@ export function PortfolioHero({
   const localClock = useTypingClock({
     active: !assemblyGuided,
     resetKey: "hero-skip-entrance",
-    durationSec: 2.35,
+    durationSec: 3.4,
     reducedMotion: reducedMotion || assemblyGuided,
   });
 
@@ -54,7 +54,7 @@ export function PortfolioHero({
         placementMode: "centeredIdentity",
       });
     }
-    return createPortfolioTypedCue("hero-name-cue", content.name, 0.95, 0.12);
+    return createPortfolioTypedCue("hero-name-cue", content.name, 1.15, 0.1);
   }, [assemblyGuided, content.name]);
 
   const identityCue = useMemo<TypedCueSpec>(() => {
@@ -70,8 +70,8 @@ export function PortfolioHero({
     return createPortfolioTypedCue(
       "hero-identity-cue",
       content.identity,
-      1.35,
-      0.78
+      2.1,
+      0.85
     );
   }, [assemblyGuided, content.identity]);
 
@@ -88,8 +88,8 @@ export function PortfolioHero({
     return createPortfolioTypedCue(
       "hero-statement-cue",
       content.statement,
-      1.05,
-      1.15
+      1.85,
+      1.45
     );
   }, [assemblyGuided, content.statement]);
 
