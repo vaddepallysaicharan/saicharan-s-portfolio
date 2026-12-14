@@ -366,11 +366,28 @@ export function InterfaceAssemblyCanvas({
     let rafId = 0;
     let stopped = false;
     let readyNotified = false;
+    let slowFrames = 0;
+    let lastDrawMs = performance.now();
     const onContextLost = (event: Event) => { event.preventDefault(); setRendererMode("canvas2d"); };
     canvas.addEventListener("webglcontextlost", onContextLost);
     const startMs = performance.now();
 
     const draw = () => {
+      const nowMs = performance.now();
+      const frameDeltaMs = nowMs - lastDrawMs;
+      lastDrawMs = nowMs;
+      if (gl && prog) {
+        if (frameDeltaMs > 65) {
+          slowFrames++;
+          if (slowFrames >= 6) {
+            stopped = true;
+            setRendererMode("canvas2d");
+            return;
+          }
+        } else {
+          slowFrames = 0;
+        }
+      }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = Math.max(1, canvas.clientWidth);
       const ch = Math.max(1, canvas.clientHeight);

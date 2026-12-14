@@ -86,6 +86,10 @@ export default function ClientStage({
   const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
     prefersReducedMotion()
   );
+  const [diagEnabled] = useState<boolean>(
+    () => new URLSearchParams(window.location.search).get("diag") === "1"
+  );
+  const [diagInfo, setDiagInfo] = useState<string>("");
   const [useFallback, setUseFallback] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("fallback") === "canvas2d") return true;
@@ -525,6 +529,25 @@ export default function ClientStage({
     shellEl.style.setProperty("--reveal-backdrop", w.backdrop.toFixed(3));
   }, [controller, portfolioUnlocked, assemblyWindow, shouldMountPortfolio]);
 
+  useEffect(() => {
+    if (!diagEnabled) return;
+    const id = window.setInterval(() => {
+      const s = controller.getSnapshot();
+      const a = audioRef.current;
+      const c = document.querySelector<HTMLCanvasElement>("canvas");
+      setDiagInfo(
+        `boot=${bootState} handoff=${handoffState} mode=${s.mode} phase=${s.phase} ` +
+        `t=${s.timelineSec.toFixed(2)}s audio=${a ? a.currentTime.toFixed(2) : "-"}s ` +
+        `ready=${a?.readyState ?? 0} paused=${a?.paused ?? true} muted=${s.muted} ` +
+        `rm=${String(reducedMotion)} targets=${String(targetsReady)} ` +
+        `dpr=${(window.devicePixelRatio || 1).toFixed(2)} ` +
+        `buf=${c ? `${c.width}x${c.height}` : "none"} ` +
+        `pts=${tier.particleCount} canvases=${document.querySelectorAll("canvas").length}`
+      );
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [bootState, controller, diagEnabled, handoffState, reducedMotion, targetsReady, tier.particleCount]);
+
   return (
     <div
       className={`cinematic-shell${portfolioUnlocked ? " cinematic-shell--unlocked" : ""}`}
@@ -532,6 +555,54 @@ export default function ClientStage({
       data-handoff-state={handoffState}
       data-boot-state={bootState}
     >
+      {diagEnabled && (
+        <pre
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            top: 8,
+            left: 8,
+            zIndex: 9999,
+            margin: 0,
+            padding: "6px 10px",
+            fontSize: 11,
+            lineHeight: 1.4,
+            color: "#e2e8f0",
+            background: "rgba(0,0,0,0.82)",
+            border: "1px solid rgba(255,255,255,0.22)",
+            borderRadius: 6,
+            pointerEvents: "none",
+            maxWidth: "92vw",
+            whiteSpace: "pre-wrap",
+          }}
+        >
+          {diagInfo}
+        </pre>
+      )}
+      {reducedMotion && (
+        <button
+          type="button"
+          onClick={() => {
+            setReducedMotion(false);
+            controller.setReducedMotion(false);
+          }}
+          style={{
+            position: "fixed",
+            bottom: 16,
+            left: 16,
+            zIndex: 9998,
+            padding: "6px 12px",
+            fontSize: 11,
+            color: "#f8fafc",
+            background: "rgba(15,15,20,0.86)",
+            border: "1px solid rgba(255,255,255,0.26)",
+            borderRadius: 999,
+            cursor: "pointer",
+          }}
+        >
+          Reduced Motion Active · Enable Full Motion
+        </button>
+      )}
       {cinematicGpuMounted && !forceFallbackPortfolio && (
         <StageErrorBoundary key={stageGeneration} name="CinematicStageLayer" onError={enterFallbackPortfolio}>
           <main

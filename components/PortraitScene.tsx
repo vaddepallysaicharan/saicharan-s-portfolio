@@ -296,10 +296,11 @@ function CinematicSimulation({
       onRendererReady?.();
     }
     const dt = Math.min(0.05, Math.max(0.001, delta));
+    const clockDt = Math.min(0.25, Math.max(0.001, delta));
     const dtMs = delta * 1000;
 
-    // 1. Authoritative Monotonic Timeline Clock (zero scroll interference)
-    const t = controller.stepFrame(dt);
+    // 1. Authoritative Monotonic Timeline Clock (time-based even under low-FPS software rendering)
+    const t = controller.stepFrame(clockDt);
     const animSec = controller.getAnimTimeSec();
     const snap = controller.getSnapshot();
 
