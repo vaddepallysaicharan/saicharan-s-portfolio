@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { PORTFOLIO_CONTENT } from "../config/portfolioContent";
 import type { ParticleFormation } from "../lib/formationTypes";
 import { HeroSparkBackdrop } from "./HeroSparkBackdrop";
@@ -12,8 +12,13 @@ import { PortfolioNav } from "./PortfolioNav";
 import { PortfolioProjects } from "./PortfolioProjects";
 import { PortfolioTechnologies } from "./PortfolioTechnologies";
 
+export type PortfolioAssemblyState = "prestaging" | "assembling" | "ready";
+
 export interface PortfolioShellProps {
   fromSparkCompletion: boolean;
+  assemblyState?: PortfolioAssemblyState;
+  assemblyTimelineSec?: number;
+  shellRef?: RefObject<HTMLDivElement | null>;
   portraitFormation?: ParticleFormation;
   portraitSrc: string;
   reducedMotion: boolean;
@@ -26,6 +31,9 @@ export interface PortfolioShellProps {
  */
 export function PortfolioShell({
   fromSparkCompletion,
+  assemblyState = "ready",
+  assemblyTimelineSec,
+  shellRef,
   portraitFormation,
   portraitSrc,
   reducedMotion,
@@ -44,16 +52,29 @@ export function PortfolioShell({
     });
   };
 
+  const stateClass =
+    assemblyState === "prestaging"
+      ? " portfolio-shell--prestaging"
+      : assemblyState === "assembling"
+        ? " portfolio-shell--assembling"
+        : "";
+
   return (
     <div
+      ref={shellRef}
       id="portfolio-entry"
-      className="portfolio-shell"
+      className={`portfolio-shell${stateClass}`}
       data-entry-origin={fromSparkCompletion ? "completed" : "skipped"}
+      data-assembly-state={assemblyState}
+      inert={assemblyState !== "ready"}
+      aria-hidden={assemblyState !== "ready" ? true : undefined}
     >
-      <HeroSparkBackdrop
-        fromSparkCompletion={fromSparkCompletion}
-        reducedMotion={reducedMotion}
-      />
+      {assemblyState !== "prestaging" && (
+        <HeroSparkBackdrop
+          fromSparkCompletion={fromSparkCompletion}
+          reducedMotion={reducedMotion}
+        />
+      )}
 
       <PortfolioNav
         mark={PORTFOLIO_CONTENT.personal.projectMark}
@@ -68,6 +89,9 @@ export function PortfolioShell({
           portraitFormation={portraitFormation}
           portraitSrc={portraitSrc}
           reducedMotion={reducedMotion}
+          assemblyState={assemblyState}
+          assemblyTimelineSec={assemblyTimelineSec}
+          assemblyGuided={fromSparkCompletion || assemblyState !== "ready"}
         />
 
         <div className="portfolio-sections-stack">

@@ -3,7 +3,11 @@ import type {
   SilentIntervalSpec,
   TimelinePhaseId,
 } from "./formationTypes";
-import { buildNaturalWordSpans, type TypedCueSpec } from "./typingSync";
+import {
+  createTypedCue,
+  type PhraseGapSpec,
+  type TypedCueSpec,
+} from "./typingSync";
 
 /**
  * Authoritative timeline boundary markers synchronized 1:1 with the non-destructive
@@ -12,9 +16,9 @@ import { buildNaturalWordSpans, type TypedCueSpec } from "./typingSync";
  * 82.520s) without time-stretching or cutting words.
  */
 export const TIMELINE_MARKERS = {
-  totalDuration: 117.0,
+  totalDuration: 119.5,
   origAudioDuration: 82.52,
-  insertedSilenceTotal: 34.48,
+  insertedSilenceTotal: 36.98,
 
   // Phase boundaries
   voidStart: 0.0,
@@ -26,10 +30,10 @@ export const TIMELINE_MARKERS = {
   blackoutEnd: 7.58,
   blackoutControlsStart: 5.85,
   blackoutControlsEnd: 10.65,
-  identityStart: 7.6,
-  identityTypingEnd: 9.35,
-  identityHoldEnd: 9.95,
-  identityFadeEnd: 10.65,
+  identityStart: 8.05,
+  identityTypingEnd: 9.52,
+  identityHoldEnd: 10.05,
+  identityFadeEnd: 10.62,
 
   edgeEntryStart: 10.65,
   portraitFormStart: 13.45,
@@ -141,10 +145,10 @@ export const SILENT_INTERVALS: readonly SilentIntervalSpec[] = [
   {
     id: "sil-10-final-hold-handoff",
     startSec: 110.8,
-    endSec: 117.0,
-    durationSec: 6.2,
+    endSec: 119.5,
+    durationSec: 8.7,
     origAnchorSec: 82.52,
-    purpose: "Final dialogue hold ('Is just the beginning.') and particle-to-portfolio page formation",
+    purpose: "Final dialogue hold ('Is just the beginning.') and complete particle-to-interface portfolio formation",
   },
 ] as const;
 
@@ -185,7 +189,7 @@ export const TIMELINE_PHASES: readonly PhaseTiming[] = [
   { id: "SPARK_JOURNEY", startSec: 100.1, endSec: 106.79 },
   { id: "SPARK_IDENTITY", startSec: 106.79, endSec: 111.0 },
   { id: "SPARK_FINAL_HOLD", startSec: 111.0, endSec: 112.0 },
-  { id: "PAGE_FORMATION", startSec: 112.0, endSec: 117.0 },
+  { id: "PAGE_FORMATION", startSec: 112.0, endSec: 119.5 },
 ] as const;
 
 export interface NarratedCueDefinition extends TypedCueSpec {
@@ -205,26 +209,30 @@ function makeCue(spec: {
   holdDurationSec: number;
   fadeOutDurationSec: number;
   placementMode: TypedCueSpec["placementMode"];
+  phraseGaps?: readonly PhraseGapSpec[];
 }): NarratedCueDefinition {
   const startSec = Number((spec.origStartSec + spec.timelineOffsetSec).toFixed(3));
   const typingEndSec = Number((spec.origEndSec + spec.timelineOffsetSec).toFixed(3));
   const holdEndSec = Number((typingEndSec + spec.holdDurationSec).toFixed(3));
   const fadeOutEndSec = Number((holdEndSec + spec.fadeOutDurationSec).toFixed(3));
-
-  return {
+  const typed = createTypedCue({
     id: spec.id,
-    phase: spec.phase,
     text: spec.text,
     startSec,
     typingEndSec,
     holdEndSec,
     fadeOutEndSec,
+    placementMode: spec.placementMode,
+    phraseGaps: spec.phraseGaps,
+    provisional: false,
+  });
+
+  return {
+    ...typed,
+    phase: spec.phase,
     origAudioStartSec: spec.origStartSec,
     origAudioEndSec: spec.origEndSec,
     holdDurationSec: spec.holdDurationSec,
-    wordSpans: buildNaturalWordSpans(spec.text, startSec, typingEndSec),
-    placementMode: spec.placementMode,
-    provisional: false,
   };
 }
 
@@ -394,10 +402,10 @@ export const TYPED_DIALOGUE_CUES: readonly NarratedCueDefinition[] = [
     phase: "SPARK_LEARNING",
     text: "I'm still learning.",
     origStartSec: 55.05,
-    origEndSec: 56.05,
+    origEndSec: 55.65,
     timelineOffsetSec: 26.78,
-    holdDurationSec: 0.22,
-    fadeOutDurationSec: 0.18,
+    holdDurationSec: 0.45,
+    fadeOutDurationSec: 0.25,
     placementMode: "sparkSideMinimal",
   }),
   makeCue({
@@ -427,10 +435,10 @@ export const TYPED_DIALOGUE_CUES: readonly NarratedCueDefinition[] = [
     phase: "SPARK_CURIOSITY",
     text: "I don't claim to know everything.",
     origStartSec: 59.0,
-    origEndSec: 60.1,
+    origEndSec: 59.85,
     timelineOffsetSec: 26.78,
-    holdDurationSec: 0.32,
-    fadeOutDurationSec: 0.24,
+    holdDurationSec: 0.45,
+    fadeOutDurationSec: 0.28,
     placementMode: "sparkSideMinimal",
   }),
   makeCue({
@@ -534,41 +542,39 @@ export const TYPED_DIALOGUE_CUES: readonly NarratedCueDefinition[] = [
   }),
 ] as const;
 
-export const IDENTITY_TYPED_CUE: TypedCueSpec = {
+export const IDENTITY_TYPED_CUE: TypedCueSpec = createTypedCue({
   id: "cue-03-identity",
   text: "I am Saicharan",
-  startSec: 7.62,
-  typingEndSec: 9.35,
-  holdEndSec: 9.95,
+  startSec: 8.05,
+  typingEndSec: 9.52,
+  holdEndSec: 10.05,
   fadeOutEndSec: 10.62,
-  wordSpans: buildNaturalWordSpans("I am Saicharan", 7.62, 9.35),
+  phraseGaps: [{ afterCharIndex: 4, extraPauseWeight: 4.5 }],
   placementMode: "centeredIdentity",
   provisional: false,
-};
+});
 
-export const MIND_TITLE_TYPED_CUE: TypedCueSpec = {
+export const MIND_TITLE_TYPED_CUE: TypedCueSpec = createTypedCue({
   id: "cue-mind-title",
   text: "THE MIND",
   startSec: 35.8,
   typingEndSec: 36.55,
   holdEndSec: 38.2,
   fadeOutEndSec: 38.68,
-  wordSpans: buildNaturalWordSpans("THE MIND", 35.8, 36.55),
   placementMode: "mindSideMinimal",
   provisional: false,
-};
+});
 
-export const MIND_SUBTITLE_TYPED_CUE: TypedCueSpec = {
+export const MIND_SUBTITLE_TYPED_CUE: TypedCueSpec = createTypedCue({
   id: "cue-mind-subtitle",
   text: "Where logic meets imagination.",
   startSec: 36.7,
   typingEndSec: 38.0,
   holdEndSec: 38.25,
   fadeOutEndSec: 38.68,
-  wordSpans: buildNaturalWordSpans("Where logic meets imagination.", 36.7, 38.0),
   placementMode: "mindSideMinimal",
   provisional: false,
-};
+});
 
 export const DIALOGUE_CUES: readonly DialogueCue[] = [
   ...TYPED_DIALOGUE_CUES.slice(0, 2).map((c) => ({

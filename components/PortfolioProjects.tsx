@@ -3,8 +3,12 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectExhibitionContent } from "../config/portfolioContent";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
+import {
+  CinematicTypingText,
+  useSectionEntry,
+  useTypingClock,
+} from "./CinematicTypingText";
 import { ProjectSculptureCanvas } from "./ProjectSculptureCanvas";
 
 export interface PortfolioProjectsProps {
@@ -29,13 +33,7 @@ export function PortfolioProjects({
   const exploreBtnRef = useRef<HTMLButtonElement>(null);
   const closeDetailBtnRef = useRef<HTMLButtonElement>(null);
 
-  const [hasEntered, setHasEntered] = useState<boolean>(reducedMotion);
-  const [headingClock, setHeadingClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
-  const [titleClock, setTitleClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.12);
   const [internalIndex, setInternalIndex] = useState<number>(0); // 01 — Collegiax default
   const [detailOpen, setDetailOpen] = useState<boolean>(false);
 
@@ -48,77 +46,59 @@ export function PortfolioProjects({
   const activeProject = items[activeIndex] ?? items[0];
 
   const headingCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "projects-heading-cue",
-      text: content.heading,
-      startSec: 0.05,
-      typingEndSec: 0.72,
-      wordSpans: buildNaturalWordSpans(content.heading, 0.05, 0.72),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        "projects-heading-cue",
+        content.heading,
+        0.68,
+        0.04
+      ),
     [content.heading]
   );
 
   const activeTitleCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: `project-title-${activeProject.slug}`,
-      text: activeProject.title,
-      startSec: 0.02,
-      typingEndSec: 0.42,
-      wordSpans: buildNaturalWordSpans(activeProject.title, 0.02, 0.42),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        `project-title-${activeProject.slug}`,
+        activeProject.title,
+        0.46,
+        0.02
+      ),
     [activeProject.slug, activeProject.title]
   );
 
-  useEffect(() => {
-    if (reducedMotion || hasEntered) return;
-    const node = sectionRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setHasEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [hasEntered, reducedMotion]);
+  const activeCaptionText = `${activeProject.indexLabel} · ${activeProject.sculptureCaption}`;
+  const activeCaptionCue = useMemo<TypedCueSpec>(
+    () =>
+      createPortfolioTypedCue(
+        `project-caption-${activeProject.slug}`,
+        activeCaptionText,
+        0.58,
+        0.1
+      ),
+    [activeCaptionText, activeProject.slug]
+  );
 
-  useEffect(() => {
-    if (!hasEntered || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setHeadingClock(sec);
-      if (sec < 1.0) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasEntered, reducedMotion]);
+  const headingClock = useTypingClock({
+    active: hasEntered,
+    resetKey: "projects-heading",
+    durationSec: 0.8,
+    reducedMotion,
+  });
 
-  useEffect(() => {
-    if (reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setTitleClock(sec);
-      if (sec < 0.65) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [activeProject.slug, reducedMotion]);
+  const projectClock = useTypingClock({
+    active: hasEntered,
+    resetKey: `project-${activeProject.slug}`,
+    durationSec: 0.75,
+    reducedMotion,
+  });
+
+  const detailTitleClock = useTypingClock({
+    active: detailOpen,
+    resetKey: `project-detail-${activeProject.slug}-${detailOpen}`,
+    durationSec: 0.55,
+    reducedMotion,
+  });
 
   // Modal Escape handling and focus restoration
   useEffect(() => {
@@ -162,8 +142,6 @@ export function PortfolioProjects({
     handleSelectProject(nextIdx);
   }, [activeIndex, handleSelectProject, items.length]);
 
-  const activeHeadingSec = reducedMotion ? 2.0 : headingClock;
-  const activeTitleSec = reducedMotion ? 2.0 : titleClock;
   const hasRealMedia =
     (activeProject.assets.screenshots?.length ?? 0) > 0 ||
     (activeProject.assets.videos?.length ?? 0) > 0 ||
@@ -181,24 +159,15 @@ export function PortfolioProjects({
           <p className="projects-identifier">{content.identifier}</p>
 
           <div className="projects-heading-wrap">
-            {hasEntered ? (
-              <CinematicTypedText
-                cue={headingCue}
-                timelineSec={activeHeadingSec}
-                reducedMotion={reducedMotion}
-                as="h2"
-                className="projects-heading"
-              />
-            ) : (
-              <h2 id="projects-heading" className="projects-heading typed-ghost">
-                {content.heading}
-              </h2>
-            )}
-            {hasEntered && (
-              <span id="projects-heading" className="sr-only">
-                {content.heading}
-              </span>
-            )}
+            <CinematicTypingText
+              id="projects-heading"
+              cue={headingCue}
+              timelineSec={headingClock}
+              reducedMotion={reducedMotion}
+              as="h2"
+              className="projects-heading"
+              reserveSpace
+            />
           </div>
 
           <p className="projects-supporting">{content.supportingStatement}</p>
@@ -258,9 +227,15 @@ export function PortfolioProjects({
             sculptureLabel={`${activeProject.title}: ${activeProject.sculptureCaption}`}
             reducedMotion={reducedMotion}
           />
-          <p className="projects-sculpture-caption">
-            {activeProject.indexLabel} · {activeProject.sculptureCaption}
-          </p>
+          <CinematicTypingText
+            cue={activeCaptionCue}
+            timelineSec={projectClock}
+            reducedMotion={reducedMotion}
+            as="p"
+            className="projects-sculpture-caption"
+            showCursor={false}
+            reserveSpace
+          />
         </div>
 
         <article
@@ -289,12 +264,13 @@ export function PortfolioProjects({
           )}
 
           <div className="projects-title-wrap">
-            <CinematicTypedText
+            <CinematicTypingText
               cue={activeTitleCue}
-              timelineSec={activeTitleSec}
+              timelineSec={projectClock}
               reducedMotion={reducedMotion}
               as="h3"
               className="projects-title"
+              reserveSpace
             />
           </div>
 
@@ -406,9 +382,15 @@ export function PortfolioProjects({
             </div>
 
             <div className="project-detail-title-row">
-              <h3 id="project-detail-title" className="project-detail-title">
-                {activeProject.title}
-              </h3>
+              <CinematicTypingText
+                id="project-detail-title"
+                cue={activeTitleCue}
+                timelineSec={detailTitleClock}
+                reducedMotion={reducedMotion}
+                as="h3"
+                className="project-detail-title"
+                reserveSpace
+              />
               <span
                 className={`projects-status projects-status--${activeProject.status}`}
               >

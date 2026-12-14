@@ -4,7 +4,7 @@ import {
   MIND_SUBTITLE_TYPED_CUE,
   MIND_TITLE_TYPED_CUE,
 } from "../lib/cinematicTimeline";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { CinematicTypingText } from "./CinematicTypingText";
 
 export interface MindTypographyProps {
   timelineSec: number;
@@ -27,7 +27,7 @@ export function MindTypography({
     >
       <div className="mind-typography-inner">
         <div className="mind-title-slot">
-          <CinematicTypedText
+          <CinematicTypingText
             cue={MIND_TITLE_TYPED_CUE}
             timelineSec={timelineSec}
             reducedMotion={reducedMotion}
@@ -36,7 +36,7 @@ export function MindTypography({
           />
         </div>
         <div className="mind-subtitle-slot">
-          <CinematicTypedText
+          <CinematicTypingText
             cue={MIND_SUBTITLE_TYPED_CUE}
             timelineSec={timelineSec}
             reducedMotion={reducedMotion}

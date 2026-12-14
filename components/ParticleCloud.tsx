@@ -1,5 +1,7 @@
 "use client";
 
+import { closureShader } from "../lib/closureShader";
+
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -88,6 +90,7 @@ vec3 solarToWorld(vec3 sp, float rotAngle) {
   );
 }
 
+${closureShader}
 void main() {
   float voidLum = aVoidMeta.x;
   float voidSize = aVoidMeta.y;
@@ -442,6 +445,7 @@ void main() {
 
   vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mvPosition;
+  gl_Position.xy = mix(gl_Position.xy, closurePosition(seed, uAspect).xy * gl_Position.w, closeInT);
 
   float dist = max(0.75, -mvPosition.z);
   float perspectiveScale = uRefDist / dist;
@@ -520,7 +524,8 @@ void main() {
   float depthClarity = mix(0.84, 1.06, clamp(1.0 - (dist - uRefDist) * 0.16, 0.0, 1.0));
   float shimmer = 1.0 + (0.022 + 0.04 * focalTier) * sin(uTime * 1.08 + seed * 19.3) * uMotionScale;
   float focalBoost = 1.0 + 0.08 * focalTier;
-  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer * focalBoost, postBlackout) * depthClarity;
+  float assemblyHandoffOut = 1.0 - smoothstep(${f(M.pageFormationStart + 0.45)}, ${f(M.pageFormationStart + 1.35)}, uTimeline) * inPageForm;
+  float finalLum = mix(preBlackoutLum, postBlackoutLum * shimmer * focalBoost, postBlackout) * depthClarity * assemblyHandoffOut;
 
   vIntensity = clamp(finalLum, 0.0, 1.0);
 }

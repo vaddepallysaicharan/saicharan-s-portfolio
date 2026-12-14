@@ -34,17 +34,26 @@ void main() {
   float edgeDist = length(vec2(aPos.x / 1.48, (aPos.y + 0.04) / 0.88));
   float silhouetteFade = 1.0 - smoothstep(0.76, 1.08, edgeDist);
 
-  // "Moving particles, still portrait":
-  // Core facial structure stays strictly locked (sub-pixel micro-breath <= 0.0007 world units)
-  // while individual particles breathe gently in luminance and depth to feel calmly alive.
-  float zBreath = sin(uTime * 0.48 + seed * 9.4247 + aPos.y * 1.1) * 0.0014 * uMotionScale;
-  float microSettle = sin(uTime * 0.42 + seed * 12.566) * 0.0005 * uMotionScale;
-  float rimShimmerPos = escapeWeight * sin(uTime * 0.55 + seed * 15.707) * 0.0032 * uMotionScale;
+  // Multi-layer Living Portrait System ("Moving particles, still portrait"):
+  // 1) Core facial landmarks (eyes, nose bridge, lips) stay structurally anchored (<= 0.0005 units)
+  // 2) Surface field (cheekbones, jaw, hair contours, shoulders) shimmers organically along local tangents
+  // 3) Outer boundary particles gently drift in micro-orbits so the silhouette breathes continuously
+  float coreBox =
+    (1.0 - smoothstep(0.18, 0.36, abs(aPos.x))) *
+    (1.0 - smoothstep(0.24, 0.44, abs(aPos.y - 0.06)));
+  float surfaceWeight = clamp((1.0 - coreBox * 0.88) * (1.0 - escapeWeight * 0.65), 0.12, 1.0);
+
+  float curlA = sin(uTime * 0.85 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
+  float curlB = cos(uTime * 0.72 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
+  float surfAmp = (0.00045 + 0.0048 * surfaceWeight) * uMotionScale;
+
+  float rimOrb = escapeWeight * uMotionScale * 0.011;
+  float rimTheta = uTime * 0.58 + seed * 18.8495;
 
   vec3 pos = aPos;
-  pos.x += sign(pos.x + 0.0001) * (rimShimmerPos + microSettle);
-  pos.y += microSettle * 0.65 + 0.04;
-  pos.z += zBreath;
+  pos.x += curlA * surfAmp + cos(rimTheta) * rimOrb;
+  pos.y += curlB * surfAmp * 0.85 + sin(rimTheta * 0.9) * rimOrb * 0.85 + 0.035;
+  pos.z += (sin(uTime * 0.64 + seed * 9.4247 + aPos.y * 2.4) * (0.0018 + 0.0042 * surfaceWeight) + escapeWeight * cos(rimTheta * 0.7) * 0.012) * uMotionScale;
 
   // Very subtle architectural 3D parallax so face feels composed and fixed
   float cy = cos(uTilt.x);
@@ -54,26 +63,29 @@ void main() {
   float sx = sin(uTilt.y);
   vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
 
-  // Clean perspective projection tailored to the split-hero portrait container
-  float camZ = uAspect < 1.0 ? 3.55 : 3.25;
+  // Enlarged hero framing: close, majestic presence without clipping shoulders or crown
+  float camZ = uAspect < 1.0 ? 3.18 : 2.84;
   float dist = max(1.0, camZ - r2.z);
-  float focal = 2.68;
+  float focal = 2.82;
   float projX = (r2.x * focal) / (dist * max(0.45, uAspect));
   float projY = (r2.y * focal) / dist;
 
   gl_Position = vec4(projX, projY, 0.0, 1.0);
 
   // High-definition 4-tier particle size distribution + optical pinpoint life
-  float focalTier = smoothstep(0.93, 0.995, fract(seed * 17.89));
-  float sizeLife = 1.0 + (0.032 + 0.025 * focalTier) * cos(uTime * 0.68 + seed * 12.566) * uMotionScale;
-  float refinedSize = pow(clamp(sizeScale, 0.28, 1.5), 1.2) * (1.0 + 0.12 * focalTier);
-  float basePx = mix(0.90, 2.52, clamp(refinedSize * 0.60, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
-  gl_PointSize = clamp(basePx * (camZ / dist), 0.88, 5.2);
+  float focalTier = smoothstep(0.92, 0.995, fract(seed * 17.89));
+  float shimmerWave = sin(uTime * 1.15 - aPos.y * 2.25 + aPos.x * 1.45) * 0.5 + 0.5;
+  float waveFocus = pow(shimmerWave, 2.0);
+  float sizeLife = 1.0 + (0.042 + 0.045 * focalTier) * cos(uTime * 0.88 + seed * 12.566) * uMotionScale + 0.06 * waveFocus * uMotionScale;
+  float refinedSize = pow(clamp(sizeScale, 0.28, 1.5), 1.18) * (1.0 + 0.14 * focalTier);
+  float basePx = mix(0.96, 2.68, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale * sizeLife;
+  gl_PointSize = clamp(basePx * (camZ / dist), 0.92, 5.4);
 
-  // Calm, luminous silver optical shimmer inside settled portrait (strictly bounded, never noisy)
-  float innerLife = 1.0 + (0.085 + 0.065 * focalTier) * sin(uTime * 0.78 + seed * 18.8495 + aPos.y * 1.45) * uMotionScale;
-  float depthCue = clamp(0.86 + r2.z * 0.48, 0.72, 1.08);
-  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.07 * focalTier) * uReveal, 0.0, 1.0);
+  // Subtle living optical pulse + gentle traveling diagonal shimmer across cheekbones, hair & shoulders
+  float innerPulse = (0.11 + 0.09 * focalTier) * sin(uTime * 0.96 + seed * 18.8495 + aPos.y * 1.65);
+  float innerLife = 1.0 + (innerPulse + 0.14 * waveFocus) * uMotionScale;
+  float depthCue = clamp(0.88 + r2.z * 0.48, 0.72, 1.08);
+  vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.09 * focalTier) * uReveal, 0.0, 1.0);
 }
 `;
 
@@ -182,7 +194,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
     null
   );
   const [particleBudget] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768 ? 26000 : 46000
+    typeof window !== "undefined" && window.innerWidth < 768 ? 28000 : 52000
   );
 
   useEffect(() => {
@@ -391,10 +403,18 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             if (reducedMotion) drawWebGL(performance.now());
           };
           window.addEventListener("resize", onResize);
-          rafId = requestAnimationFrame(drawWebGL);
+          const observer = new IntersectionObserver(([entry]) => {
+            cancelAnimationFrame(rafId);
+            if (entry.isIntersecting) {
+              lastNow = performance.now();
+              rafId = requestAnimationFrame(drawWebGL);
+            }
+          });
+          observer.observe(canvas);
 
           return () => {
             disposed = true;
+            observer.disconnect();
             cancelAnimationFrame(rafId);
             window.removeEventListener("resize", onResize);
             if (!reducedMotion) {

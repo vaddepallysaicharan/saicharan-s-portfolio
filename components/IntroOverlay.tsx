@@ -11,7 +11,7 @@ import {
   TIMELINE_MARKERS,
 } from "../lib/cinematicTimeline";
 import type { TextPlacementMode } from "../lib/formationTypes";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { CinematicTypingText } from "./CinematicTypingText";
 import { MindTypography } from "./MindTypography";
 
 const PLACEMENT_CONTAINER_CLASSES: Record<TextPlacementMode, string> = {
@@ -91,7 +91,7 @@ export function IntroOverlay({
 
         {/* Phase 03 centered identity typing reveal ("I am Saicharan") */}
         {!snap.portfolioUnlocked && (
-          <CinematicTypedText
+          <CinematicTypingText
             cue={IDENTITY_TYPED_CUE}
             timelineSec={timelineSec}
             reducedMotion={snap.reducedMotion}
@@ -106,7 +106,7 @@ export function IntroOverlay({
           data-placement-mode={activeCaptionCue ? captionMode : undefined}
           aria-live="polite"
         >
-          <CinematicTypedText
+          <CinematicTypingText
             cue={activeCaptionCue}
             timelineSec={timelineSec}
             reducedMotion={snap.reducedMotion}

@@ -13,10 +13,16 @@ import type {
   QualityTier,
   SceneFormationsBundle,
 } from "../lib/formationTypes";
+import { TIMELINE_MARKERS } from "../lib/cinematicTimeline";
+import { computeInterfaceRevealWeights } from "../lib/interfaceAssemblyProgress";
 import { loadSceneFormations } from "../lib/loadSceneFormations";
 import { buildVoidFormation } from "../lib/voidBuilder";
+import { InterfaceAssemblyCanvas } from "./InterfaceAssemblyCanvas";
 import { IntroOverlay } from "./IntroOverlay";
-import { PortfolioShell } from "./PortfolioShell";
+import {
+  PortfolioShell,
+  type PortfolioAssemblyState,
+} from "./PortfolioShell";
 import { PortraitScene } from "./PortraitScene";
 import { WebGLFallback } from "./WebGLFallback";
 
@@ -94,9 +100,16 @@ export default function ClientStage({
   const [cinematicGpuMounted, setCinematicGpuMounted] = useState<boolean>(
     () => !initialOpts.skipped
   );
+  const [assemblyWindow, setAssemblyWindow] = useState<
+    "none" | "prestaging" | "assembling"
+  >("none");
+  const [assemblyTimelineSec, setAssemblyTimelineSec] = useState<number>(() =>
+    controller.getSnapshot().timelineSec
+  );
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const introOverlayRef = useRef<HTMLDivElement | null>(null);
+  const portfolioShellRef = useRef<HTMLDivElement | null>(null);
   const touchLastYRef = useRef<number | null>(null);
 
   const handleAudioAttached = useCallback(() => {
@@ -129,12 +142,61 @@ export default function ClientStage({
   }, [cinematicGpuMounted, useFallback]);
 
   useEffect(() => {
-    return controller.subscribe((snap) => {
+    const applyRevealWeights = (
+      timelineSec: number,
+      assemblyActive: boolean,
+      rm: boolean
+    ) => {
+      const shellEl = portfolioShellRef.current;
+      if (!shellEl) return;
+      const weights = computeInterfaceRevealWeights(
+        timelineSec,
+        assemblyActive,
+        rm
+      );
+      shellEl.style.setProperty("--reveal-nav", weights.nav.toFixed(3));
+      shellEl.style.setProperty("--reveal-name", weights.name.toFixed(3));
+      shellEl.style.setProperty("--reveal-body", weights.body.toFixed(3));
+      shellEl.style.setProperty("--reveal-actions", weights.actions.toFixed(3));
+      shellEl.style.setProperty("--reveal-socials", weights.socials.toFixed(3));
+      shellEl.style.setProperty(
+        "--reveal-portrait",
+        weights.portrait.toFixed(3)
+      );
+      shellEl.style.setProperty(
+        "--reveal-backdrop",
+        weights.backdrop.toFixed(3)
+      );
+    };
+
+    const syncFromSnap = (snap: ReturnType<typeof controller.getSnapshot>) => {
       setPlaybackMode(snap.mode);
       if (snap.mode === "AUTO_PLAYING" || snap.mode === "PAUSED_MANUAL") {
         setCinematicGpuMounted(true);
       }
-    });
+
+      const unlocked = snap.mode === "COMPLETED" || snap.mode === "SKIPPED";
+      let nextWin: "none" | "prestaging" | "assembling" = "none";
+      if (!unlocked) {
+        if (snap.timelineSec >= TIMELINE_MARKERS.pageFormationStart - 0.02) {
+          nextWin = "assembling";
+        } else if (snap.timelineSec >= 110.2) {
+          nextWin = "prestaging";
+        }
+      }
+      setAssemblyWindow((prev) => (prev === nextWin ? prev : nextWin));
+      if (!unlocked && nextWin === "assembling") {
+        setAssemblyTimelineSec(snap.timelineSec);
+      }
+      applyRevealWeights(
+        snap.timelineSec,
+        !unlocked && nextWin !== "none",
+        snap.reducedMotion
+      );
+    };
+
+    syncFromSnap(controller.getSnapshot());
+    return controller.subscribe(syncFromSnap);
   }, [controller]);
 
   // Expose diagnostic controller API only in dev mode or when explicitly requested with ?debug=1
@@ -314,7 +376,34 @@ export default function ClientStage({
     };
   }, [portraitSrc, mindRefSrc, tier]);
 
-  const portfolioUnlocked = playbackMode === "COMPLETED" || playbackMode === "SKIPPED";
+  const portfolioUnlocked =
+    playbackMode === "COMPLETED" || playbackMode === "SKIPPED";
+  const shouldMountPortfolio =
+    portfolioUnlocked ||
+    (!useFallback && !reducedMotion && assemblyWindow !== "none");
+  const resolvedAssemblyState: PortfolioAssemblyState = portfolioUnlocked
+    ? "ready"
+    : assemblyWindow === "assembling"
+      ? "assembling"
+      : "prestaging";
+
+  useEffect(() => {
+    const shellEl = portfolioShellRef.current;
+    if (!shellEl) return;
+    const snap = controller.getSnapshot();
+    const w = computeInterfaceRevealWeights(
+      snap.timelineSec,
+      !portfolioUnlocked && assemblyWindow !== "none",
+      snap.reducedMotion
+    );
+    shellEl.style.setProperty("--reveal-nav", w.nav.toFixed(3));
+    shellEl.style.setProperty("--reveal-name", w.name.toFixed(3));
+    shellEl.style.setProperty("--reveal-body", w.body.toFixed(3));
+    shellEl.style.setProperty("--reveal-actions", w.actions.toFixed(3));
+    shellEl.style.setProperty("--reveal-socials", w.socials.toFixed(3));
+    shellEl.style.setProperty("--reveal-portrait", w.portrait.toFixed(3));
+    shellEl.style.setProperty("--reveal-backdrop", w.backdrop.toFixed(3));
+  }, [controller, portfolioUnlocked, assemblyWindow, shouldMountPortfolio]);
 
   return (
     <div
@@ -361,15 +450,34 @@ export default function ClientStage({
         </main>
       )}
 
-      {portfolioUnlocked && (
+      {shouldMountPortfolio && (
         <PortfolioShell
-          fromSparkCompletion={playbackMode === "COMPLETED"}
+          shellRef={portfolioShellRef}
+          assemblyState={resolvedAssemblyState}
+          assemblyTimelineSec={assemblyTimelineSec}
+          fromSparkCompletion={
+            playbackMode === "COMPLETED" || resolvedAssemblyState !== "ready"
+          }
           portraitFormation={bundle?.portrait}
           portraitSrc={portraitSrc}
           reducedMotion={reducedMotion}
           onReplayIntro={handleReplay}
         />
       )}
+
+      {!portfolioUnlocked &&
+        !useFallback &&
+        !reducedMotion &&
+        assemblyWindow !== "none" && (
+          <InterfaceAssemblyCanvas
+            cinematicFormation={voidFormation}
+            active={true}
+            controller={controller}
+            portfolioRootRef={portfolioShellRef}
+            portraitFormation={bundle?.portrait}
+            reducedMotion={reducedMotion}
+          />
+        )}
     </div>
   );
 }

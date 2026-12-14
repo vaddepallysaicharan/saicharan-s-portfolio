@@ -53,7 +53,7 @@ export function PortfolioNav({
       }
       // If near bottom of document, activate last section
       const doc = document.documentElement;
-      if (window.scrollY + window.innerHeight >= doc.scrollHeight - 40) {
+      if (window.scrollY > 0 && window.scrollY + window.innerHeight >= doc.scrollHeight - 40) {
         current = items[items.length - 1].id;
       }
       setActiveId(current);

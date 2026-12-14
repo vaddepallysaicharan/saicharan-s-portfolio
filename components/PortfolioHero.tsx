@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { HeroContent } from "../config/portfolioContent";
 import type { ParticleFormation } from "../lib/formationTypes";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
-import { CinematicTypedText } from "./CinematicTypedText";
+import {
+  createPortfolioTypedCue,
+  createTypedCue,
+  type TypedCueSpec,
+} from "../lib/typingSync";
+import { CinematicTypingText, useTypingClock } from "./CinematicTypingText";
 import { HeroPortraitCanvas } from "./HeroPortraitCanvas";
+import type { PortfolioAssemblyState } from "./PortfolioShell";
 import { MonochromeGithubIcon, MonochromeLinkedInIcon } from "./SocialIcons";
 
 export interface PortfolioHeroProps {
@@ -13,55 +18,74 @@ export interface PortfolioHeroProps {
   portraitFormation?: ParticleFormation;
   portraitSrc: string;
   reducedMotion: boolean;
+  assemblyState?: PortfolioAssemblyState;
+  assemblyTimelineSec?: number;
+  assemblyGuided?: boolean;
 }
 
 /**
- * Full-viewport split-composition editorial Hero pairing typed monochrome identity
- * on the left with Saicharan's high-definition particle portrait on the right.
+ * Full-viewport split-composition editorial Hero pairing character-by-character
+ * monochrome Comfortaa typography on the left with Saicharan's high-definition
+ * particle portrait on the right.
  */
 export function PortfolioHero({
   content,
   portraitFormation,
   portraitSrc,
   reducedMotion,
+  assemblyState = "ready",
+  assemblyTimelineSec,
+  assemblyGuided = false,
 }: PortfolioHeroProps) {
-  const [entranceSec, setEntranceSec] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const localClock = useTypingClock({
+    active: !assemblyGuided,
+    resetKey: "hero-skip-entrance",
+    durationSec: 2.25,
+    reducedMotion: reducedMotion || assemblyGuided,
+  });
 
-  const nameCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "hero-name-cue",
-      text: content.name,
-      startSec: 0.14,
-      typingEndSec: 0.88,
-      wordSpans: buildNaturalWordSpans(content.name, 0.14, 0.88),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
-    [content.name]
-  );
+  const nameCue = useMemo<TypedCueSpec>(() => {
+    if (assemblyGuided) {
+      return createTypedCue({
+        id: "hero-name-cue",
+        text: content.name,
+        startSec: 114.25,
+        typingEndSec: 115.75,
+        placementMode: "centeredIdentity",
+      });
+    }
+    return createPortfolioTypedCue("hero-name-cue", content.name, 0.95, 0.12);
+  }, [assemblyGuided, content.name]);
 
-  useEffect(() => {
-    if (reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
+  const identityCue = useMemo<TypedCueSpec>(() => {
+    if (assemblyGuided) {
+      return createTypedCue({
+        id: "hero-identity-cue",
+        text: content.identity,
+        startSec: 115.4,
+        typingEndSec: 117.15,
+        placementMode: "centeredIdentity",
+      });
+    }
+    return createPortfolioTypedCue(
+      "hero-identity-cue",
+      content.identity,
+      1.35,
+      0.78
+    );
+  }, [assemblyGuided, content.identity]);
 
-    const step = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setEntranceSec(sec);
-      if (sec < 1.35) {
-        rafId = requestAnimationFrame(step);
-      }
-    };
+  const effectiveTimelineSec = reducedMotion
+    ? 200
+    : assemblyGuided
+      ? assemblyState === "prestaging"
+        ? 110.2
+        : assemblyState === "assembling"
+          ? (assemblyTimelineSec ?? 112.0)
+          : 200
+      : localClock;
 
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
-  }, [reducedMotion]);
-
-  const effectiveElapsed = reducedMotion ? 2.0 : entranceSec;
-  const stageReady = reducedMotion || effectiveElapsed >= 0.72;
-  const actionsReady = reducedMotion || effectiveElapsed >= 0.96;
+  const actionsReady = reducedMotion || assemblyGuided || localClock >= 0.96;
 
   return (
     <section
@@ -74,20 +98,24 @@ export function PortfolioHero({
           <p className="portfolio-hero-eyebrow">{content.eyebrow}</p>
 
           <div className="portfolio-hero-name-wrap">
-            <CinematicTypedText
+            <CinematicTypingText
               cue={nameCue}
-              timelineSec={effectiveElapsed}
+              timelineSec={effectiveTimelineSec}
               reducedMotion={reducedMotion}
               as="h1"
               className="portfolio-hero-name"
+              reserveSpace
             />
           </div>
 
-          <p
-            className={`portfolio-hero-identity${stageReady ? " is-revealed" : ""}`}
-          >
-            {content.identity}
-          </p>
+          <CinematicTypingText
+            cue={identityCue}
+            timelineSec={effectiveTimelineSec}
+            reducedMotion={reducedMotion}
+            as="p"
+            className="portfolio-hero-identity"
+            reserveSpace
+          />
 
           <p
             className={`portfolio-hero-statement${actionsReady ? " is-revealed" : ""}`}

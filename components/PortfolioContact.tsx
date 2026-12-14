@@ -3,8 +3,12 @@
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ContactSectionContent } from "../config/portfolioContent";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
+import {
+  CinematicTypingText,
+  useSectionEntry,
+  useTypingClock,
+} from "./CinematicTypingText";
 import { ContactParticleCanvas } from "./ContactParticleCanvas";
 import { MonochromeGithubIcon, MonochromeLinkedInIcon } from "./SocialIcons";
 
@@ -37,14 +41,21 @@ export function PortfolioContact({
   const mountTimeRef = useRef<number>(0);
   const footerDisperseRef = useRef<number>(0);
 
-  const [hasEntered, setHasEntered] = useState<boolean>(reducedMotion);
-  const [headingClock, setHeadingClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
-  const [closingEntered, setClosingEntered] = useState<boolean>(reducedMotion);
-  const [closingClock, setClosingClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.1);
+  const closingEntered = useSectionEntry(closingRef, reducedMotion, 0.2);
+
+  const headingClock = useTypingClock({
+    active: hasEntered,
+    resetKey: "contact-heading",
+    durationSec: 0.88,
+    reducedMotion,
+  });
+  const closingClock = useTypingClock({
+    active: closingEntered,
+    resetKey: "contact-closing",
+    durationSec: 0.85,
+    reducedMotion,
+  });
 
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
     "idle"
@@ -63,96 +74,26 @@ export function PortfolioContact({
   }, []);
 
   const headingCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "contact-heading-cue",
-      text: content.heading,
-      startSec: 0.05,
-      typingEndSec: 0.78,
-      wordSpans: buildNaturalWordSpans(content.heading, 0.05, 0.78),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        "contact-heading-cue",
+        content.heading,
+        0.74,
+        0.04
+      ),
     [content.heading]
   );
 
   const closingCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "contact-closing-cue",
-      text: content.closingStatement,
-      startSec: 0.06,
-      typingEndSec: 0.76,
-      wordSpans: buildNaturalWordSpans(content.closingStatement, 0.06, 0.76),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        "contact-closing-cue",
+        content.closingStatement,
+        0.72,
+        0.05
+      ),
     [content.closingStatement]
   );
-
-  // Trigger Contact headline reveal on entry
-  useEffect(() => {
-    if (reducedMotion || hasEntered) return;
-    const node = sectionRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setHasEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [hasEntered, reducedMotion]);
-
-  useEffect(() => {
-    if (!hasEntered || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setHeadingClock(sec);
-      if (sec < 1.05) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasEntered, reducedMotion]);
-
-  // Trigger Closing statement reveal near the bottom
-  useEffect(() => {
-    if (reducedMotion || closingEntered) return;
-    const node = closingRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setClosingEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [closingEntered, reducedMotion]);
-
-  useEffect(() => {
-    if (!closingEntered || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setClosingClock(sec);
-      if (sec < 1.05) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [closingEntered, reducedMotion]);
 
   // Passive scroll tracking driving final closing particle dispersion near the Footer
   useEffect(() => {
@@ -327,9 +268,6 @@ export function PortfolioContact({
     [buildMailtoHref, email, message, name, subject, validateClient, websiteTrap]
   );
 
-  const activeHeadingSec = reducedMotion ? 2.0 : headingClock;
-  const activeClosingSec = reducedMotion ? 2.0 : closingClock;
-
   return (
     <section
       ref={sectionRef}
@@ -342,27 +280,15 @@ export function PortfolioContact({
           <p className="contact-identifier">{content.identifier}</p>
 
           <div className="contact-heading-wrap">
-            {hasEntered ? (
-              <CinematicTypedText
-                cue={headingCue}
-                timelineSec={activeHeadingSec}
-                reducedMotion={reducedMotion}
-                as="h2"
-                className="contact-heading"
-              />
-            ) : (
-              <h2
-                id="contact-heading"
-                className="contact-heading typed-ghost"
-              >
-                {content.heading}
-              </h2>
-            )}
-            {hasEntered && (
-              <span id="contact-heading" className="sr-only">
-                {content.heading}
-              </span>
-            )}
+            <CinematicTypingText
+              id="contact-heading"
+              cue={headingCue}
+              timelineSec={headingClock}
+              reducedMotion={reducedMotion}
+              as="h2"
+              className="contact-heading"
+              reserveSpace
+            />
           </div>
 
           <p className="contact-supporting">{content.supportingStatement}</p>
@@ -630,19 +556,14 @@ export function PortfolioContact({
       </div>
 
       <div ref={closingRef} className="portfolio-closing-statement-wrap">
-        {closingEntered ? (
-          <CinematicTypedText
-            cue={closingCue}
-            timelineSec={activeClosingSec}
-            reducedMotion={reducedMotion}
-            as="p"
-            className="portfolio-closing-statement"
-          />
-        ) : (
-          <p className="portfolio-closing-statement typed-ghost">
-            {content.closingStatement}
-          </p>
-        )}
+        <CinematicTypingText
+          cue={closingCue}
+          timelineSec={closingClock}
+          reducedMotion={reducedMotion}
+          as="p"
+          className="portfolio-closing-statement"
+          reserveSpace
+        />
       </div>
     </section>
   );

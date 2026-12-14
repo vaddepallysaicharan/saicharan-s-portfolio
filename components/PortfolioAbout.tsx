@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import type { AboutContent } from "../config/portfolioContent";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
+import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
 import { AboutCuriosityCanvas } from "./AboutCuriosityCanvas";
-import { CinematicTypedText } from "./CinematicTypedText";
+import {
+  CinematicTypingText,
+  useSectionEntry,
+  useTypingClock,
+} from "./CinematicTypingText";
 
 export interface PortfolioAboutProps {
   content: AboutContent;
@@ -23,61 +27,37 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
   const scrollProgressRef = useRef<number>(reducedMotion ? 1 : 0);
   const philosophyHoverRef = useRef<number>(-1);
 
-  const [hasEntered, setHasEntered] = useState<boolean>(reducedMotion);
-  const [headlineClock, setHeadlineClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.16);
+  const entryClock = useTypingClock({
+    active: hasEntered,
+    resetKey: "about-section",
+    durationSec: 1.9,
+    reducedMotion,
+  });
+
   const [scrollMilestone, setScrollMilestone] = useState<number>(() =>
     reducedMotion ? 1.0 : 0.0
   );
   const [hoveredWord, setHoveredWord] = useState<number>(-1);
 
   const headlineCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "about-headline-cue",
-      text: content.headline,
-      startSec: 0.06,
-      typingEndSec: 0.76,
-      wordSpans: buildNaturalWordSpans(content.headline, 0.06, 0.76),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue("about-headline-cue", content.headline, 0.72, 0.05),
     [content.headline]
   );
 
-  // Trigger headline typing once cleanly as section enters viewport
-  useEffect(() => {
-    if (reducedMotion || hasEntered) return;
-    const node = sectionRef.current;
-    if (!node) return;
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setHasEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.16 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [hasEntered, reducedMotion]);
-
-  useEffect(() => {
-    if (!hasEntered || reducedMotion) return;
-    let rafId = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - start) / 1000;
-      setHeadlineClock(sec);
-      if (sec < 1.05) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasEntered, reducedMotion]);
+  const philosophyCues = useMemo<readonly TypedCueSpec[]>(
+    () =>
+      content.philosophyWords.map((word, idx) =>
+        createPortfolioTypedCue(
+          `about-philosophy-${idx}`,
+          word,
+          0.32,
+          0.54 + idx * 0.28
+        )
+      ),
+    [content.philosophyWords]
+  );
 
   // Continuous native scroll tracking with smooth damping (never interrupts or snaps scroll)
   useEffect(() => {
@@ -91,10 +71,12 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
     const computeRawProgress = () => {
       const rect = node.getBoundingClientRect();
       const vh = Math.max(1, window.innerHeight);
-      // Maps smoothly from bottom-edge entry (0.0) across the readable zone (1.0)
       const start = vh * 0.88;
       const end = vh * 0.12;
-      return Math.max(0, Math.min(1, (start - rect.top) / Math.max(1, start - end)));
+      return Math.max(
+        0,
+        Math.min(1, (start - rect.top) / Math.max(1, start - end))
+      );
     };
 
     const stepDamp = () => {
@@ -140,8 +122,6 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
     };
   }, [reducedMotion]);
 
-  const activeHeadlineTime = reducedMotion ? 2.0 : headlineClock;
-
   return (
     <section
       ref={sectionRef}
@@ -162,24 +142,15 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
           <p className="portfolio-about-identifier">{content.identifier}</p>
 
           <div className="portfolio-about-headline-wrap">
-            {hasEntered ? (
-              <CinematicTypedText
-                cue={headlineCue}
-                timelineSec={activeHeadlineTime}
-                reducedMotion={reducedMotion}
-                as="h2"
-                className="portfolio-about-headline"
-              />
-            ) : (
-              <h2 id="about-heading" className="portfolio-about-headline typed-ghost">
-                {content.headline}
-              </h2>
-            )}
-            {hasEntered && (
-              <span id="about-heading" className="sr-only">
-                {content.headline}
-              </span>
-            )}
+            <CinematicTypingText
+              id="about-heading"
+              cue={headlineCue}
+              timelineSec={entryClock}
+              reducedMotion={reducedMotion}
+              as="h2"
+              className="portfolio-about-headline"
+              reserveSpace
+            />
           </div>
 
           <p className="portfolio-about-intro">{content.introduction}</p>
@@ -212,6 +183,7 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
                   <button
                     type="button"
                     className="philosophy-btn"
+                    aria-label={word}
                     onMouseEnter={() => {
                       philosophyHoverRef.current = idx;
                       setHoveredWord(idx);
@@ -229,7 +201,14 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
                       setHoveredWord(-1);
                     }}
                   >
-                    {word}
+                    <CinematicTypingText
+                      cue={philosophyCues[idx]}
+                      timelineSec={entryClock}
+                      reducedMotion={reducedMotion}
+                      as="span"
+                      showCursor={false}
+                      reserveSpace
+                    />
                   </button>
                 </li>
               );

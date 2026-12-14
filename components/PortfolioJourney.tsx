@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JourneySectionContent } from "../config/portfolioContent";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
+import {
+  CinematicTypingText,
+  useSectionEntry,
+  useTypingClock,
+} from "./CinematicTypingText";
 import { JourneyPathwayCanvas } from "./JourneyPathwayCanvas";
 
 export interface PortfolioJourneyProps {
@@ -25,91 +29,59 @@ export function PortfolioJourney({
   const sectionRef = useRef<HTMLElement>(null);
   const scrollParallaxRef = useRef<number>(0.5);
 
-  const [hasEntered, setHasEntered] = useState<boolean>(reducedMotion);
-  const [headingClock, setHeadingClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
-  const [titleClock, setTitleClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.12);
   const [activeIndex, setActiveIndex] = useState<number>(0);
 
   const milestones = content.milestones;
   const activeMilestone = milestones[activeIndex] ?? milestones[0];
 
   const headingCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "journey-heading-cue",
-      text: content.heading,
-      startSec: 0.05,
-      typingEndSec: 0.68,
-      wordSpans: buildNaturalWordSpans(content.heading, 0.05, 0.68),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        "journey-heading-cue",
+        content.heading,
+        0.64,
+        0.04
+      ),
     [content.heading]
   );
 
   const activeTitleCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: `journey-title-${activeMilestone.slug}`,
-      text: activeMilestone.title,
-      startSec: 0.02,
-      typingEndSec: 0.44,
-      wordSpans: buildNaturalWordSpans(activeMilestone.title, 0.02, 0.44),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        `journey-title-${activeMilestone.slug}`,
+        activeMilestone.title,
+        0.48,
+        0.02
+      ),
     [activeMilestone.slug, activeMilestone.title]
   );
 
-  // Trigger headline typing once cleanly as section enters viewport
-  useEffect(() => {
-    if (reducedMotion || hasEntered) return;
-    const node = sectionRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setHasEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.12 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [hasEntered, reducedMotion]);
+  const activeCaptionText = `${activeMilestone.indexLabel} · ${activeMilestone.sculptureCaption}`;
+  const activeCaptionCue = useMemo<TypedCueSpec>(
+    () =>
+      createPortfolioTypedCue(
+        `journey-caption-${activeMilestone.slug}`,
+        activeCaptionText,
+        0.58,
+        0.1
+      ),
+    [activeCaptionText, activeMilestone.slug]
+  );
 
-  useEffect(() => {
-    if (!hasEntered || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setHeadingClock(sec);
-      if (sec < 0.95) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasEntered, reducedMotion]);
+  const headingClock = useTypingClock({
+    active: hasEntered,
+    resetKey: "journey-heading",
+    durationSec: 0.78,
+    reducedMotion,
+  });
 
-  useEffect(() => {
-    if (reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setTitleClock(sec);
-      if (sec < 0.65) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [activeMilestone.slug, reducedMotion]);
+  const milestoneClock = useTypingClock({
+    active: hasEntered,
+    resetKey: `journey-${activeMilestone.slug}`,
+    durationSec: 0.75,
+    reducedMotion,
+  });
 
   // Passive native scroll parallax only (zero scroll hijacking or snapping)
   useEffect(() => {
@@ -140,9 +112,6 @@ export function PortfolioJourney({
     setActiveIndex((prev) => (prev + 1) % milestones.length);
   }, [milestones.length]);
 
-  const activeHeadingSec = reducedMotion ? 2.0 : headingClock;
-  const activeTitleSec = reducedMotion ? 2.0 : titleClock;
-
   return (
     <section
       ref={sectionRef}
@@ -155,24 +124,15 @@ export function PortfolioJourney({
           <p className="journey-identifier">{content.identifier}</p>
 
           <div className="journey-heading-wrap">
-            {hasEntered ? (
-              <CinematicTypedText
-                cue={headingCue}
-                timelineSec={activeHeadingSec}
-                reducedMotion={reducedMotion}
-                as="h2"
-                className="journey-heading"
-              />
-            ) : (
-              <h2 id="journey-heading" className="journey-heading typed-ghost">
-                {content.heading}
-              </h2>
-            )}
-            {hasEntered && (
-              <span id="journey-heading" className="sr-only">
-                {content.heading}
-              </span>
-            )}
+            <CinematicTypingText
+              id="journey-heading"
+              cue={headingCue}
+              timelineSec={headingClock}
+              reducedMotion={reducedMotion}
+              as="h2"
+              className="journey-heading"
+              reserveSpace
+            />
           </div>
 
           <p className="journey-supporting">{content.supportingStatement}</p>
@@ -231,9 +191,15 @@ export function PortfolioJourney({
             scrollParallaxRef={scrollParallaxRef}
             reducedMotion={reducedMotion}
           />
-          <p className="journey-sculpture-caption">
-            {activeMilestone.indexLabel} · {activeMilestone.sculptureCaption}
-          </p>
+          <CinematicTypingText
+            cue={activeCaptionCue}
+            timelineSec={milestoneClock}
+            reducedMotion={reducedMotion}
+            as="p"
+            className="journey-sculpture-caption"
+            showCursor={false}
+            reserveSpace
+          />
         </div>
 
         <article
@@ -253,12 +219,13 @@ export function PortfolioJourney({
           </div>
 
           <div className="journey-title-wrap">
-            <CinematicTypedText
+            <CinematicTypingText
               cue={activeTitleCue}
-              timelineSec={activeTitleSec}
+              timelineSec={milestoneClock}
               reducedMotion={reducedMotion}
               as="h3"
               className="journey-title"
+              reserveSpace
             />
           </div>
 

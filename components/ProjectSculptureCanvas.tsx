@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProjectSculptureKind } from "../config/portfolioContent";
 import {
   buildAllProjectFormations,
@@ -60,7 +60,7 @@ const PARTICLE_VERTEX_SHADER = `
   varying float vTone;
 
   void main() {
-    float seed = aFromMeta.w;
+    float seed = aFromMeta.z;
     float delay = seed * 0.22;
     float span = 1.0 - delay;
     float raw = clamp((uMorphT - delay) / max(0.01, span), 0.0, 1.0);
@@ -81,9 +81,9 @@ const PARTICLE_VERTEX_SHADER = `
     float motionScale = mix(1.0, 0.0, uReducedMotion);
     float phase = seed * 6.28318;
     vec3 microDrift = vec3(
-      sin(uTime * 0.85 + phase) * 0.0055,
-      cos(uTime * 0.72 + phase * 1.3) * 0.0055,
-      sin(uTime * 0.78 - phase) * 0.0055
+      sin(uTime * 0.85 + phase) * 0.0018,
+      cos(uTime * 0.72 + phase * 1.3) * 0.0018,
+      sin(uTime * 0.78 - phase) * 0.0018
     ) * motionScale;
 
     vec4 meta = mix(aFromMeta, aToMeta, eased);
@@ -92,8 +92,10 @@ const PARTICLE_VERTEX_SHADER = `
 
     float invW = 1.0 / max(0.35, clip.w);
     float shimmer = mix(0.88 + 0.12 * sin(uTime * 1.45 + phase), 1.0, uReducedMotion);
+    float signal = smoothstep(0.82, 1.0, sin(basePos.x * 5.1 + basePos.y * 2.3 - uTime * 1.8));
+    shimmer += signal * smoothstep(0.64, 0.86, meta.w) * 0.23 * motionScale;
     float morphScale = 1.0 + 0.22 * arc;
-    float ptSize = meta.y * (1.52 + 1.02 * meta.x) * morphScale * (uViewportHeight / 580.0) * invW * uDpr;
+    float ptSize = meta.y * (2.1 + 1.5 * meta.x) * morphScale * (uViewportHeight / 580.0) * sqrt(invW * 4.0) * uDpr;
 
     gl_PointSize = clamp(ptSize, 1.05 * uDpr, 5.4 * uDpr);
     vAlpha = clamp(meta.x * shimmer * (0.64 + 0.36 * invW * 3.8), 0.0, 1.0);
@@ -110,7 +112,7 @@ const PARTICLE_FRAGMENT_SHADER = `
     vec2 p = gl_PointCoord - 0.5;
     float r2 = dot(p, p) * 4.0;
     if (r2 > 1.0) discard;
-    float pinpoint = exp(-r2 * 14.5) * 0.92;
+    float pinpoint = exp(-r2 * 8.0) * 0.94;
     float disc = exp(-r2 * 4.8) * 0.34;
     float corona = exp(-r2 * 1.95) * 0.13;
     float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
@@ -276,10 +278,21 @@ export function ProjectSculptureCanvas({
     return () => io.disconnect();
   }, []);
 
-  const formations = useMemo(
-    () => buildAllProjectFormations(isMobileViewport),
-    [isMobileViewport]
-  );
+  const [formations, setFormations] = useState<ReturnType<typeof buildAllProjectFormations> | null>(null);
+  useEffect(() => {
+    const mobile = window.innerWidth < 768;
+    if (mobile !== isMobileViewport) return;
+    const fallback = () => setFormations(buildAllProjectFormations(mobile));
+    try {
+      const worker = new Worker(new URL("../lib/projectSculptureWorker.ts", import.meta.url));
+      worker.onmessage = ({ data }) => { setFormations(data); worker.terminate(); };
+      worker.onerror = () => { worker.terminate(); fallback(); };
+      worker.postMessage(mobile);
+      return () => worker.terminate();
+    } catch {
+      fallback();
+    }
+  }, [isMobileViewport]);
 
   const transitionTriggerRef = useRef<
     ((nextKind: ProjectSculptureKind) => void) | null
@@ -309,7 +322,7 @@ export function ProjectSculptureCanvas({
   useEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
-    if (!canvas || !stage) return;
+    if (!canvas || !stage || !formations) return;
 
     const forceFallback =
       typeof window !== "undefined" &&
@@ -520,6 +533,7 @@ export function ProjectSculptureCanvas({
       return { cssWidth: rect.width, cssHeight: rect.height, dpr, w, h };
     };
 
+    let cameraYaw = 0.30, cameraElevation = 0.31;
     const drawFrame = () => {
       const { cssWidth, cssHeight, dpr, w, h } = resizeIfNeeded();
       const now = performance.now();
@@ -543,21 +557,37 @@ export function ProjectSculptureCanvas({
       const kind = stateRef.current.projectKind;
       const baseYaw =
         kind === "propertyhub-villa"
-          ? 0.44
+          ? 0.46
           : kind === "ai-social-workflow"
-            ? 0.14
-            : 0.30;
+            ? 0.16
+            : kind === "renewable-solar-wind"
+              ? 0.24
+              : kind === "gbm-mri-cortex"
+                ? 0.42
+                : 0.26;
+      const baseElev =
+        kind === "collegiax-campus"
+          ? 0.34
+          : kind === "renewable-solar-wind"
+            ? 0.28
+            : kind === "ai-social-workflow"
+              ? 0.44
+              : kind === "gbm-mri-cortex"
+                ? 0.54
+                : 0.56;
       const yaw = rm
         ? baseYaw
-        : baseYaw + Math.sin(simTime * 0.19) * 0.22 + curPtrX * 0.25;
+        : baseYaw + Math.sin(simTime * 0.19) * 0.21 + curPtrX * 0.25;
       const elev = rm
-        ? 0.72
-        : 0.72 + Math.cos(simTime * 0.14) * 0.08 + curPtrY * 0.20;
-      const zoom = isMobileViewport ? 4.25 : 3.65;
+        ? baseElev
+        : baseElev + Math.cos(simTime * 0.14) * 0.08 + curPtrY * 0.20;
+      cameraYaw += (yaw - cameraYaw) * (rm ? 1 : damp);
+      cameraElevation += (elev - cameraElevation) * (rm ? 1 : damp);
+      const zoom = Math.max(4.85, 7.55 / Math.max(0.65, cssWidth / cssHeight));
 
-      const eyeX = Math.sin(yaw) * zoom;
-      const eyeY = elev;
-      const eyeZ = Math.cos(yaw) * zoom;
+      const eyeX = Math.sin(cameraYaw) * zoom;
+      const eyeY = Math.sin(cameraElevation) * zoom;
+      const eyeZ = Math.cos(cameraYaw) * zoom;
 
       buildViewProj(
         eyeX,
@@ -640,7 +670,7 @@ export function ProjectSculptureCanvas({
         gl.uniform1f(gl.getUniformLocation(partProg, "uMorphT"), morphT);
         gl.uniform1f(gl.getUniformLocation(partProg, "uTime"), simTime);
         gl.uniform1f(gl.getUniformLocation(partProg, "uDpr"), dpr);
-        gl.uniform1f(gl.getUniformLocation(partProg, "uViewportHeight"), h);
+        gl.uniform1f(gl.getUniformLocation(partProg, "uViewportHeight"), cssHeight);
         gl.uniform1f(
           gl.getUniformLocation(partProg, "uReducedMotion"),
           rm ? 1.0 : 0.0
@@ -657,16 +687,13 @@ export function ProjectSculptureCanvas({
         ctx2d.save();
         ctx2d.scale(dpr, dpr);
 
-        const eased = morphT * morphT * (3 - 2 * morphT);
+        snapshotCurrentMorphState(fromPos, fromMeta, toPos, toMeta, morphT, snapPos, snapMeta);
         const stride = isMobileViewport ? 2 : 1;
         for (let i = 0; i < pCount; i += stride) {
           const p3 = i * 3;
           const p4 = i * 4;
-          const x = fromPos[p3] + (toPos[p3] - fromPos[p3]) * eased;
-          const y = fromPos[p3 + 1] + (toPos[p3 + 1] - fromPos[p3 + 1]) * eased;
-          const z = fromPos[p3 + 2] + (toPos[p3 + 2] - fromPos[p3 + 2]) * eased;
-          const lum = fromMeta[p4] + (toMeta[p4] - fromMeta[p4]) * eased;
-          const sc = fromMeta[p4 + 1] + (toMeta[p4 + 1] - fromMeta[p4 + 1]) * eased;
+          const x = snapPos[p3], y = snapPos[p3 + 1], z = snapPos[p3 + 2];
+          const lum = snapMeta[p4], sc = snapMeta[p4 + 1];
 
           const pr = projectToScreen(viewProj, x, y, z, cssWidth, cssHeight);
           if (!pr.visible) continue;
@@ -742,7 +769,7 @@ export function ProjectSculptureCanvas({
       ref={stageRef}
       className="project-sculpture-stage"
       data-project-sculpture={projectKind}
-      data-project-particles={formations[projectKind].particleCount}
+      data-project-particles={formations?.[projectKind].particleCount ?? 0}
       data-project-draw-calls={renderMode === "webgl" ? "2" : "1"}
       data-project-renderer={renderMode}
     >

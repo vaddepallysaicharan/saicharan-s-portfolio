@@ -31,7 +31,7 @@ function isTypingWindow(t: number): boolean {
     (t >= TIMELINE_MARKERS.introDialogueStart - 0.1 && t <= TIMELINE_MARKERS.introDialogueEnd + 0.2) ||
     (t >= TIMELINE_MARKERS.identityStart - 0.1 && t <= TIMELINE_MARKERS.identityFadeEnd + 0.1) ||
     (t >= TIMELINE_MARKERS.portraitHoldStart - 0.1 && t <= TIMELINE_MARKERS.portraitFractureStart + 0.1) ||
-    (t >= TIMELINE_MARKERS.mindFormStart && t <= TIMELINE_MARKERS.pageFormationStart + 0.15)
+    (t >= TIMELINE_MARKERS.mindFormStart && t <= TIMELINE_TOTAL_DURATION)
   );
 }
 
@@ -384,7 +384,7 @@ export class CinematicController {
     const phase = phaseAtTimelineTime(t);
     const shouldNotify =
       phase !== this.lastPhase ||
-      (isTypingWindow(t) && Math.abs(t - this.lastUiNotifyTimeline) >= 0.032) ||
+      (isTypingWindow(t) && Math.abs(t - this.lastUiNotifyTimeline) >= 0.02) ||
       Math.abs(t - this.lastUiNotifyTimeline) >= 0.24;
 
     if (shouldNotify) {

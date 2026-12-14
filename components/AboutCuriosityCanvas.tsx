@@ -1,7 +1,7 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, type MutableRefObject } from "react";
-import { buildAboutSculpture } from "../lib/aboutSculptureBuilder";
+import { memo, useEffect, useState, useRef, type MutableRefObject } from "react";
+import { buildAboutSculpture, type AboutSculptureData } from "../lib/aboutSculptureBuilder";
 
 export interface AboutCuriosityCanvasProps {
   /** Smoothly damped normalized scroll progress across the About section (0..1). */
@@ -28,40 +28,50 @@ uniform float uCursorStrength;
 
 varying float vIntensity;
 
-vec3 rotateY(vec3 v, float a) {
-  float c = cos(a);
-  float s = sin(a);
-  return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+vec3 rotateZAroundPivot(vec3 p, vec3 pivot, float angle) {
+  vec3 rel = p - pivot;
+  float c = cos(angle);
+  float s = sin(angle);
+  return vec3(
+    rel.x * c - rel.y * s,
+    rel.x * s + rel.y * c,
+    rel.z
+  ) + pivot;
 }
 
 void main() {
   float lum = aMeta.x;
   float sizeScale = aMeta.y;
-  float layerRole = aMeta.z;
+  float role = aMeta.z; // 0.0..0.64 = concentric vortex around head, 0.68..1.0 = steady bust anatomy
   float seed = aMeta.w;
 
-  // Stage envelopes mapped continuously from About scroll progress (Explore -> Learn -> Experiment -> Create)
   float effectiveP = mix(uProgress, clamp(uStageBias, 0.0, 1.0), step(0.0, uStageBias) * 0.65);
-  float exploreExpand = (1.0 - smoothstep(0.0, 0.35, effectiveP)) * 0.09 * (1.0 - layerRole);
-  float experimentShift = sin(smoothstep(0.45, 0.85, effectiveP) * 3.14159265) * (1.0 - layerRole * 0.7) * 0.18 * uMotionScale;
+  float isVortex = 1.0 - step(0.65, role);
+  float isBust = step(0.65, role);
 
-  vec3 pos = aPos * (1.0 + exploreExpand);
-  pos = rotateY(pos, experimentShift * (seed < 0.5 ? 1.0 : -0.7));
+  // Coordinated layered circular vortex motion centered around cranium (0.0, 0.35, -0.04)
+  float vortexTier = clamp(role / 0.64, 0.0, 1.0);
+  float orbitDir = (mod(floor(seed * 7.0), 2.0) < 0.5) ? 1.0 : -0.82;
+  float angSpeed = (0.09 + 0.16 * (1.0 - vortexTier)) * orbitDir;
+  float orbitAngle = uTime * angSpeed * uMotionScale * isVortex;
 
-  // Calm restrained living motion inside the sculpture
-  float breath = sin(uTime * 0.52 + seed * 12.566 + pos.y * 1.6) * 0.0045 * uMotionScale;
-  pos.y += breath;
-  pos.z += breath * 0.8;
+  vec3 pos = rotateZAroundPivot(aPos, vec3(0.0, 0.35, -0.04), orbitAngle);
 
-  // Gentle cursor displacement & silver glow highlight (desktop fine-pointer only)
+  // Subtle concentric depth breathing along tunnel + serene micro-life on bust contour
+  float tunnelWave = sin(uTime * 0.45 + vortexTier * 6.283 + seed * 9.0) * 0.018 * isVortex * uMotionScale;
+  float bustBreath = sin(uTime * 0.48 + seed * 12.566 + aPos.y * 1.8) * 0.0022 * isBust * uMotionScale;
+  pos.z += tunnelWave + bustBreath;
+  pos.y += bustBreath * 0.5 - 0.04;
+
+  // Restrained cursor resonance highlight (without tearing the bust face apart)
   vec2 delta = pos.xy - uCursorWorld;
   float d2 = dot(delta, delta);
-  float prox = exp(-d2 * 7.5) * uCursorStrength;
+  float prox = exp(-d2 * 7.2) * uCursorStrength;
   vec2 pushDir = normalize(delta + vec2(0.0001, 0.0002));
-  pos.xy += pushDir * (0.042 * prox * (1.15 - layerRole * 0.45));
-  pos.z += 0.025 * prox;
+  pos.xy += pushDir * (0.036 * prox * (isVortex + isBust * 0.14));
+  pos.z += 0.018 * prox;
 
-  // Subtle depth parallax tilt
+  // Gentle depth parallax tilt (human silhouette remains poised and recognizable)
   float cy = cos(uTilt.x);
   float sy = sin(uTilt.x);
   vec3 r1 = vec3(pos.x * cy + pos.z * sy, pos.y, -pos.x * sy + pos.z * cy);
@@ -69,9 +79,9 @@ void main() {
   float sx = sin(uTilt.y);
   vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
 
-  float camZ = uAspect < 1.0 ? 3.45 : 3.05;
+  float camZ = uAspect < 1.0 ? 3.85 : 3.28;
   float dist = max(1.0, camZ - r2.z);
-  float focal = 2.45;
+  float focal = 2.55;
   gl_Position = vec4(
     (r2.x * focal) / (dist * max(0.45, uAspect)),
     (r2.y * focal) / dist,
@@ -79,15 +89,17 @@ void main() {
     1.0
   );
 
-  float refinedSize = pow(clamp(sizeScale, 0.25, 1.5), 1.18);
-  float basePx = mix(0.95, 2.55, clamp(refinedSize * 0.62, 0.0, 1.2)) * uPixelRatio * uPointScale;
-  gl_PointSize = clamp(basePx * (camZ / dist), 0.9, 5.2);
+  float focalAccent = smoothstep(0.92, 0.995, fract(seed * 19.31));
+  float refinedSize = pow(clamp(sizeScale, 0.25, 1.5), 1.18) * (1.0 + 0.14 * focalAccent);
+  float basePx = mix(1.4, 3.25, clamp(refinedSize * 0.60, 0.0, 1.2)) * uPixelRatio * uPointScale;
+  gl_PointSize = clamp(basePx * (camZ / dist), 0.85, 4.9);
 
-  float innerPulse = 1.0 + 0.07 * sin(uTime * 0.78 + seed * 18.85 + layerRole * 6.28) * uMotionScale;
-  float learnBoost = smoothstep(0.20, 0.55, effectiveP) * layerRole * 0.10;
-  float cursorGlow = prox * 0.20;
-  float depthCue = clamp(0.84 + r2.z * 0.44, 0.68, 1.08);
-  vIntensity = clamp((lum * innerPulse + learnBoost + cursorGlow) * depthCue, 0.0, 1.0);
+  float vortexPulse = 1.0 + 0.14 * sin(uTime * 1.15 - vortexTier * 8.0 + seed * 18.85) * isVortex * uMotionScale;
+  float bustShimmer = 1.0 + 0.07 * sin(uTime * 0.78 + seed * 15.7 + aPos.y * 2.0) * isBust * uMotionScale;
+  float scrollFocus = 0.88 + 0.12 * smoothstep(0.05, 0.55, effectiveP);
+  float cursorGlow = prox * 0.18;
+  float depthCue = clamp(0.82 + r2.z * 0.44, 0.62, 1.08);
+  vIntensity = clamp((lum * vortexPulse * bustShimmer * scrollFocus + cursorGlow) * depthCue, 0.0, 1.0);
 }
 `;
 
@@ -126,22 +138,36 @@ uniform float uCursorStrength;
 
 varying float vAlpha;
 
+vec3 rotateZAroundPivot(vec3 p, vec3 pivot, float angle) {
+  vec3 rel = p - pivot;
+  float c = cos(angle);
+  float s = sin(angle);
+  return vec3(
+    rel.x * c - rel.y * s,
+    rel.x * s + rel.y * c,
+    rel.z
+  ) + pivot;
+}
+
 void main() {
   float lum = aMeta.x;
-  float layerRole = aMeta.y;
+  float role = aMeta.y;
   float arcU = aMeta.z;
   float seed = aMeta.w;
 
   float effectiveP = mix(uProgress, clamp(uStageBias, 0.0, 1.0), step(0.0, uStageBias) * 0.65);
-  float exploreExpand = (1.0 - smoothstep(0.0, 0.35, effectiveP)) * 0.09 * (1.0 - layerRole);
-  float learnBuild = 0.42 + 0.58 * smoothstep(0.16, 0.58, effectiveP);
+  float isVortex = 1.0 - step(0.65, role);
+  float vortexTier = clamp(role / 0.64, 0.0, 1.0);
+  float orbitDir = (mod(floor(seed * 7.0), 2.0) < 0.5) ? 1.0 : -0.82;
+  float angSpeed = (0.09 + 0.16 * (1.0 - vortexTier)) * orbitDir;
+  float orbitAngle = uTime * angSpeed * uMotionScale * isVortex;
 
-  vec3 pos = aPos * (1.0 + exploreExpand);
-  pos.y += sin(uTime * 0.46 + arcU * 6.2831 + seed * 14.0) * 0.003 * uMotionScale;
+  vec3 pos = rotateZAroundPivot(aPos, vec3(0.0, 0.35, -0.04), orbitAngle);
+  pos.y -= 0.04;
 
   vec2 delta = pos.xy - uCursorWorld;
   float prox = exp(-dot(delta, delta) * 6.0) * uCursorStrength;
-  pos.xy += normalize(delta + vec2(0.0001)) * 0.025 * prox;
+  pos.xy += normalize(delta + vec2(0.0001)) * 0.022 * prox * (isVortex + 0.15);
 
   float cy = cos(uTilt.x);
   float sy = sin(uTilt.x);
@@ -150,9 +176,9 @@ void main() {
   float sx = sin(uTilt.y);
   vec3 r2 = vec3(r1.x, r1.y * cx - r1.z * sx, r1.y * sx + r1.z * cx);
 
-  float camZ = uAspect < 1.0 ? 3.45 : 3.05;
+  float camZ = uAspect < 1.0 ? 3.85 : 3.28;
   float dist = max(1.0, camZ - r2.z);
-  float focal = 2.45;
+  float focal = 2.55;
   gl_Position = vec4(
     (r2.x * focal) / (dist * max(0.45, uAspect)),
     (r2.y * focal) / dist,
@@ -160,8 +186,9 @@ void main() {
     1.0
   );
 
-  float signalWave = smoothstep(0.74, 1.0, sin(arcU * 10.0 - uTime * 1.15 + seed * 21.0)) * (0.08 + 0.10 * learnBuild) * uMotionScale;
-  vAlpha = clamp((lum * 0.24 * learnBuild + signalWave + prox * 0.14), 0.0, 0.44);
+  float signalWave = smoothstep(0.72, 1.0, sin(arcU * 12.566 - uTime * 1.25 + seed * 21.0)) * 0.14 * uMotionScale * isVortex;
+  float scrollFocus = 0.85 + 0.15 * smoothstep(0.08, 0.55, effectiveP);
+  vAlpha = clamp((lum * 0.28 * scrollFocus + signalWave + prox * 0.12), 0.0, 0.48);
 }
 `;
 
@@ -229,14 +256,27 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
 }: AboutCuriosityCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const sculpture = useMemo(() => {
-    const mobile = typeof window !== "undefined" && window.innerWidth < 768;
-    return buildAboutSculpture(mobile ? 8500 : 14000, mobile, 1207);
+  const [sculpture, setSculpture] = useState<AboutSculptureData | null>(null);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    const fallback = () => setSculpture(buildAboutSculpture(mobile ? 9500 : 18500, mobile));
+    try {
+      const worker = new Worker(new URL("../lib/aboutSculptureWorker.ts", import.meta.url));
+      worker.onmessage = (event: MessageEvent<AboutSculptureData>) => {
+        setSculpture(event.data);
+        worker.terminate();
+      };
+      worker.onerror = () => { worker.terminate(); fallback(); };
+      worker.postMessage({ mobile, source: new URL("/028dc0d8a715ce7272ea22074220b40f.jpg", location.href).href });
+      return () => worker.terminate();
+    } catch {
+      fallback();
+    }
   }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !sculpture) return;
 
     const params = new URLSearchParams(window.location.search);
     const force2d = params.get("fallback") === "canvas2d";
@@ -547,13 +587,13 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
   return (
     <div
       className="about-sculpture-stage"
-      data-about-particles={sculpture.particleCount}
+      data-about-particles={sculpture?.particleCount ?? 0}
     >
       <canvas
         ref={canvasRef}
         className="about-sculpture-canvas"
         role="img"
-        aria-label="Interactive particle sculpture representing curiosity and connected thinking"
+        aria-label="Interactive human-consciousness vortex particle sculpture representing curiosity and connected thinking"
       />
     </div>
   );

@@ -6,8 +6,12 @@ import type {
   TechnologyItem,
   TechnologyUniverseContent,
 } from "../config/portfolioContent";
-import { buildNaturalWordSpans, type TypedCueSpec } from "../lib/typingSync";
-import { CinematicTypedText } from "./CinematicTypedText";
+import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
+import {
+  CinematicTypingText,
+  useSectionEntry,
+  useTypingClock,
+} from "./CinematicTypingText";
 import { TechUniverseCanvas } from "./TechUniverseCanvas";
 
 export interface PortfolioTechnologiesProps {
@@ -26,27 +30,19 @@ export function PortfolioTechnologies({
 }: PortfolioTechnologiesProps) {
   const sectionRef = useRef<HTMLElement>(null);
 
-  const [hasEntered, setHasEntered] = useState<boolean>(reducedMotion);
-  const [headingClock, setHeadingClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
-  const [titleClock, setTitleClock] = useState<number>(() =>
-    reducedMotion ? 2.0 : 0.0
-  );
+  const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.14);
   const [activeCategory, setActiveCategory] = useState<TechCategoryId>("all");
   const [selectedTechId, setSelectedTechId] = useState<string | null>(null);
   const [hoveredTechId, setHoveredTechId] = useState<string | null>(null);
 
   const headingCue = useMemo<TypedCueSpec>(
-    () => ({
-      id: "tech-universe-heading-cue",
-      text: content.heading,
-      startSec: 0.05,
-      typingEndSec: 0.72,
-      wordSpans: buildNaturalWordSpans(content.heading, 0.05, 0.72),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    }),
+    () =>
+      createPortfolioTypedCue(
+        "tech-universe-heading-cue",
+        content.heading,
+        0.68,
+        0.04
+      ),
     [content.heading]
   );
 
@@ -55,67 +51,54 @@ export function PortfolioTechnologies({
     [content.items, selectedTechId]
   );
 
+  const activeCategoryMeta = useMemo(
+    () =>
+      content.categories.find((c) => c.id === activeCategory) ??
+      content.categories[0],
+    [content.categories, activeCategory]
+  );
+
+  const overviewTitleCue = useMemo<TypedCueSpec>(
+    () =>
+      createPortfolioTypedCue(
+        `tech-overview-${activeCategoryMeta.id}`,
+        activeCategoryMeta.title,
+        0.48,
+        0.03
+      ),
+    [activeCategoryMeta.id, activeCategoryMeta.title]
+  );
+
   const selectedTitleCue = useMemo<TypedCueSpec | null>(() => {
     if (!selectedTech) return null;
-    return {
-      id: `tech-selected-${selectedTech.id}`,
-      text: selectedTech.name,
-      startSec: 0.02,
-      typingEndSec: 0.36,
-      wordSpans: buildNaturalWordSpans(selectedTech.name, 0.02, 0.36),
-      placementMode: "centeredIdentity",
-      provisional: false,
-    };
+    return createPortfolioTypedCue(
+      `tech-selected-${selectedTech.id}`,
+      selectedTech.name,
+      0.38,
+      0.02
+    );
   }, [selectedTech]);
 
-  // Trigger section headline reveal once cleanly on viewport entry
-  useEffect(() => {
-    if (reducedMotion || hasEntered) return;
-    const node = sectionRef.current;
-    if (!node) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setHasEntered(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.14 }
-    );
-    io.observe(node);
-    return () => io.disconnect();
-  }, [hasEntered, reducedMotion]);
+  const headingClock = useTypingClock({
+    active: hasEntered,
+    resetKey: "tech-heading",
+    durationSec: 0.8,
+    reducedMotion,
+  });
 
-  useEffect(() => {
-    if (!hasEntered || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setHeadingClock(sec);
-      if (sec < 1.0) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [hasEntered, reducedMotion]);
+  const overviewClock = useTypingClock({
+    active: hasEntered && !selectedTech,
+    resetKey: `tech-overview-${activeCategoryMeta.id}`,
+    durationSec: 0.58,
+    reducedMotion,
+  });
 
-  // Animate newly selected technology title briefly (without blocking readable body copy)
-  useEffect(() => {
-    if (!selectedTechId || reducedMotion) return;
-    let rafId = 0;
-    const t0 = performance.now();
-    const tick = (now: number) => {
-      const sec = (now - t0) / 1000;
-      setTitleClock(sec);
-      if (sec < 0.55) {
-        rafId = requestAnimationFrame(tick);
-      }
-    };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [selectedTechId, reducedMotion]);
+  const titleClock = useTypingClock({
+    active: Boolean(selectedTech),
+    resetKey: `tech-selected-${selectedTech?.id ?? "none"}`,
+    durationSec: 0.45,
+    reducedMotion,
+  });
 
   // Escape closes active selection gracefully
   useEffect(() => {
@@ -156,16 +139,6 @@ export function PortfolioTechnologies({
       }));
   }, [content.categories, content.items, activeCategory]);
 
-  const activeCategoryMeta = useMemo(
-    () =>
-      content.categories.find((c) => c.id === activeCategory) ??
-      content.categories[0],
-    [content.categories, activeCategory]
-  );
-
-  const activeHeadingSec = reducedMotion ? 2.0 : headingClock;
-  const activeTitleSec = reducedMotion ? 2.0 : titleClock;
-
   return (
     <section
       ref={sectionRef}
@@ -178,27 +151,15 @@ export function PortfolioTechnologies({
           <p className="portfolio-tech-identifier">{content.identifier}</p>
 
           <div className="portfolio-tech-heading-wrap">
-            {hasEntered ? (
-              <CinematicTypedText
-                cue={headingCue}
-                timelineSec={activeHeadingSec}
-                reducedMotion={reducedMotion}
-                as="h2"
-                className="portfolio-tech-heading"
-              />
-            ) : (
-              <h2
-                id="skills-heading"
-                className="portfolio-tech-heading typed-ghost"
-              >
-                {content.heading}
-              </h2>
-            )}
-            {hasEntered && (
-              <span id="skills-heading" className="sr-only">
-                {content.heading}
-              </span>
-            )}
+            <CinematicTypingText
+              id="skills-heading"
+              cue={headingCue}
+              timelineSec={headingClock}
+              reducedMotion={reducedMotion}
+              as="h2"
+              className="portfolio-tech-heading"
+              reserveSpace
+            />
           </div>
 
           <p className="portfolio-tech-supporting">
@@ -264,12 +225,13 @@ export function PortfolioTechnologies({
 
               <div className="tech-inspector-title-wrap">
                 {selectedTitleCue && (
-                  <CinematicTypedText
+                  <CinematicTypingText
                     cue={selectedTitleCue}
-                    timelineSec={activeTitleSec}
+                    timelineSec={titleClock}
                     reducedMotion={reducedMotion}
                     as="h3"
                     className="tech-inspector-title"
+                    reserveSpace
                   />
                 )}
               </div>
@@ -357,9 +319,16 @@ export function PortfolioTechnologies({
                   ? "UNIVERSE OVERVIEW"
                   : `GROUP ${activeCategoryMeta.groupCode} — ${activeCategoryMeta.title.toUpperCase()}`}
               </p>
-              <h3 className="tech-inspector-title">
-                {activeCategoryMeta.title}
-              </h3>
+              <div className="tech-inspector-title-wrap">
+                <CinematicTypingText
+                  cue={overviewTitleCue}
+                  timelineSec={overviewClock}
+                  reducedMotion={reducedMotion}
+                  as="h3"
+                  className="tech-inspector-title"
+                  reserveSpace
+                />
+              </div>
               <p className="tech-inspector-explanation">
                 {content.overviewHint}
               </p>
