@@ -182,9 +182,15 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
   const [fallbackPortrait, setFallbackPortrait] = useState<ParticleFormation | null>(
     null
   );
-  const [particleBudget] = useState<number>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768 ? 28000 : 52000
-  );
+  const [particleBudget] = useState<number>(() => {
+    if (typeof window === "undefined") return 26000;
+    if (window.innerWidth < 768) {
+      const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+      return mem <= 2 ? 16000 : 24000;
+    }
+    return 52000;
+  });
+  const [forceCanvas2d, setForceCanvas2d] = useState(false);
 
   useEffect(() => {
     if (portraitFormation) return;
@@ -233,7 +239,8 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
     if (!canvas || !activeSample) return;
 
     const params = new URLSearchParams(window.location.search);
-    const force2d = params.get("fallback") === "canvas2d";
+    const force2d =
+      forceCanvas2d || params.get("fallback") === "canvas2d";
 
     let rafId = 0;
     let disposed = false;
@@ -401,10 +408,19 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
           });
           observer.observe(canvas);
 
+          const onContextLost = (e: Event) => {
+            e.preventDefault();
+            disposed = true;
+            cancelAnimationFrame(rafId);
+            setForceCanvas2d(true);
+          };
+          canvas.addEventListener("webglcontextlost", onContextLost);
+
           return () => {
             disposed = true;
             observer.disconnect();
             cancelAnimationFrame(rafId);
+            canvas.removeEventListener("webglcontextlost", onContextLost);
             window.removeEventListener("resize", onResize);
             if (!reducedMotion) {
               window.removeEventListener("pointermove", onPointerMove);
@@ -466,7 +482,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         canvas.removeEventListener("pointerleave", onPointerLeave);
       }
     };
-  }, [activeSample, reducedMotion]);
+  }, [activeSample, forceCanvas2d, reducedMotion]);
 
   return (
     <div

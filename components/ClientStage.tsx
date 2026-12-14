@@ -389,13 +389,16 @@ export default function ClientStage({
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
+        // Never trap mobile/low-end visitors on a black screen if formation assets fail:
+        // unlock the interactive portfolio immediately.
         setUseFallback(true);
+        controller.skipIntro();
       });
 
     return () => {
       controllerAbort.abort();
     };
-  }, [portraitSrc, mindRefSrc, tier]);
+  }, [controller, portraitSrc, mindRefSrc, tier]);
 
   const portfolioUnlocked =
     playbackMode === "COMPLETED" || playbackMode === "SKIPPED";
@@ -467,6 +470,7 @@ export default function ClientStage({
             narrationSrc={narrationSrc}
             audioRef={audioRef}
             onAudioAttached={handleAudioAttached}
+            bundleReady={Boolean(bundle)}
           />
         </main>
       )}

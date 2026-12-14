@@ -28,7 +28,7 @@ export const TIMELINE_MARKERS = {
   voidFadeEnd: 6.15,
   blackoutStart: 6.15,
   blackoutEnd: 7.58,
-  blackoutControlsStart: 5.85,
+  blackoutControlsStart: 6.15,
   blackoutControlsEnd: 10.65,
   identityStart: 8.05,
   identityTypingEnd: 9.52,

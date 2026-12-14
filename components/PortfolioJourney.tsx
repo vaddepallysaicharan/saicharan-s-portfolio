@@ -9,6 +9,7 @@ import {
   useTypingClock,
 } from "./CinematicTypingText";
 import { JourneyPathwayCanvas } from "./JourneyPathwayCanvas";
+import { LazyCanvasMount } from "./LazyCanvasMount";
 
 export interface PortfolioJourneyProps {
   content: JourneySectionContent;
@@ -185,12 +186,14 @@ export function PortfolioJourney({
 
       <div className="journey-workspace">
         <div className="journey-visual-col">
-          <JourneyPathwayCanvas
-            formationKind={activeMilestone.formationKind}
-            sculptureLabel={`${activeMilestone.categoryLabel}: ${activeMilestone.sculptureCaption}`}
-            scrollParallaxRef={scrollParallaxRef}
-            reducedMotion={reducedMotion}
-          />
+          <LazyCanvasMount className="journey-pathway-stage">
+            <JourneyPathwayCanvas
+              formationKind={activeMilestone.formationKind}
+              sculptureLabel={`${activeMilestone.categoryLabel}: ${activeMilestone.sculptureCaption}`}
+              scrollParallaxRef={scrollParallaxRef}
+              reducedMotion={reducedMotion}
+            />
+          </LazyCanvasMount>
           <CinematicTypingText
             cue={activeCaptionCue}
             timelineSec={milestoneClock}

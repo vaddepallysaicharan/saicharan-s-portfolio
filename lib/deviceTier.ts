@@ -7,14 +7,16 @@ export interface Capabilities {
   readonly tier: QualityTier;
 }
 
-const CONSERVATIVE_MOBILE_COUNT = 45000;
+const LOW_MOBILE_COUNT = 12000;
+const STANDARD_MOBILE_COUNT = 22000;
+const HIGH_MOBILE_COUNT = 32000;
 const STANDARD_DESKTOP_COUNT = 75000;
 const HIGH_DESKTOP_COUNT = 115000;
 const MAX_SAFE_COUNT = 145000;
 
 /**
- * Selects a conservative starting particle budget based on viewport, memory, and CPU cores.
- * Keeps mobile filament path density simplified (0.58x) for smooth 60 FPS on touch devices.
+ * Selects an adaptive starting particle budget based on viewport, memory, and CPU cores.
+ * Scales mobile particle density & filament complexity gracefully across low-end to flagship phones.
  */
 export function selectQualityTier(width: number, search = ""): QualityTier {
   const params = new URLSearchParams(search);
@@ -30,13 +32,31 @@ export function selectQualityTier(width: number, search = ""): QualityTier {
 
   let tier: QualityTier;
   if (isMobile) {
-    tier = {
-      name: "mobile",
-      particleCount: CONSERVATIVE_MOBILE_COUNT,
-      filamentBudgetScale: 0.58,
-      maxDpr: 1.5,
-      isMobile: true,
-    };
+    if (memory <= 2 || cores <= 4) {
+      tier = {
+        name: "mobile",
+        particleCount: LOW_MOBILE_COUNT,
+        filamentBudgetScale: 0.4,
+        maxDpr: 1.25,
+        isMobile: true,
+      };
+    } else if (memory >= 6 && cores >= 6) {
+      tier = {
+        name: "mobile",
+        particleCount: HIGH_MOBILE_COUNT,
+        filamentBudgetScale: 0.68,
+        maxDpr: 1.5,
+        isMobile: true,
+      };
+    } else {
+      tier = {
+        name: "mobile",
+        particleCount: STANDARD_MOBILE_COUNT,
+        filamentBudgetScale: 0.55,
+        maxDpr: 1.5,
+        isMobile: true,
+      };
+    }
   } else if (cores >= 8 && memory >= 8) {
     tier = {
       name: "desktop-high",

@@ -9,6 +9,7 @@ import {
   useSectionEntry,
   useTypingClock,
 } from "./CinematicTypingText";
+import { LazyCanvasMount } from "./LazyCanvasMount";
 
 export interface PortfolioAboutProps {
   content: AboutContent;
@@ -131,11 +132,13 @@ export function PortfolioAbout({ content, reducedMotion }: PortfolioAboutProps) 
     >
       <div className="portfolio-about-grid">
         <div className="portfolio-about-visual">
-          <AboutCuriosityCanvas
-            scrollProgressRef={scrollProgressRef}
-            philosophyHoverRef={philosophyHoverRef}
-            reducedMotion={reducedMotion}
-          />
+          <LazyCanvasMount className="about-sculpture-stage">
+            <AboutCuriosityCanvas
+              scrollProgressRef={scrollProgressRef}
+              philosophyHoverRef={philosophyHoverRef}
+              reducedMotion={reducedMotion}
+            />
+          </LazyCanvasMount>
         </div>
 
         <div className="portfolio-about-copy">

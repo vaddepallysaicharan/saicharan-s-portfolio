@@ -12,6 +12,7 @@ import {
   useSectionEntry,
   useTypingClock,
 } from "./CinematicTypingText";
+import { LazyCanvasMount } from "./LazyCanvasMount";
 import { TechUniverseCanvas } from "./TechUniverseCanvas";
 
 export interface PortfolioTechnologiesProps {
@@ -190,17 +191,19 @@ export function PortfolioTechnologies({
 
       <div className="tech-universe-workspace">
         <div className="tech-universe-visual-col">
-          <TechUniverseCanvas
-            items={content.items}
-            categories={content.categories}
-            connections={content.connections}
-            activeCategory={activeCategory}
-            selectedTechId={selectedTechId}
-            hoveredTechId={hoveredTechId}
-            reducedMotion={reducedMotion}
-            onSelectTech={handleSelectTech}
-            onHoverTech={setHoveredTechId}
-          />
+          <LazyCanvasMount className="tech-universe-stage">
+            <TechUniverseCanvas
+              items={content.items}
+              categories={content.categories}
+              connections={content.connections}
+              activeCategory={activeCategory}
+              selectedTechId={selectedTechId}
+              hoveredTechId={hoveredTechId}
+              reducedMotion={reducedMotion}
+              onSelectTech={handleSelectTech}
+              onHoverTech={setHoveredTechId}
+            />
+          </LazyCanvasMount>
         </div>
 
         <aside

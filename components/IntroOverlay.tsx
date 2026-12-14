@@ -44,6 +44,7 @@ export interface IntroOverlayProps {
   narrationSrc?: string;
   audioRef: React.RefObject<HTMLAudioElement | null>;
   onAudioAttached: () => void;
+  bundleReady?: boolean;
 }
 
 function MonochromeSoundIcon({ muted }: { muted: boolean }) {
@@ -85,6 +86,7 @@ export function IntroOverlay({
   narrationSrc,
   audioRef,
   onAudioAttached,
+  bundleReady = true,
 }: IntroOverlayProps) {
   const [snap, setSnap] = useState<CinematicPlaybackSnapshot>(() =>
     controller.getSnapshot()
@@ -104,6 +106,7 @@ export function IntroOverlay({
     : activeTypedDialogueCueAtTime(timelineSec);
   const captionMode: TextPlacementMode = activeCaptionCue?.placementMode ?? "centeredIntro";
   const inBlackout =
+    bundleReady &&
     timelineSec >= TIMELINE_MARKERS.blackoutControlsStart &&
     timelineSec < TIMELINE_MARKERS.blackoutControlsEnd;
 

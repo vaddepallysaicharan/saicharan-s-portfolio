@@ -109,7 +109,15 @@ export async function loadSceneFormations(
         type: "module",
       });
 
+      const timeoutId = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error("Scene formation worker timed out"));
+      }, 12000);
+
       const cleanup = () => {
+        window.clearTimeout(timeoutId);
         signal?.removeEventListener("abort", onAbort);
         worker.terminate();
       };

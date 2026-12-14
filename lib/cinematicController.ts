@@ -301,7 +301,7 @@ export class CinematicController {
     if (this.mode !== "PAUSED_MANUAL") return;
     const maxAllowed = this.bundleReady
       ? TIMELINE_TOTAL_DURATION
-      : TIMELINE_MARKERS.blackoutStart - 0.25;
+      : TIMELINE_MARKERS.voidFadeStart - 0.15;
     this.targetTimelineSec = Math.max(
       0,
       Math.min(maxAllowed, this.targetTimelineSec + deltaSeconds)
@@ -390,7 +390,7 @@ export class CinematicController {
         const rate = this.reducedMotion ? 1.85 : 1.0;
         const maxAllowed = this.bundleReady
           ? TIMELINE_TOTAL_DURATION
-          : TIMELINE_MARKERS.blackoutStart - 0.25;
+          : TIMELINE_MARKERS.voidFadeStart - 0.15;
         this.timelineSec = Math.min(maxAllowed, this.timelineSec + dtSec * rate);
       }
 

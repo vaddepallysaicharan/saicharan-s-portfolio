@@ -10,6 +10,7 @@ import {
   useTypingClock,
 } from "./CinematicTypingText";
 import { ContactParticleCanvas } from "./ContactParticleCanvas";
+import { LazyCanvasMount } from "./LazyCanvasMount";
 import { MonochromeGithubIcon, MonochromeLinkedInIcon } from "./SocialIcons";
 
 export interface PortfolioContactProps {
@@ -356,10 +357,12 @@ export function PortfolioContact({
         </div>
 
         <div className="contact-visual-col">
-          <ContactParticleCanvas
-            footerDisperseRef={footerDisperseRef}
-            reducedMotion={reducedMotion}
-          />
+          <LazyCanvasMount className="contact-sculpture-stage">
+            <ContactParticleCanvas
+              footerDisperseRef={footerDisperseRef}
+              reducedMotion={reducedMotion}
+            />
+          </LazyCanvasMount>
         </div>
 
         <div className="contact-form-col">

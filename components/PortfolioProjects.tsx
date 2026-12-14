@@ -9,6 +9,7 @@ import {
   useSectionEntry,
   useTypingClock,
 } from "./CinematicTypingText";
+import { LazyCanvasMount } from "./LazyCanvasMount";
 import { ProjectSculptureCanvas } from "./ProjectSculptureCanvas";
 
 export interface PortfolioProjectsProps {
@@ -222,11 +223,13 @@ export function PortfolioProjects({
 
       <div className="projects-exhibition-workspace">
         <div className="projects-sculpture-col">
-          <ProjectSculptureCanvas
-            projectKind={activeProject.sculptureKind}
-            sculptureLabel={`${activeProject.title}: ${activeProject.sculptureCaption}`}
-            reducedMotion={reducedMotion}
-          />
+          <LazyCanvasMount className="project-sculpture-stage">
+            <ProjectSculptureCanvas
+              projectKind={activeProject.sculptureKind}
+              sculptureLabel={`${activeProject.title}: ${activeProject.sculptureCaption}`}
+              reducedMotion={reducedMotion}
+            />
+          </LazyCanvasMount>
           <CinematicTypingText
             cue={activeCaptionCue}
             timelineSec={projectClock}

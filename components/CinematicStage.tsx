@@ -6,7 +6,9 @@ const ClientStage = dynamic(() => import("./ClientStage"), {
   ssr: false,
   loading: () => (
     <div className="scroll-runway">
-      <main className="stage" aria-hidden="true" />
+      <main className="stage stage--loading" aria-label="Loading portfolio">
+        <p className="stage-loading-label">Loading...</p>
+      </main>
     </div>
   ),
 });

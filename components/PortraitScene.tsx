@@ -556,6 +556,18 @@ export const PortraitScene = memo(function PortraitScene({
             stencil: false,
             powerPreference: tier.isMobile ? "default" : "high-performance",
           }}
+          onCreated={({ gl }) => {
+            const el = gl.domElement;
+            el.addEventListener(
+              "webglcontextlost",
+              (e) => {
+                e.preventDefault();
+                setContextLost(true);
+                onWebGLFailure();
+              },
+              { once: true }
+            );
+          }}
         >
           <CinematicSimulation
             voidFormation={voidFormation}
