@@ -20,7 +20,7 @@ const metadataBaseUrl = (() => {
 
 const TITLE = "Vaddepally Saicharan | Developer Portfolio";
 const DESCRIPTION =
-  "Computer Science and Design student exploring software development, artificial intelligence, web applications and practical technology projects.";
+  "Computer Science and Data Science student exploring software development, artificial intelligence, web applications and practical technology projects.";
 
 export const metadata: Metadata = {
   ...(metadataBaseUrl

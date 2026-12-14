@@ -7,7 +7,6 @@ import {
   TIMELINE_TOTAL_DURATION,
 } from "../lib/cinematicTimeline";
 import {
-  prefersReducedMotion,
   probeWebGLCapabilities,
   selectQualityTier,
 } from "../lib/deviceTier";
@@ -83,9 +82,7 @@ export default function ClientStage({
   const [tier] = useState<QualityTier>(() =>
     selectQualityTier(window.innerWidth, window.location.search)
   );
-  const [reducedMotion, setReducedMotion] = useState<boolean>(() =>
-    prefersReducedMotion()
-  );
+  const [reducedMotion, setReducedMotion] = useState<boolean>(false);
   const [diagEnabled] = useState<boolean>(
     () => new URLSearchParams(window.location.search).get("diag") === "1"
   );
@@ -111,7 +108,7 @@ export default function ClientStage({
     () =>
       new CinematicController(
         initialOpts.seekSec,
-        prefersReducedMotion(),
+        false,
         Boolean(narrationSrc),
         initialOpts.skipped
       ),
@@ -380,13 +377,6 @@ export default function ClientStage({
   }, []);
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onMotionChange = () => {
-      setReducedMotion(media.matches);
-      controller.setReducedMotion(media.matches);
-    };
-    media.addEventListener("change", onMotionChange);
-
     // Manual timeline scrubbing active ONLY in PAUSED_MANUAL.
     // Once portfolioUnlocked (COMPLETED / SKIPPED), native scrolling runs uninterrupted.
     const onWheel = (e: WheelEvent) => {
@@ -450,7 +440,6 @@ export default function ClientStage({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      media.removeEventListener("change", onMotionChange);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
@@ -579,30 +568,30 @@ export default function ClientStage({
           {diagInfo}
         </pre>
       )}
-      {reducedMotion && (
-        <button
-          type="button"
-          onClick={() => {
-            setReducedMotion(false);
-            controller.setReducedMotion(false);
-          }}
-          style={{
-            position: "fixed",
-            bottom: 16,
-            left: 16,
-            zIndex: 9998,
-            padding: "6px 12px",
-            fontSize: 11,
-            color: "#f8fafc",
-            background: "rgba(15,15,20,0.86)",
-            border: "1px solid rgba(255,255,255,0.26)",
-            borderRadius: 999,
-            cursor: "pointer",
-          }}
-        >
-          Reduced Motion Active · Enable Full Motion
-        </button>
-      )}
+      <button
+        type="button"
+        className="sr-only focus:not-sr-only"
+        onClick={() => {
+          const next = !reducedMotion;
+          setReducedMotion(next);
+          controller.setReducedMotion(next);
+        }}
+        style={{
+          position: "fixed",
+          bottom: 16,
+          left: 16,
+          zIndex: 9998,
+          padding: "6px 12px",
+          fontSize: 11,
+          color: "#f8fafc",
+          background: "rgba(15,15,20,0.86)",
+          border: "1px solid rgba(255,255,255,0.26)",
+          borderRadius: 999,
+          cursor: "pointer",
+        }}
+      >
+        {reducedMotion ? "Enable Full Motion" : "Enable Reduced Motion"}
+      </button>
       {cinematicGpuMounted && !forceFallbackPortfolio && (
         <StageErrorBoundary key={stageGeneration} name="CinematicStageLayer" onError={enterFallbackPortfolio}>
           <main

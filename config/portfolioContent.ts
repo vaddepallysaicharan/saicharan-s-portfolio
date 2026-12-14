@@ -493,7 +493,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     displayName: "VADDEPALLY SAICHARAN",
     projectMark: "SAICHARAN",
     roleSummary:
-      "Computer Science & Design Student | Aspiring Software Developer | AI & Web Project Builder",
+      "Computer Science & Data Science Student | Aspiring Software Developer | AI & Web Project Builder",
     location: "Hyderabad, Telangana, India",
     githubUrl: "https://github.com/vaddepallysaicharan",
     linkedinUrl: "https://www.linkedin.com/in/saicharan-vaddepally-1a0a0739a/",
@@ -502,7 +502,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     eyebrow: "Developer Portfolio",
     name: "VADDEPALLY SAICHARAN",
     identity:
-      "Computer Science & Design Student | Aspiring Software Developer | AI & Web Project Builder",
+      "Computer Science & Data Science Student | Aspiring Software Developer | AI & Web Project Builder",
     statement:
       "Exploring technology, connecting ideas, and building practical digital products from Hyderabad, India.",
     primaryAction: {
@@ -539,7 +539,7 @@ export const PORTFOLIO_CONTENT: PortfolioContentConfig = {
     identifier: "01 / ABOUT ME",
     headline: "Curiosity is where it all begins.",
     introduction:
-      "I'm Saicharan, a Computer Science and Design student interested in software development, artificial intelligence, and turning ideas into useful digital products.",
+      "I'm Saicharan, a Computer Science and Data Science student interested in software development, artificial intelligence, and turning ideas into useful digital products.",
     supportingParagraph:
       "I learn by building, experimenting, testing, and improving. My projects explore web applications, AI-assisted workflows, campus technology, and renewable-energy estimation.",
     approachParagraph:
