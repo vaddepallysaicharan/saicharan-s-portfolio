@@ -131,6 +131,7 @@ export default function ClientStage({
   const [assemblyTimelineSec, setAssemblyTimelineSec] = useState<number>(() =>
     controller.getSnapshot().timelineSec
   );
+  const [stageGeneration, setStageGeneration] = useState(0);
   const [targetsReady, setTargetsReady] = useState<boolean>(false);
   const [handoffState, setHandoffState] = useState<HandoffStateId>(() =>
     resolveHandoffState(controller.getMode(), controller.getSnapshot().timelineSec, false)
@@ -151,7 +152,8 @@ export default function ClientStage({
 
   const handleRendererReady = useCallback(() => {
     setRendererReady(true);
-  }, []);
+    controller.setRendererReady(true);
+  }, [controller]);
 
   const enterFallbackPortfolio = useCallback(() => {
     setForceFallbackPortfolio(true);
@@ -162,19 +164,30 @@ export default function ClientStage({
 
   const handleTargetsReady = useCallback(() => {
     setTargetsReady(true);
-  }, []);
+    controller.setAssemblyReady(true);
+  }, [controller]);
 
   const handleReplay = useCallback(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     setForceFallbackPortfolio(false);
+    setStageGeneration((n) => n + 1);
     setRendererReady(false);
+    controller.setRendererReady(false);
+    setTargetsReady(false);
+    controller.setAssemblyReady(false);
     setCinematicGpuMounted(true);
     controller.replay();
   }, [controller]);
 
   useEffect(() => {
+    if (forceFallbackPortfolio) controller.skipIntro();
+  }, [controller, forceFallbackPortfolio]);
+
+  useEffect(() => {
     controller.setBundleReady(Boolean(bundle));
   }, [bundle, controller]);
+
+  useEffect(() => { controller.setAssemblyRequired(!reducedMotion); }, [controller, reducedMotion]);
 
   useEffect(() => {
     const debugAllowed =
@@ -340,7 +353,7 @@ export default function ClientStage({
   // Bounded initialization timeout: never leave mobile/low-end users stuck in INTRO_LOADING
   useEffect(() => {
     if (
-      rendererReady ||
+      (rendererReady && bundle) ||
       forceFallbackPortfolio ||
       playbackMode === "COMPLETED" ||
       playbackMode === "SKIPPED"
@@ -349,11 +362,11 @@ export default function ClientStage({
     }
     const timeoutId = window.setTimeout(() => {
       enterFallbackPortfolio();
-    }, INTRO_INIT_TIMEOUT_MS);
+    }, rendererReady ? 14000 : INTRO_INIT_TIMEOUT_MS);
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [enterFallbackPortfolio, forceFallbackPortfolio, playbackMode, rendererReady]);
+  }, [bundle, enterFallbackPortfolio, forceFallbackPortfolio, playbackMode, rendererReady]);
 
   useEffect(() => {
     return () => {
@@ -443,6 +456,7 @@ export default function ClientStage({
   }, [controller]);
 
   useEffect(() => {
+    if (forceFallbackPortfolio) return;
     const controllerAbort = new AbortController();
 
     loadSceneFormations(
@@ -468,7 +482,7 @@ export default function ClientStage({
     return () => {
       controllerAbort.abort();
     };
-  }, [controller, portraitSrc, mindRefSrc, tier]);
+  }, [controller, portraitSrc, mindRefSrc, tier, forceFallbackPortfolio]);
 
   const portfolioUnlocked =
     forceFallbackPortfolio ||
@@ -519,7 +533,7 @@ export default function ClientStage({
       data-boot-state={bootState}
     >
       {cinematicGpuMounted && !forceFallbackPortfolio && (
-        <StageErrorBoundary name="CinematicStageLayer" onError={enterFallbackPortfolio}>
+        <StageErrorBoundary key={stageGeneration} name="CinematicStageLayer" onError={enterFallbackPortfolio}>
           <main
             className={`stage${portfolioUnlocked ? " stage--fading" : ""}`}
             tabIndex={portfolioUnlocked ? -1 : 0}
@@ -588,7 +602,7 @@ export default function ClientStage({
       {!portfolioUnlocked &&
         !reducedMotion &&
         assemblyWindow !== "none" && (
-          <StageErrorBoundary name="InterfaceAssemblyCanvas">
+          <StageErrorBoundary name="InterfaceAssemblyCanvas" onError={enterFallbackPortfolio}>
             <InterfaceAssemblyCanvas
               cinematicFormation={voidFormation}
               active={true}

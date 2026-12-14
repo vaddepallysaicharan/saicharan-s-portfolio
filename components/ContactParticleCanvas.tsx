@@ -113,7 +113,7 @@ const PARTICLE_FRAGMENT_SHADER = `
   void main() {
     float core = 0.0;
     float spot = luminousSpot(gl_PointCoord, core);
-    float a = spot * vAlpha;
+    float a = spot * pow(clamp(vAlpha, 0.0, 1.0), 0.78);
     if (a < 0.01) discard;
     float c = min(1.0, vTone + core * 0.18);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
@@ -251,6 +251,7 @@ export function ContactParticleCanvas({
 }: ContactParticleCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [forceCanvasFallback, setForceCanvasFallback] = useState(false);
 
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [renderMode, setRenderMode] = useState<"webgl" | "canvas2d">("webgl");
@@ -297,9 +298,7 @@ export function ContactParticleCanvas({
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    const forceFallback =
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
+    const forceFallback = forceCanvasFallback || new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
 
     let gl: WebGLRenderingContext | null = null;
     if (!forceFallback) {
@@ -338,6 +337,8 @@ export function ContactParticleCanvas({
         PARTICLE_VERTEX_SHADER,
         PARTICLE_FRAGMENT_SHADER
       );
+      if (!lineProg || !partProg) { if (lineProg) gl.deleteProgram(lineProg); if (partProg) gl.deleteProgram(partProg); window.clearTimeout(modeTimeout); setForceCanvasFallback(true); return; }
+
 
       posBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
@@ -567,9 +568,12 @@ export function ContactParticleCanvas({
       }
     };
 
+    const onContextLost = (event: Event) => { event.preventDefault(); setForceCanvasFallback(true); };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     tick();
 
     return () => {
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       stopped = true;
       staticRedrawRef.current = null;
       wakeLoopRef.current = null;
@@ -588,7 +592,7 @@ export function ContactParticleCanvas({
         if (partProg) gl.deleteProgram(partProg);
       }
     };
-  }, [formation, isMobileViewport, footerDisperseRef]);
+  }, [forceCanvasFallback, formation, isMobileViewport, footerDisperseRef]);
 
   return (
     <div
@@ -599,6 +603,7 @@ export function ContactParticleCanvas({
       data-contact-renderer={renderMode}
     >
       <canvas
+        key={forceCanvasFallback ? "2d" : "gpu"}
         ref={canvasRef}
         className="contact-sculpture-canvas"
         role="img"

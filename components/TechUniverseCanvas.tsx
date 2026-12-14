@@ -167,7 +167,7 @@ const FRAGMENT_PARTICLE_SHADER = `
   void main() {
     float core = 0.0;
     float spot = luminousSpot(gl_PointCoord, core);
-    float a = spot * vAlpha;
+    float a = spot * pow(clamp(vAlpha, 0.0, 1.0), 0.78);
     if (a < 0.01) discard;
     float c = min(1.0, vTone + core * 0.18);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
@@ -332,6 +332,7 @@ export function TechUniverseCanvas({
 }: TechUniverseCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [forceCanvasFallback, setForceCanvasFallback] = useState(false);
   const labelNodesRef = useRef<Array<HTMLButtonElement | null>>([]);
 
   const [isMobileViewport, setIsMobileViewport] = useState(false);
@@ -446,9 +447,7 @@ export function TechUniverseCanvas({
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    const forceFallback =
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
+    const forceFallback = forceCanvasFallback || new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
 
     let gl: WebGLRenderingContext | null = null;
     if (!forceFallback) {
@@ -498,6 +497,8 @@ export function TechUniverseCanvas({
         VERTEX_PARTICLE_SHADER,
         FRAGMENT_PARTICLE_SHADER
       );
+      if (!lineProg || !partProg || !dynLineProg) { if (lineProg) gl.deleteProgram(lineProg); if (partProg) gl.deleteProgram(partProg); if (dynLineProg) gl.deleteProgram(dynLineProg); window.clearTimeout(modeTimeout); setForceCanvasFallback(true); return; }
+
 
       partPosBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, partPosBuf);
@@ -1116,9 +1117,12 @@ export function TechUniverseCanvas({
       }
     };
 
+    const onContextLost = (event: Event) => { event.preventDefault(); setForceCanvasFallback(true); };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     tick();
 
     return () => {
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       stopped = true;
       staticRedrawRef.current = null;
       wakeLoopRef.current = null;
@@ -1138,7 +1142,7 @@ export function TechUniverseCanvas({
         if (partProg) gl.deleteProgram(partProg);
       }
     };
-  }, [
+  }, [forceCanvasFallback, 
     geometryData,
     items,
     categories,
@@ -1157,6 +1161,7 @@ export function TechUniverseCanvas({
       data-tech-renderer={renderMode}
     >
       <canvas
+        key={forceCanvasFallback ? "2d" : "gpu"}
         ref={canvasRef}
         className="tech-universe-canvas"
         role="img"

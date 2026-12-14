@@ -112,7 +112,7 @@ const PARTICLE_FRAGMENT_SHADER = `
   void main() {
     float core = 0.0;
     float spot = luminousSpot(gl_PointCoord, core);
-    float a = min(1.0, spot * vAlpha * 1.14);
+    float a = min(1.0, spot * pow(clamp(vAlpha, 0.0, 1.0), 0.78) * 1.14);
     if (a < 0.01) discard;
     float c = min(1.0, vTone + core * 0.26);
     gl_FragColor = vec4(c, c, c, min(1.0, a));
@@ -251,6 +251,7 @@ export function ProjectSculptureCanvas({
 }: ProjectSculptureCanvasProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [forceCanvasFallback, setForceCanvasFallback] = useState(false);
 
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [renderMode, setRenderMode] = useState<"webgl" | "canvas2d">("webgl");
@@ -320,9 +321,7 @@ export function ProjectSculptureCanvas({
     const stage = stageRef.current;
     if (!canvas || !stage || !formations) return;
 
-    const forceFallback =
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
+    const forceFallback = forceCanvasFallback || new URLSearchParams(window.location.search).get("fallback") === "canvas2d";
 
     let gl: WebGLRenderingContext | null = null;
     if (!forceFallback) {
@@ -385,6 +384,8 @@ export function ProjectSculptureCanvas({
         PARTICLE_VERTEX_SHADER,
         PARTICLE_FRAGMENT_SHADER
       );
+      if (!lineProg || !partProg) { if (lineProg) gl.deleteProgram(lineProg); if (partProg) gl.deleteProgram(partProg); window.clearTimeout(modeTimeout); setForceCanvasFallback(true); return; }
+
 
       fromPosBuf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, fromPosBuf);
@@ -733,9 +734,12 @@ export function ProjectSculptureCanvas({
       }
     };
 
+    const onContextLost = (event: Event) => { event.preventDefault(); setForceCanvasFallback(true); };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     tick();
 
     return () => {
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       stopped = true;
       transitionTriggerRef.current = null;
       staticRedrawRef.current = null;
@@ -758,7 +762,7 @@ export function ProjectSculptureCanvas({
         if (partProg) gl.deleteProgram(partProg);
       }
     };
-  }, [formations, isMobileViewport]);
+  }, [forceCanvasFallback, formations, isMobileViewport]);
 
   return (
     <div
@@ -770,6 +774,7 @@ export function ProjectSculptureCanvas({
       data-project-renderer={renderMode}
     >
       <canvas
+        key={forceCanvasFallback ? "2d" : "gpu"}
         ref={canvasRef}
         className="project-sculpture-canvas"
         role="img"

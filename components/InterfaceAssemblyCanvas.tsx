@@ -251,14 +251,14 @@ export function InterfaceAssemblyCanvas({
 
     const measure = async () => {
       try {
-        if ("fonts" in document) {
+        if ("fonts" in document && document.fonts.status !== "loaded") {
           await document.fonts.ready;
         }
       } catch {
         // Ignore font readiness failure and measure immediately
       }
       if (cancelled) return;
-      requestAnimationFrame(() => {
+      const runSample = () => {
         if (cancelled) return;
         const rootEl = portfolioRootRef.current;
         if (!rootEl) return;
@@ -271,13 +271,16 @@ export function InterfaceAssemblyCanvas({
         );
         if (!cancelled) {
           setTargets(sampled);
-          if (sampled.valid) {
-            onTargetsReady?.();
-          } else {
+          if (!sampled.valid) {
             timer = window.setTimeout(measure, 120);
           }
         }
-      });
+      };
+      if (document.fonts?.status === "loaded") {
+        runSample();
+      } else {
+        requestAnimationFrame(runSample);
+      }
     };
 
     measure();
@@ -292,11 +295,11 @@ export function InterfaceAssemblyCanvas({
       window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
     };
-  }, [active, cinematicFormation, onTargetsReady, portfolioRootRef, portraitFormation, reducedMotion]);
+  }, [active, cinematicFormation, portfolioRootRef, portraitFormation, reducedMotion]);
 
   // Upload sampled targets once and drive 60fps shader interpolation off controller timeline
   useEffect(() => {
-    if (!active || !targets || reducedMotion) return;
+    if (!active || !targets?.valid || reducedMotion) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -362,12 +365,15 @@ export function InterfaceAssemblyCanvas({
 
     let rafId = 0;
     let stopped = false;
+    let readyNotified = false;
+    const onContextLost = (event: Event) => { event.preventDefault(); setRendererMode("canvas2d"); };
+    canvas.addEventListener("webglcontextlost", onContextLost);
     const startMs = performance.now();
 
     const draw = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = Math.max(1, window.innerWidth);
-      const ch = Math.max(1, window.innerHeight);
+      const cw = Math.max(1, canvas.clientWidth);
+      const ch = Math.max(1, canvas.clientHeight);
       const w = Math.floor(cw * dpr);
       const h = Math.floor(ch * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -446,6 +452,7 @@ export function InterfaceAssemblyCanvas({
         ctx2d.restore();
       }
 
+      if (!readyNotified && (gl && prog || ctx2d)) { readyNotified = true; onTargetsReady?.(); }
       if (!stopped) {
         rafId = requestAnimationFrame(draw);
       }
@@ -454,6 +461,7 @@ export function InterfaceAssemblyCanvas({
     rafId = requestAnimationFrame(draw);
     return () => {
       stopped = true;
+      canvas.removeEventListener("webglcontextlost", onContextLost);
       cancelAnimationFrame(rafId);
       if (gl) {
         if (targetBuf) gl.deleteBuffer(targetBuf);
@@ -462,7 +470,7 @@ export function InterfaceAssemblyCanvas({
         if (prog) gl.deleteProgram(prog);
       }
     };
-  }, [active, targets, reducedMotion, rendererMode]);
+  }, [active, targets, reducedMotion, rendererMode, onTargetsReady]);
 
   if (!active || reducedMotion) return null;
 

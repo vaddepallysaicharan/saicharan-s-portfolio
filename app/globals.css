@@ -3065,3 +3065,12 @@ body.portfolio-unlocked {
   white-space: nowrap;
   border: 0;
 }
+
+/* Production repair: keep measurement glyphs invisible and autofill legible. */
+.typed-ghost { visibility: hidden !important; opacity: 0 !important; }
+.contact-input:-webkit-autofill, .contact-input:-webkit-autofill:hover, .contact-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  -webkit-box-shadow: 0 0 0 1000px #080808 inset;
+  caret-color: #fff;
+}
+.hero-portrait-canvas { touch-action: pan-y; }

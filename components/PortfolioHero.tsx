@@ -51,8 +51,8 @@ export function PortfolioHero({
       return createTypedCue({
         id: "hero-name-cue",
         text: content.name,
-        startSec: HANDOFF_TIMING.pageFormationStart + 1.05,
-        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.05,
+        startSec: HANDOFF_TIMING.pageFormationStart + 1.48,
+        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.30,
         placementMode: "centeredIdentity",
       });
     }
@@ -64,8 +64,8 @@ export function PortfolioHero({
       return createTypedCue({
         id: "hero-identity-cue",
         text: content.identity,
-        startSec: HANDOFF_TIMING.pageFormationStart + 1.65,
-        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.75,
+        startSec: HANDOFF_TIMING.pageFormationStart + 1.95,
+        typingEndSec: HANDOFF_TIMING.pageFormationStart + 2.85,
         placementMode: "centeredIdentity",
       });
     }
@@ -209,11 +209,9 @@ export function PortfolioHero({
               </div>
             }
           >
-            <HeroPortraitCanvas
-              portraitFormation={portraitFormation}
-              portraitSrc={portraitSrc}
-              reducedMotion={reducedMotion}
-            />
+            {assemblyState === "prestaging" ? <div className="hero-portrait-stage" aria-hidden="true" /> : (
+              <HeroPortraitCanvas portraitFormation={portraitFormation} portraitSrc={portraitSrc} reducedMotion={reducedMotion} />
+            )}
           </StageErrorBoundary>
         </div>
       </div>

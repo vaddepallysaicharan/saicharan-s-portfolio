@@ -91,11 +91,11 @@ function extractVisualLines(el: HTMLElement): VisualLineInfo[] {
   }
 
   let globalCharIdx = 0;
+  let currentLineText = "";
+  let currentRect: DOMRect | null = null;
+  let currentBoxes: CharBox[] = [];
   for (const textNode of textNodes) {
     const raw = textNode.textContent ?? "";
-    let currentLineText = "";
-    let currentRect: DOMRect | null = null;
-    let currentBoxes: CharBox[] = [];
 
     for (let i = 0; i < raw.length; i++) {
       const ch = raw[i];
@@ -132,9 +132,9 @@ function extractVisualLines(el: HTMLElement): VisualLineInfo[] {
         currentRect = new DOMRect(left, top, right - left, bottom - top);
       }
     }
-    if (currentRect && currentLineText.trim()) {
-      lines.push({ text: currentLineText.trim(), rect: currentRect, charBoxes: currentBoxes });
-    }
+  }
+  if (currentRect && currentLineText.trim()) {
+    lines.push({ text: currentLineText.trim(), rect: currentRect, charBoxes: currentBoxes });
   }
   return lines;
 }
@@ -328,8 +328,8 @@ export function samplePortfolioInterfaceTargets(
   portraitFormation: ParticleFormation | undefined,
   isMobile: boolean
 ): InterfaceSampleTargets {
-  const vw = typeof window !== "undefined" ? Math.max(320, window.innerWidth) : 1440;
-  const vh = typeof window !== "undefined" ? Math.max(480, window.innerHeight) : 900;
+  const vw = typeof window !== "undefined" ? Math.max(1, rootEl?.clientWidth || window.innerWidth) : 1440;
+  const vh = typeof window !== "undefined" ? Math.max(1, rootEl?.clientHeight || window.innerHeight) : 900;
   const totalBudget = isMobile ? 21000 : 38000;
   const rand = mulberry32(isMobile ? 2041 : 2042);
   const points: RawPoint[] = [];

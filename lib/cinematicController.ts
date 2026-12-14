@@ -1,4 +1,5 @@
 import {
+  HANDOFF_TIMING,
   phaseAtTimelineTime,
   phaseProgressAtTime,
   TIMELINE_MARKERS,
@@ -67,6 +68,11 @@ export class CinematicController {
   private hasAudio = false;
   private reducedMotion = false;
   private bundleReady = false;
+  private rendererReady = false;
+  private assemblyReady = false;
+  private assemblyRequired = true;
+  private assemblyWaitSec = 0;
+  private audioWaitSec = 0;
   private audioEl: HTMLAudioElement | null = null;
   private detachAudioListeners: (() => void) | null = null;
   private playAttemptInFlight = false;
@@ -142,9 +148,21 @@ export class CinematicController {
   }
 
   setBundleReady(ready: boolean): void {
-    const wasReady = this.bundleReady;
     this.bundleReady = ready;
-    if (ready && !wasReady && this.mode === "AUTO_PLAYING" && !this.muted && this.audioEl?.paused && this.audioStatus !== "blocked" && this.audioStatus !== "failed") {
+    this.startAudioWhenReady();
+  }
+
+  setRendererReady(ready: boolean): void {
+    this.rendererReady = ready;
+    this.startAudioWhenReady();
+  }
+
+  setAssemblyReady(ready: boolean): void { this.assemblyReady = ready; }
+  setAssemblyRequired(required: boolean): void { this.assemblyRequired = required; }
+
+  private startAudioWhenReady(): void {
+    if (this.bundleReady && this.rendererReady && this.mode === "AUTO_PLAYING" &&
+        !this.muted && this.audioEl?.paused && this.audioStatus !== "blocked" && this.audioStatus !== "failed") {
       this.attemptAudioPlay();
     }
   }
@@ -184,6 +202,7 @@ export class CinematicController {
       }
     };
     const onPlaying = () => {
+      if (this.muted || this.mode !== "AUTO_PLAYING") { audio.pause(); return; }
       this.audioLoaded = true;
       this.audioNeedsGesture = false;
       this.audioStatus = "playing";
@@ -221,13 +240,15 @@ export class CinematicController {
 
   private attemptAudioPlay(): void {
     const audio = this.audioEl;
-    if (!audio || this.muted || this.mode !== "AUTO_PLAYING") return;
-    if (this.audioStatus === "failed" || this.playAttemptInFlight) return;
+    if (!audio || this.muted || this.mode !== "AUTO_PLAYING" || !this.bundleReady || !this.rendererReady) return;
+    if (this.audioStatus === "failed" || this.playAttemptInFlight || this.timelineSec >= HANDOFF_TIMING.pageFormationStart) return;
 
     audio.muted = false;
     audio.volume = 1.0;
-    this.syncAudioCurrentTime(audio, this.timelineSec);
+    if (Math.abs(audio.currentTime - this.timelineSec) > 0.08) this.syncAudioCurrentTime(audio, this.timelineSec);
     this.playAttemptInFlight = true;
+    this.audioStatus = "loading";
+    this.audioWaitSec = 0;
 
     const playPromise = audio.play();
     if (!playPromise || typeof playPromise.then !== "function") {
@@ -241,12 +262,14 @@ export class CinematicController {
     playPromise
       .then(() => {
         this.playAttemptInFlight = false;
+        if (this.audioEl !== audio || this.muted || this.mode !== "AUTO_PLAYING") { audio.pause(); return; }
         this.audioNeedsGesture = false;
         this.audioStatus = "playing";
         this.emit();
       })
       .catch((err: unknown) => {
         this.playAttemptInFlight = false;
+        if (this.audioEl !== audio || this.muted || this.mode !== "AUTO_PLAYING") return;
         const errName =
           err && typeof err === "object" && "name" in err
             ? String((err as { name?: unknown }).name)
@@ -255,13 +278,16 @@ export class CinematicController {
           this.audioNeedsGesture = false;
           this.audioStatus = "failed";
         } else if (errName === "AbortError") {
-          this.audioNeedsGesture = false;
+          this.audioNeedsGesture = true;
           this.audioStatus = "interrupted";
-        } else {
+        } else if (errName === "NotAllowedError") {
           // Browser autoplay policy blocked playback; continue intro automatically,
           // keep intended sound preference enabled, and retry on trusted interaction.
           this.audioNeedsGesture = true;
           this.audioStatus = "blocked";
+        } else {
+          this.audioNeedsGesture = true;
+          this.audioStatus = "interrupted";
         }
         this.emit();
       });
@@ -314,7 +340,6 @@ export class CinematicController {
         }
       } else if (this.mode === "AUTO_PLAYING") {
         this.attemptAudioPlay();
-        return;
       }
     }
     this.emit();
@@ -416,6 +441,9 @@ export class CinematicController {
   replay(): void {
     this.timelineSec = 0;
     this.targetTimelineSec = 0;
+    this.assemblyWaitSec = 0;
+    this.assemblyReady = false;
+    this.audioWaitSec = 0;
     this.mode = "AUTO_PLAYING";
     if (this.audioEl) {
       this.audioEl.currentTime = 0;
@@ -438,31 +466,39 @@ export class CinematicController {
     }
 
     if (this.mode === "AUTO_PLAYING") {
+      if (!this.bundleReady || !this.rendererReady) return this.timelineSec;
       const audioEl = this.audioEl;
+      // Wait briefly for the initial media play promise, but never block the intro indefinitely.
+      if (!this.muted && audioEl && this.audioStatus === "loading" && audioEl.paused && this.audioWaitSec < 1.2) {
+        this.audioWaitSec += dtSec;
+        return this.timelineSec;
+      }
+      // Hold only at the silent closure boundary until the assembly renderer has drawn.
+      const waitingForAssembly = this.assemblyRequired && !this.reducedMotion && !this.assemblyReady;
+      if (waitingForAssembly && this.timelineSec >= HANDOFF_TIMING.redistributionStart - 0.04 && this.assemblyWaitSec < 1.25) {
+        this.assemblyWaitSec += dtSec;
+        if (audioEl && !audioEl.paused) audioEl.pause();
+        return this.timelineSec;
+      }
+      const speechFinished = this.timelineSec >= HANDOFF_TIMING.pageFormationStart;
+      if (speechFinished && audioEl && !audioEl.paused) audioEl.pause();
       const audioSynced = Boolean(
-        audioEl &&
+        !speechFinished && audioEl &&
           !this.muted &&
           !audioEl.paused &&
           !audioEl.ended &&
           audioEl.readyState >= 2
       );
 
-      const maxAllowed = this.bundleReady
-        ? TIMELINE_TOTAL_DURATION
-        : TIMELINE_MARKERS.voidFadeStart - 0.15;
+      const maxAllowed = waitingForAssembly && this.assemblyWaitSec < 1.25
+        ? HANDOFF_TIMING.redistributionStart - 0.02 : TIMELINE_TOTAL_DURATION;
 
       if (audioSynced && audioEl) {
-        if (!this.bundleReady && audioEl.currentTime >= maxAllowed) {
-          audioEl.pause();
-          this.timelineSec = maxAllowed;
-        } else {
-          const targetT = Math.min(maxAllowed, audioEl.currentTime);
-          if (this.timelineSec - targetT > 0.6 && targetT < 0.6) {
-            this.syncAudioCurrentTime(audioEl, this.timelineSec);
-          } else if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
-            this.timelineSec = targetT;
-          }
-        }
+        const targetT = Math.min(maxAllowed, audioEl.currentTime);
+        if (targetT >= maxAllowed && maxAllowed < TIMELINE_TOTAL_DURATION) audioEl.pause();
+        // Late media events must never rewind a caption or scene during automatic playback.
+        if (targetT + 0.20 < this.timelineSec) this.syncAudioCurrentTime(audioEl, this.timelineSec);
+        else this.timelineSec = Math.max(this.timelineSec, targetT);
       } else {
         const rate = this.reducedMotion ? 1.85 : 1.0;
         this.timelineSec = Math.min(maxAllowed, this.timelineSec + dtSec * rate);
@@ -474,6 +510,7 @@ export class CinematicController {
         this.timelineSec = TIMELINE_TOTAL_DURATION;
         this.targetTimelineSec = TIMELINE_TOTAL_DURATION;
         this.mode = "COMPLETED";
+        this.audioEl?.pause();
         this.emit();
       }
     } else if (this.mode === "PAUSED_MANUAL") {

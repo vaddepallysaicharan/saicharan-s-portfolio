@@ -1,38 +1,18 @@
-# Deployment Guide — Vaddepally Saicharan Developer Portfolio
+# Deployment — free Render + Web3Forms
 
-## 1. Build & Start Commands
+Use the existing Render Node Web Service and GitHub repository. No paid upgrade is needed for the changes in this patch.
 
-- Typecheck: `npm run typecheck`
-- Lint: `npm run lint`
-- Production build: `npm run build`
-- Production start: `npm run start`
+1. Back up your working tree. Extract the patch ZIP directly into the existing Git project (keep `.git` and local environment files).
+2. Run `npm ci`, `npm run test:repair`, `npm run typecheck`, `npm run lint`, `npm run build`. Stop if any fails.
+3. Commit and push the changed files. Verify Render deploys the new commit. Build: `npm ci && npm run build`; start: `npm start`.
+4. In Render Environment, set `WEB3FORMS_ACCESS_KEY` to the public form access key from the Web3Forms dashboard. The registered recipient is configured in that dashboard, not supplied by visitors. Optional canonical URL: `NEXT_PUBLIC_SITE_URL=https://saicharan-s-portfolio.onrender.com`. Do not set an invalid PORT; Render's default is 10000.
+5. Visit `/api/contact?status=1` on the deployed site. Expected JSON: `{"provider":"web3forms-browser","release":"portfolio-repair-1","configured":true}`. This status URL never includes the key. If the old response or HTTP 405 is returned, check the deployed commit. If configured is false, check the Render environment variable and redeploy.
+6. Hard-refresh the site, submit a legitimate test message, and confirm receipt in Gmail (also check Spam). A successful provider response is not proof of inbox delivery.
 
-## 2. Hosting Requirements
+## Free email architecture
 
-- Node.js runtime host (e.g., Vercel, Netlify Next.js runtime, Cloudflare OpenNext, or self-hosted Node server) supporting Next.js App Router dynamic Route Handlers (`POST /api/contact`).
-- Dynamic routes produced by build: `/api/contact`. Static routes: `/`, `/icon`, `/opengraph-image`, `/robots.txt`, `/sitemap.xml`.
+The Next.js GET `/api/contact` route serves only the public Web3Forms form identifier. The visitor's browser sends validated form fields directly to `https://api.web3forms.com/submit`. Web3Forms keys are public form identifiers, not secret server API credentials. The old server-side proxy POST is disabled because server-side forwarding has paid-plan/IP restrictions. The browser handles field validation, honeypot checks, in-flight duplicate prevention, and errors; the provider handles its own abuse controls and quota. If Web3Forms rejects the Render domain, check its free-account/domain policy with support before spending money. Do not expose unrelated secrets or use a paid plan without approval.
 
-## 3. Environment Variables
+## Browser verification
 
-See `.env.example`:
-
-- `NEXT_PUBLIC_SITE_URL`: Full canonical base URL once domain is assigned (for example `https://yourdomain.com`). Enables canonical tags and production sitemap URLs.
-- `RESEND_API_KEY`: Optional server-only API key for Resend transactional email delivery.
-- `CONTACT_FROM_EMAIL`: Verified sender address matching your Resend domain.
-- `CONTACT_TO_EMAIL`: Recipient address (defaults to `vaddepallysaicharan938@gmail.com`).
-- `CONTACT_WEBHOOK_URL`: Optional alternative server-side webhook URL for contact submissions.
-
-If neither `RESEND_API_KEY` nor `CONTACT_WEBHOOK_URL` is set, `/api/contact` returns an explicit fallback state (`mode: "mailto-fallback"`) so visitors can open a prefilled draft in their own email client without seeing a false sent confirmation.
-
-## 4. Production Asset Hygiene
-
-- Only runtime imagery belongs in `public/` (`portrait.webp`, `028dc0d8a715ce7272ea22074220b40f.jpg`, and future approved project/certificate media inside `public/projects/` and `public/certificates/`).
-- Source reference documents and development video (`Saicharan_Personal_Profile.pdf`, `Beyond_the_Code_Voiceover_Script.pdf`, `WhatsApp Video...mp4`, `Pasted image...png`) reside in `reference-assets/` outside `public/` so they are preserved locally without being publicly served in production.
-
-## 5. Pre-Deployment Verification
-
-1. Run `npm run typecheck && npm run lint && npm run build`.
-2. Start server with `npm run start`.
-3. Verify HTTP 200 on `/`, `/robots.txt`, `/sitemap.xml`, `/icon`, and `/opengraph-image`.
-4. Confirm reference documents in `reference-assets/` return HTTP 404 from the web root.
-5. Verify Contact form delivery or mailto fallback behavior before connecting a custom domain.
+Test fresh Chrome/Brave sessions and physical Android/iOS devices if available. Record the final intro transition, character typing, portrait pointer and touch motion, idle atmospheric stars and project switching. Audible autoplay cannot be forced when the browser denies it; the site attempts playback with sound enabled, continues automatically if blocked, and synchronizes audio after a trusted gesture. Test context loss and fallback paths. Verify contact delivery on mobile and desktop. Keep reference assets outside public/.

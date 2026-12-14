@@ -113,7 +113,7 @@ void main() {
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
   if (spot <= 0.004) discard;
-  float silver = min(1.0, vIntensity * spot * (1.10 + core * 0.22));
+  float silver = min(1.0, pow(clamp(vIntensity, 0.0, 1.0), 0.78) * spot * (1.10 + core * 0.22));
   gl_FragColor = vec4(silver, silver, silver, silver);
 }
 `;
@@ -250,6 +250,7 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
   reducedMotion,
 }: AboutCuriosityCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [forceCanvasFallback, setForceCanvasFallback] = useState(false);
 
   const [sculpture, setSculpture] = useState<AboutSculptureData | null>(null);
   useEffect(() => {
@@ -274,7 +275,7 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
     if (!canvas || !sculpture) return;
 
     const params = new URLSearchParams(window.location.search);
-    const force2d = params.get("fallback") === "canvas2d";
+    const force2d = forceCanvasFallback || params.get("fallback") === "canvas2d";
     const finePointer =
       window.matchMedia("(pointer: fine)").matches && !reducedMotion;
 
@@ -509,9 +510,12 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
         );
         observer.observe(canvas);
 
+        const onContextLost = (event: Event) => { event.preventDefault(); setForceCanvasFallback(true); };
+        canvas.addEventListener("webglcontextlost", onContextLost);
         rafId = requestAnimationFrame(drawFrame);
 
         return () => {
+          canvas.removeEventListener("webglcontextlost", onContextLost);
           disposed = true;
           observer.disconnect();
           cancelAnimationFrame(rafId);
@@ -529,13 +533,20 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
       }
       if (pProg) gl.deleteProgram(pProg);
       if (fProg) gl.deleteProgram(fProg);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+      setForceCanvasFallback(true);
+      return;
     }
 
     // Crisp Canvas2D fallback if WebGL is unavailable
     const ctx2d = canvas.getContext("2d", { alpha: true });
     if (!ctx2d) return;
 
+    const fallbackStart = performance.now();
     const renderFallback = () => {
+      if (disposed) return;
+      const time = reducedMotion ? 0 : (performance.now() - fallbackStart) / 1000;
       const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
       const rect = canvas.getBoundingClientRect();
       const targetW = Math.max(1, Math.round(rect.width * dpr));
@@ -559,17 +570,30 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
       }
       const pStep = Math.max(1, Math.floor(sculpture.particleCount / 4000));
       for (let i = 0; i < sculpture.particleCount; i += pStep) {
-        const px = cx + sculpture.positions[i * 3] * scale;
-        const py = cy - sculpture.positions[i * 3 + 1] * scale;
-        const v = Math.round(255 * sculpture.meta[i * 4]);
+        const phase = i * 2.39996;
+        const px = cx + (sculpture.positions[i * 3] + Math.sin(time * 1.4 + phase) * 0.010) * scale;
+        const py = cy - (sculpture.positions[i * 3 + 1] + Math.cos(time * 1.2 + phase) * 0.010) * scale;
+        const v = Math.min(255, Math.round(255 * Math.pow(Math.max(0, sculpture.meta[i * 4]), 0.78) * (0.9 + 0.10 * Math.sin(time * 1.7 + phase))));
         ctx2d.fillStyle = `rgb(${v},${v},${v})`;
         ctx2d.fillRect(px, py, 1.2 * dpr, 1.2 * dpr);
       }
     };
 
-    renderFallback();
+    const fallbackTick = () => {
+      if (disposed || document.hidden || !isIntersecting) { rafId = 0; return; }
+      renderFallback();
+      rafId = reducedMotion ? 0 : requestAnimationFrame(fallbackTick);
+    };
+    const wakeFallback = () => { cancelAnimationFrame(rafId); rafId = 0; if (!document.hidden && isIntersecting) fallbackTick(); };
+    const fallbackObserver = new IntersectionObserver(([entry]) => { isIntersecting = entry.isIntersecting; wakeFallback(); }, {rootMargin:"100px"});
+    fallbackObserver.observe(canvas);
+    document.addEventListener("visibilitychange", wakeFallback);
+    wakeFallback();
     window.addEventListener("resize", renderFallback);
     return () => {
+      fallbackObserver.disconnect();
+      document.removeEventListener("visibilitychange", wakeFallback);
+      cancelAnimationFrame(rafId);
       disposed = true;
       window.removeEventListener("resize", renderFallback);
       if (finePointer) {
@@ -577,7 +601,7 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
         canvas.removeEventListener("pointerleave", onPointerLeave);
       }
     };
-  }, [philosophyHoverRef, reducedMotion, scrollProgressRef, sculpture]);
+  }, [philosophyHoverRef, reducedMotion, scrollProgressRef, sculpture, forceCanvasFallback]);
 
   return (
     <div
@@ -585,6 +609,7 @@ export const AboutCuriosityCanvas = memo(function AboutCuriosityCanvas({
       data-about-particles={sculpture?.particleCount ?? 0}
     >
       <canvas
+        key={forceCanvasFallback ? "2d" : "gpu"}
         ref={canvasRef}
         className="about-sculpture-canvas"
         role="img"

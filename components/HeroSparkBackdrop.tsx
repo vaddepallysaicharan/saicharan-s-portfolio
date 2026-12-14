@@ -130,7 +130,7 @@ void main() {
   if (vAlpha <= 0.005) discard;
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
-  float a = min(1.0, spot * vAlpha * 1.12);
+  float a = min(1.0, spot * pow(clamp(vAlpha, 0.0, 1.0), 0.76) * 1.28);
   if (a < 0.006) discard;
   float silver = min(1.0, vTone + core * 0.28);
   gl_FragColor = vec4(silver * a, silver * a, silver * a, a);
@@ -714,9 +714,14 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
       if (starProg) gl.deleteProgram(starProg);
     }
 
+    if (gl && !force2d) {
+      window.removeEventListener("pointermove", onPointerMove);
+      setForceCanvas2d(true);
+      return;
+    }
     // Graceful Canvas2D fallback (with tapered shooting-star streaks + 3D motes)
     const ctx2d = canvas.getContext("2d", { alpha: false });
-    if (!ctx2d) return;
+    if (!ctx2d) { window.removeEventListener("pointermove", onPointerMove); return; }
 
     const render2D = (now: number) => {
       if (disposed) return;
@@ -751,7 +756,7 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
         const pyFrac = (m.y + scrollFrac * m.z) % 1;
         const px = m.x * targetW + pointer.x * 14 * dpr * m.z;
         const py = pyFrac * targetH + pointer.y * 10 * dpr * m.z;
-        const v = Math.round(255 * m.lum);
+        const v = Math.min(255, Math.round(255 * Math.pow(m.lum, 0.75) * 1.2));
         const s = m.size * dpr;
         ctx2d.fillStyle = `rgba(${v},${v},${v},0.85)`;
         ctx2d.fillRect(px - s * 0.5, py - s * 0.5, s, s);
@@ -786,8 +791,16 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
       }
     };
 
+    const resume2d = () => {
+      cancelAnimationFrame(rafId);
+      if (!document.hidden) { lastNow = performance.now(); rafId = requestAnimationFrame(render2D); }
+    };
+    document.addEventListener("visibilitychange", resume2d);
+    window.addEventListener("resize", resume2d);
     rafId = requestAnimationFrame(render2D);
     return () => {
+      document.removeEventListener("visibilitychange", resume2d);
+      window.removeEventListener("resize", resume2d);
       disposed = true;
       cancelAnimationFrame(rafId);
       if (!reducedMotion) {
@@ -798,6 +811,7 @@ export const HeroSparkBackdrop = memo(function HeroSparkBackdrop({
 
   return (
     <canvas
+      key={forceCanvas2d ? "2d" : "gpu"}
       ref={canvasRef}
       aria-hidden="true"
       className="hero-spark-backdrop"

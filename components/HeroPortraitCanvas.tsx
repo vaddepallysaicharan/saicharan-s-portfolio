@@ -50,7 +50,7 @@ void main() {
 
   float curlA = sin(uTime * 1.18 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
   float curlB = cos(uTime * 0.98 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
-  float surfAmp = (0.0006 + 0.0105 * surfaceWeight) * uMotionScale;
+  float surfAmp = (0.0010 + 0.0155 * surfaceWeight) * uMotionScale;
 
   float rimOrb = escapeWeight * uMotionScale * 0.022;
   float rimTheta = uTime * 0.85 + seed * 18.8495;
@@ -103,7 +103,7 @@ void main() {
   float innerLife = 1.0 + (innerPulse + 0.20 * waveFocus) * uMotionScale;
   float depthCue = clamp(0.98 + r2.z * 0.46, 0.82, 1.18);
   float ptrGlow = radFalloff * uPointerStrength * 0.28 * uMotionScale;
-  vIntensity = clamp(lum * 1.14 * silhouetteFade * depthCue * innerLife * (1.0 + 0.14 * focalTier) * uReveal + ptrGlow * silhouetteFade, 0.0, 1.0);
+  vIntensity = clamp(pow(clamp(lum, 0.0, 1.0), 0.76) * 1.32 * silhouetteFade * depthCue * innerLife * (1.0 + 0.14 * focalTier) * uReveal + ptrGlow * silhouetteFade, 0.0, 1.0);
 }
 `;
 
@@ -319,6 +319,15 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       canvas.addEventListener("touchcancel", onTouchEnd, { passive: true });
     }
 
+    const detachPointer = () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+      canvas.removeEventListener("touchstart", onTouchStart);
+      canvas.removeEventListener("touchmove", onTouchMove);
+      canvas.removeEventListener("touchend", onTouchEnd);
+      canvas.removeEventListener("touchcancel", onTouchEnd);
+    };
+
     if (rendererMode === "webgl") {
       const webglCtx = (canvas.getContext("webgl2", {
         alpha: true,
@@ -336,6 +345,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         })) as WebGL2RenderingContext | WebGLRenderingContext | null;
 
       if (!webglCtx) {
+        detachPointer();
         setRendererMode("canvas2d");
         return;
       }
@@ -454,7 +464,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
             gl.uniform2f(uPtrNdcLoc, pointer.x, pointer.y);
             gl.uniform1f(uPtrStrLoc, reducedMotion ? 0 : pointer.strength);
             gl.uniform1f(uIntRadLoc, 0.22);
-            gl.uniform1f(uIntStrLoc, isMobileCanvas ? 0.055 : 0.085);
+            gl.uniform1f(uIntStrLoc, isMobileCanvas ? 0.085 : 0.125);
             gl.uniform1f(uAspectLoc, aspect);
             gl.uniform1f(uRevealLoc, 1.0);
 
@@ -529,21 +539,24 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       }
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
+      detachPointer();
       setRendererMode("canvas2d");
       return;
     }
 
     // Crisp animated Canvas2D fallback on a fresh <canvas> element
-    const ctx2d = canvas.getContext("2d", { alpha: false });
+    const ctx2d = canvas.getContext("2d", { alpha: true });
     if (!ctx2d) {
+      detachPointer();
       setRendererMode("static");
       return;
     }
 
     const start2d = performance.now();
     let last2d = start2d;
+    let fallbackVisible = true;
     const drawFallback2d = (now = performance.now()) => {
-      if (disposed) return;
+      if (disposed || document.hidden || !fallbackVisible) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - last2d) / 1000));
       const elapsed = reducedMotion ? 0 : (now - start2d) / 1000;
       last2d = now;
@@ -564,12 +577,12 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         canvas.width = targetW;
         canvas.height = targetH;
       }
-      ctx2d.fillStyle = "#000000";
-      ctx2d.fillRect(0, 0, targetW, targetH);
+      ctx2d.clearRect(0, 0, targetW, targetH);
 
-      const scale = Math.min(targetW * 0.9, targetH * 1.15) / 2.2;
+      const aspect = targetW / Math.max(1, targetH);
+      const camZ = aspect < 1 ? 3.18 : 2.84;
       const cx = targetW * 0.5;
-      const cy = targetH * 0.52;
+      const cy = targetH * 0.5;
       const step = Math.max(1, Math.floor(activeSample.count / 9000));
       for (let i = 0; i < activeSample.count; i += step) {
         const px = activeSample.positions[i * 3];
@@ -579,12 +592,13 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
         const edge = Math.hypot(px / 1.48, (py + 0.04) / 0.88);
         const fade = edge >= 1.08 ? 0 : edge <= 0.76 ? 1 : 1 - (edge - 0.76) / 0.32;
         const pulse = reducedMotion ? 1 : 0.86 + 0.14 * Math.sin(elapsed * 1.2 + seed * 12.56);
-        const v = Math.min(255, Math.round(255 * activeSample.meta[i * 4] * 1.12 * fade * pulse));
+        const v = Math.min(255, Math.round(255 * Math.pow(Math.max(0, activeSample.meta[i * 4]), 0.76) * 1.32 * fade * pulse));
         if (v < 8) continue;
         const driftX = reducedMotion ? 0 : Math.sin(elapsed * 1.1 + seed * 12.56) * (0.004 + 0.012 * esc);
         const driftY = reducedMotion ? 0 : Math.cos(elapsed * 0.95 + seed * 15.7) * (0.004 + 0.01 * esc);
-        let sx = cx + (px + driftX) * scale;
-        let sy = cy - (py + driftY) * scale;
+        const dist = Math.max(1, camZ - activeSample.positions[i * 3 + 2]);
+        let sx = cx + (px + driftX) * 2.82 / (dist * Math.max(0.45, aspect)) * targetW * 0.5;
+        let sy = cy - (py + driftY + 0.035) * 2.82 / dist * targetH * 0.5;
         if (pointer.strength > 0.01) {
           const ndcX = ((sx / targetW) * 2 - 1);
           const ndcY = (1 - (sy / targetH) * 2);
@@ -592,7 +606,7 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
           const dy = ndcY - pointer.y;
           const d2 = dx * dx + dy * dy;
           if (d2 < 0.08) {
-            const push = Math.exp(-d2 / 0.025) * pointer.strength * 14 * dpr;
+            const push = Math.exp(-d2 / 0.025) * pointer.strength * 24 * dpr;
             const dLen = Math.hypot(dx, dy) || 1;
             sx += (dx / dLen) * push;
             sy -= (dy / dLen) * push;
@@ -607,10 +621,15 @@ export const HeroPortraitCanvas = memo(function HeroPortraitCanvas({
       }
     };
 
-    const onResize2d = () => drawFallback2d(performance.now());
+    const onResize2d = () => { cancelAnimationFrame(rafId); drawFallback2d(performance.now()); };
     drawFallback2d(performance.now());
     window.addEventListener("resize", onResize2d);
+    const fallbackObserver = new IntersectionObserver(([entry]) => { fallbackVisible = entry.isIntersecting; onResize2d(); }, {rootMargin:"120px"});
+    fallbackObserver.observe(canvas);
+    document.addEventListener("visibilitychange", onResize2d);
     return () => {
+      fallbackObserver.disconnect();
+      document.removeEventListener("visibilitychange", onResize2d);
       disposed = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", onResize2d);

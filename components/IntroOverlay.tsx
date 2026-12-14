@@ -98,7 +98,9 @@ export function IntroOverlay({
 
   useEffect(() => {
     onAudioAttached();
-  }, [onAudioAttached, narrationSrc]);
+    const audio = audioRef.current;
+    return () => { audio?.pause(); };
+  }, [onAudioAttached, narrationSrc, audioRef]);
 
   const timelineSec = snap.timelineSec;
   const activeCaptionCue = snap.portfolioUnlocked
@@ -204,7 +206,7 @@ export function IntroOverlay({
                       ? "Sound Off"
                       : snap.audioStatus === "failed"
                         ? "Audio Unavailable"
-                        : "Sound On"}
+                        : snap.audioStatus === "playing" ? "Sound On" : "Sound Enabled"}
                   </span>
                 </button>
               )}

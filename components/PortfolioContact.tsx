@@ -2,6 +2,7 @@
 
 import type { FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { sendContactMessage } from "../lib/contactDelivery";
 import type { ContactSectionContent } from "../config/portfolioContent";
 import { createPortfolioTypedCue, type TypedCueSpec } from "../lib/typingSync";
 import {
@@ -28,7 +29,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * 05 / LET'S CONNECT — Editorial contact section with verified email copy, GitHub link,
- * accessible contact form with real server validation + honest mailto fallback,
+ * accessible contact form with direct Web3Forms delivery,
  * interactive monochrome sculpture, closing statement, and gentle dispersion into Footer.
  */
 export function PortfolioContact({
@@ -39,6 +40,7 @@ export function PortfolioContact({
   const closingRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const mountTimeRef = useRef<number>(0);
+  const submittingRef = useRef(false);
   const footerDisperseRef = useRef<number>(0);
 
   const hasEntered = useSectionEntry(sectionRef, reducedMotion, 0.1);
@@ -179,7 +181,7 @@ export function PortfolioContact({
   const handleSubmit = useCallback(
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (submitState.kind === "submitting") return;
+      if (submittingRef.current) return;
       const clientErrors = validateClient();
       setFieldErrors(clientErrors);
       if (Object.keys(clientErrors).length > 0) {
@@ -190,61 +192,25 @@ export function PortfolioContact({
         return;
       }
 
+      submittingRef.current = true;
       setSubmitState({ kind: "submitting" });
-
       try {
-        const res = await fetch("/api/contact", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim(),
-            subject: subject.trim(),
-            message: message.trim(),
-            website: websiteTrap,
-            elapsedMs: performance.now() - mountTimeRef.current,
-          }),
+        const result = await sendContactMessage({
+          name: name.trim(), email: email.trim(), subject: subject.trim(),
+          message: message.trim(), website: websiteTrap,
+          elapsedMs: performance.now() - mountTimeRef.current,
         });
-        const data = (await res.json()) as {
-          ok?: boolean;
-          mode?: string;
-          message?: string;
-          error?: string;
-          fieldErrors?: Record<string, string>;
-        };
-
-        if (res.ok && data.ok && data.mode === "delivered") {
-          setSubmitState({
-            kind: "delivered",
-            message: data.message ?? "Message sent successfully!",
-          });
-          setName("");
-          setEmail("");
-          setSubject("");
-          setMessage("");
-          setFieldErrors({});
-          return;
+        if (result.ok) {
+          setSubmitState({ kind: "delivered", message: "Message sent successfully!" });
+          setName(""); setEmail(""); setSubject(""); setMessage(""); setFieldErrors({});
+        } else {
+          setSubmitState({ kind: "error", message: result.error });
         }
-
-        if (data.fieldErrors) {
-          setFieldErrors(data.fieldErrors);
-        }
-
-        setSubmitState({
-          kind: "error",
-          message:
-            data.error ??
-            "Unable to send your message right now. Please try again later.",
-        });
-      } catch {
-        setSubmitState({
-          kind: "error",
-          message:
-            "Could not reach the delivery service. Please check your connection and try again.",
-        });
+      } finally {
+        submittingRef.current = false;
       }
     },
-    [email, message, name, subject, submitState.kind, validateClient, websiteTrap]
+    [email, message, name, subject, validateClient, websiteTrap]
   );
 
   return (

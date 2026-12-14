@@ -540,7 +540,7 @@ void main() {
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
   if (spot <= 0.002) discard;
-  float silver = min(1.0, vIntensity * spot * (1.08 + core * 0.24));
+  float silver = min(1.0, pow(clamp(vIntensity, 0.0, 1.0), 0.80) * spot * (1.08 + core * 0.24));
   gl_FragColor = vec4(silver, silver, silver, 1.0);
 }
 `;
@@ -553,8 +553,8 @@ void main() {
   float core = 0.0;
   float spot = luminousSpot(gl_PointCoord, core);
   if (spot <= 0.002) discard;
-  float c = min(1.0, vIntensity * (1.06 + core * 0.20));
-  gl_FragColor = vec4(vec3(c), min(1.0, spot * vIntensity * 1.12));
+  float c = min(1.0, 0.88 + core * 0.18);
+  gl_FragColor = vec4(vec3(c), min(1.0, spot * pow(clamp(vIntensity, 0.0, 1.0), 0.80) * 1.12));
 }
 `;
 
