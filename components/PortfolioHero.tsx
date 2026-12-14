@@ -40,7 +40,7 @@ export function PortfolioHero({
   const localClock = useTypingClock({
     active: !assemblyGuided,
     resetKey: "hero-skip-entrance",
-    durationSec: 2.25,
+    durationSec: 2.35,
     reducedMotion: reducedMotion || assemblyGuided,
   });
 
@@ -74,6 +74,24 @@ export function PortfolioHero({
       0.78
     );
   }, [assemblyGuided, content.identity]);
+
+  const statementCue = useMemo<TypedCueSpec>(() => {
+    if (assemblyGuided) {
+      return createTypedCue({
+        id: "hero-statement-cue",
+        text: content.statement,
+        startSec: 116.15,
+        typingEndSec: 117.6,
+        placementMode: "centeredIdentity",
+      });
+    }
+    return createPortfolioTypedCue(
+      "hero-statement-cue",
+      content.statement,
+      1.05,
+      1.15
+    );
+  }, [assemblyGuided, content.statement]);
 
   const effectiveTimelineSec = reducedMotion
     ? 200
@@ -117,11 +135,15 @@ export function PortfolioHero({
             reserveSpace
           />
 
-          <p
-            className={`portfolio-hero-statement${actionsReady ? " is-revealed" : ""}`}
-          >
-            {content.statement}
-          </p>
+          <CinematicTypingText
+            cue={statementCue}
+            timelineSec={effectiveTimelineSec}
+            reducedMotion={reducedMotion}
+            as="p"
+            className="portfolio-hero-statement"
+            showCursor={false}
+            reserveSpace
+          />
 
           <div
             className={`portfolio-hero-actions${actionsReady ? " is-revealed" : ""}`}

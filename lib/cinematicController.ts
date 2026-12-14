@@ -157,6 +157,17 @@ export class CinematicController {
     }
   }
 
+  private syncAudioCurrentTime(audio: HTMLAudioElement, sec: number): void {
+    try {
+      const target = Number.isFinite(audio.duration)
+        ? Math.min(sec, audio.duration)
+        : sec;
+      audio.currentTime = Math.max(0, target);
+    } catch {
+      // Ignore if media element is not yet seekable; loadedmetadata/stepFrame will resync
+    }
+  }
+
   enableAudioFromGesture(): void {
     const audio = this.audioEl;
     this.muted = false;
@@ -166,11 +177,7 @@ export class CinematicController {
       return;
     }
     audio.muted = false;
-    if (Number.isFinite(audio.duration)) {
-      audio.currentTime = Math.min(this.timelineSec, audio.duration);
-    } else {
-      audio.currentTime = this.timelineSec;
-    }
+    this.syncAudioCurrentTime(audio, this.timelineSec);
     if (this.mode === "AUTO_PLAYING") {
       audio
         .play()
@@ -193,9 +200,7 @@ export class CinematicController {
     if (this.audioEl) {
       this.audioEl.muted = muted;
       if (!muted && this.mode === "AUTO_PLAYING") {
-        if (Number.isFinite(this.audioEl.duration)) {
-          this.audioEl.currentTime = Math.min(this.timelineSec, this.audioEl.duration);
-        }
+        this.syncAudioCurrentTime(this.audioEl, this.timelineSec);
         this.audioEl
           .play()
           .then(() => {
@@ -227,9 +232,7 @@ export class CinematicController {
     this.targetTimelineSec = this.timelineSec;
     this.mode = "AUTO_PLAYING";
     if (this.audioEl && !this.muted) {
-      if (Number.isFinite(this.audioEl.duration)) {
-        this.audioEl.currentTime = Math.min(this.timelineSec, this.audioEl.duration);
-      }
+      this.syncAudioCurrentTime(this.audioEl, this.timelineSec);
       this.audioEl.play().catch(() => {});
     }
     this.emit();
@@ -282,9 +285,7 @@ export class CinematicController {
     this.mode = clamped >= TIMELINE_TOTAL_DURATION - 0.05 ? "COMPLETED" : "PAUSED_MANUAL";
     if (this.audioEl) {
       this.audioEl.pause();
-      if (Number.isFinite(this.audioEl.duration)) {
-        this.audioEl.currentTime = Math.min(clamped, this.audioEl.duration);
-      }
+      this.syncAudioCurrentTime(this.audioEl, clamped);
     }
     this.lastPhase = phaseAtTimelineTime(clamped);
     this.lastUiNotifyTimeline = clamped;
@@ -346,7 +347,10 @@ export class CinematicController {
 
       if (audioSynced && audioEl) {
         const targetT = Math.min(TIMELINE_TOTAL_DURATION, audioEl.currentTime);
-        if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
+        if (this.timelineSec - targetT > 0.6 && targetT < 0.6) {
+          // Audio element started at 0 before metadata finished loading; push it forward to timelineSec
+          this.syncAudioCurrentTime(audioEl, this.timelineSec);
+        } else if (targetT > this.timelineSec || this.timelineSec - targetT > 0.22) {
           this.timelineSec = targetT;
         }
       } else {

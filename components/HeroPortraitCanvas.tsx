@@ -43,12 +43,12 @@ void main() {
     (1.0 - smoothstep(0.24, 0.44, abs(aPos.y - 0.06)));
   float surfaceWeight = clamp((1.0 - coreBox * 0.88) * (1.0 - escapeWeight * 0.65), 0.12, 1.0);
 
-  float curlA = sin(uTime * 0.85 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
-  float curlB = cos(uTime * 0.72 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
-  float surfAmp = (0.00045 + 0.0048 * surfaceWeight) * uMotionScale;
+  float curlA = sin(uTime * 1.02 + seed * 12.566 + aPos.y * 5.2 + aPos.x * 3.8);
+  float curlB = cos(uTime * 0.88 + seed * 15.707 - aPos.x * 4.6 + aPos.y * 3.4);
+  float surfAmp = (0.0004 + 0.0068 * surfaceWeight) * uMotionScale;
 
-  float rimOrb = escapeWeight * uMotionScale * 0.011;
-  float rimTheta = uTime * 0.58 + seed * 18.8495;
+  float rimOrb = escapeWeight * uMotionScale * 0.0155;
+  float rimTheta = uTime * 0.72 + seed * 18.8495;
 
   vec3 pos = aPos;
   pos.x += curlA * surfAmp + cos(rimTheta) * rimOrb;
@@ -82,8 +82,8 @@ void main() {
   gl_PointSize = clamp(basePx * (camZ / dist), 0.92, 5.4);
 
   // Subtle living optical pulse + gentle traveling diagonal shimmer across cheekbones, hair & shoulders
-  float innerPulse = (0.11 + 0.09 * focalTier) * sin(uTime * 0.96 + seed * 18.8495 + aPos.y * 1.65);
-  float innerLife = 1.0 + (innerPulse + 0.14 * waveFocus) * uMotionScale;
+  float innerPulse = (0.14 + 0.11 * focalTier) * sin(uTime * 1.12 + seed * 18.8495 + aPos.y * 1.65);
+  float innerLife = 1.0 + (innerPulse + 0.18 * waveFocus) * uMotionScale;
   float depthCue = clamp(0.88 + r2.z * 0.48, 0.72, 1.08);
   vIntensity = clamp(lum * silhouetteFade * depthCue * innerLife * (1.0 + 0.09 * focalTier) * uReveal, 0.0, 1.0);
 }

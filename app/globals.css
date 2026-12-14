@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-section-y: clamp(72px, 10.5vh, 128px);
+}
+
 * {
   box-sizing: border-box;
   font-family: var(--font-comfortaa), sans-serif;
@@ -313,12 +324,6 @@ body.portfolio-unlocked {
   opacity: var(--reveal-name, 0);
 }
 
-.portfolio-shell--assembling .portfolio-hero-statement {
-  opacity: var(--reveal-body, 0) !important;
-  transform: none !important;
-  transition: none !important;
-}
-
 .portfolio-shell--assembling .portfolio-hero-actions {
   opacity: var(--reveal-actions, 0) !important;
   transform: none !important;
@@ -617,66 +622,62 @@ body.portfolio-unlocked {
 }
 
 .portfolio-hero-eyebrow {
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-4);
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.24em;
-  color: rgba(215, 215, 215, 0.60);
+  letter-spacing: 0.22em;
+  color: rgba(232, 232, 232, 0.72);
 }
 
 .portfolio-hero-name-wrap {
-  margin-bottom: 20px;
-  min-height: 1.25em;
+  margin-bottom: var(--space-6);
+  min-height: 1.2em;
 }
 
 .portfolio-hero-name {
   margin: 0;
   font-family: var(--font-comfortaa), sans-serif;
-  font-size: clamp(23px, 3.65vw, 50px);
+  font-size: clamp(32px, 4.1vw, 62px);
   font-weight: 500;
-  line-height: 1.22;
-  letter-spacing: 0.08em;
+  line-height: 1.18;
+  letter-spacing: 0.06em;
   color: #ffffff;
   max-width: 100%;
   overflow-wrap: break-word;
 }
 
 .portfolio-hero-identity {
-  margin: 0 0 20px;
+  margin: 0 0 var(--space-4);
   font-family: var(--font-comfortaa), sans-serif;
-  font-size: clamp(15px, 1.45vw, 20px);
+  font-size: clamp(15px, 1.32vw, 19px);
   font-weight: 400;
-  line-height: 1.55;
-  letter-spacing: 0.04em;
-  color: #d4d4d4;
+  line-height: 1.62;
+  letter-spacing: 0.03em;
+  color: #e2e2e2;
 }
 
 .portfolio-hero-statement {
-  margin: 0 0 40px;
-  max-width: 52ch;
+  margin: 0 0 var(--space-8);
+  max-width: 50ch;
   font-family: var(--font-comfortaa), sans-serif;
-  font-size: clamp(14px, 1.15vw, 17px);
+  font-size: clamp(15px, 1.12vw, 17px);
   font-weight: 400;
-  line-height: 1.75;
-  letter-spacing: 0.02em;
-  color: #9e9e9e;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.6s ease 0.08s, transform 0.6s ease 0.08s;
+  line-height: 1.78;
+  letter-spacing: 0.018em;
+  color: #b8b8b8;
 }
 
 .portfolio-hero-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: var(--space-4);
   opacity: 0;
   transform: translateY(8px);
   transition: opacity 0.6s ease 0.16s, transform 0.6s ease 0.16s;
 }
 
-.portfolio-hero-statement.is-revealed,
 .portfolio-hero-actions.is-revealed,
 .portfolio-hero-socials.is-revealed {
   opacity: 1;
@@ -687,8 +688,8 @@ body.portfolio-unlocked {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
-  margin-top: 22px;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
   opacity: 0;
   transform: translateY(8px);
   transition: opacity 0.6s ease 0.22s, transform 0.6s ease 0.22s;
@@ -697,14 +698,14 @@ body.portfolio-unlocked {
 .portfolio-social-link {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 4px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
   font-family: var(--font-comfortaa), sans-serif;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 400;
-  letter-spacing: 0.08em;
-  color: rgba(232, 234, 238, 0.72);
+  letter-spacing: 0.06em;
+  color: rgba(238, 240, 244, 0.84);
   text-decoration: none;
   transition: color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
 }
@@ -778,7 +779,7 @@ body.portfolio-unlocked {
 
 /* 01 / ABOUT ME */
 .portfolio-about-section {
-  padding: clamp(72px, 11vh, 132px) 0 clamp(76px, 11vh, 136px);
+  padding: var(--space-section-y) 0;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   scroll-margin-top: calc(74px + env(safe-area-inset-top, 0px));
 }
@@ -816,16 +817,16 @@ body.portfolio-unlocked {
 }
 
 .portfolio-about-identifier {
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-4);
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11px;
   font-weight: 400;
-  letter-spacing: 0.24em;
-  color: rgba(215, 215, 215, 0.56);
+  letter-spacing: 0.22em;
+  color: rgba(226, 226, 226, 0.72);
 }
 
 .portfolio-about-headline-wrap {
-  margin-bottom: 24px;
+  margin-bottom: var(--space-6);
   min-height: 1.3em;
 }
 
@@ -840,23 +841,23 @@ body.portfolio-unlocked {
 }
 
 .portfolio-about-intro {
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-4);
   font-family: var(--font-comfortaa), sans-serif;
   font-size: clamp(15px, 1.3vw, 18.5px);
   font-weight: 400;
-  line-height: 1.68;
+  line-height: 1.7;
   letter-spacing: 0.015em;
-  color: #dedede;
+  color: #e4e4e4;
 }
 
 .portfolio-about-body {
-  margin: 0 0 36px;
+  margin: 0 0 var(--space-8);
   font-family: var(--font-comfortaa), sans-serif;
-  font-size: clamp(13.5px, 1.08vw, 15.5px);
+  font-size: clamp(14.5px, 1.1vw, 16px);
   font-weight: 400;
   line-height: 1.82;
-  letter-spacing: 0.018em;
-  color: #9c9c9c;
+  letter-spacing: 0.016em;
+  color: #b4b4b4;
 }
 
 .portfolio-about-body--compact {
@@ -1606,12 +1607,12 @@ body.portfolio-unlocked {
 }
 
 .projects-sculpture-caption {
-  margin: 12px 0 0;
+  margin: var(--space-4) 0 0;
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(205, 205, 205, 0.48);
+  color: rgba(224, 224, 224, 0.68);
 }
 
 .projects-monograph {
@@ -2050,12 +2051,12 @@ body.portfolio-unlocked {
 }
 
 .journey-sculpture-caption {
-  margin: 12px 0 0;
+  margin: var(--space-4) 0 0;
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(205, 205, 205, 0.48);
+  color: rgba(224, 224, 224, 0.68);
 }
 
 .journey-panel {
@@ -2608,7 +2609,7 @@ body.portfolio-unlocked {
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 12px;
   letter-spacing: 0.04em;
-  color: rgba(215, 215, 215, 0.62);
+  color: rgba(226, 226, 226, 0.76);
 }
 
 .portfolio-footer-copyright {
@@ -2616,7 +2617,7 @@ body.portfolio-unlocked {
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11px;
   letter-spacing: 0.08em;
-  color: rgba(195, 195, 195, 0.44);
+  color: rgba(210, 210, 210, 0.6);
 }
 
 .portfolio-footer-actions {
@@ -2635,7 +2636,7 @@ body.portfolio-unlocked {
   font-family: var(--font-comfortaa), sans-serif;
   font-size: 11.5px;
   letter-spacing: 0.1em;
-  color: rgba(225, 225, 225, 0.68);
+  color: rgba(234, 234, 234, 0.78);
   text-decoration: none;
   cursor: pointer;
   transition: color 0.2s ease;
@@ -2761,9 +2762,14 @@ body.portfolio-unlocked {
     padding-bottom: 56px;
   }
 
+  .portfolio-hero-name {
+    font-size: clamp(26px, 7.2vw, 38px);
+    letter-spacing: 0.05em;
+  }
+
   .hero-portrait-stage {
-    max-width: 390px;
-    height: clamp(260px, 40vh, 360px);
+    max-width: 400px;
+    height: clamp(280px, 42vh, 380px);
   }
 
   .portfolio-hero-actions {

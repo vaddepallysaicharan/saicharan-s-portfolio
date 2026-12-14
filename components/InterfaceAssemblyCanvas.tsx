@@ -59,11 +59,18 @@ void main() {
   float stagger = aCharOrder >= 0.0 ? seed * 0.14 : seed * 0.42;
 
   if (groupId < 0.5) {
-    // 0: Header / Nav
-    startT = 113.15;
-    endT = 114.45;
-    fadeStart = 114.90;
-    fadeEnd = 115.75;
+    // 0: Header / Nav (Brand forms progressively, links & chrome follow)
+    if (aCharOrder >= 0.0) {
+      startT = 113.15 + aCharOrder * 0.90;
+      endT = startT + 0.52;
+      fadeStart = 114.80 + aCharOrder * 0.45;
+      fadeEnd = fadeStart + 0.50;
+    } else {
+      startT = 113.25;
+      endT = 114.55;
+      fadeStart = 114.90;
+      fadeEnd = 115.75;
+    }
   } else if (groupId < 1.5) {
     // 1: Eyebrow & Hero Display Name (character-by-character construction)
     if (aCharOrder >= 0.0) {

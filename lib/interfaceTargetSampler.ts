@@ -332,11 +332,11 @@ export function samplePortfolioInterfaceTargets(
     if (offCtx) {
       // Group 0: Navigation Header (Brand, Desktop/Mobile links, Replay button, hairline separator)
       const brandEl = rootEl.querySelector<HTMLElement>(".portfolio-brand");
-      sampleTextElementPixels(brandEl, 0, isMobile ? 380 : 620, 0.94, 0.96, rand, points, offCanvas, offCtx);
+      sampleTextElementPixels(brandEl, 0, isMobile ? 380 : 620, 0.94, 0.96, rand, points, offCanvas, offCtx, true);
 
       const navLinks = rootEl.querySelectorAll<HTMLElement>(".portfolio-nav-link, .portfolio-nav-replay");
       navLinks.forEach((el) => {
-        sampleTextElementPixels(el, 0, isMobile ? 120 : 210, 0.78, 0.86, rand, points, offCanvas, offCtx);
+        sampleTextElementPixels(el, 0, isMobile ? 120 : 210, 0.82, 0.88, rand, points, offCanvas, offCtx);
       });
 
       const menuBtn = rootEl.querySelector<HTMLElement>(".portfolio-menu-toggle");
@@ -366,17 +366,17 @@ export function samplePortfolioInterfaceTargets(
 
       // Group 1: Hero Eyebrow & Display Name ("VADDEPALLY SAICHARAN")
       const eyebrowEl = rootEl.querySelector<HTMLElement>(".portfolio-hero-eyebrow");
-      sampleTextElementPixels(eyebrowEl, 1, isMobile ? 340 : 580, 0.72, 0.84, rand, points, offCanvas, offCtx);
+      sampleTextElementPixels(eyebrowEl, 1, isMobile ? 340 : 580, 0.78, 0.86, rand, points, offCanvas, offCtx, true);
 
       const nameEl = rootEl.querySelector<HTMLElement>(".portfolio-hero-name");
       sampleTextElementPixels(nameEl, 1, isMobile ? 2200 : 4200, 0.98, 1.06, rand, points, offCanvas, offCtx, true);
 
       // Group 2: Hero Identity & Intro Statement
       const identityEl = rootEl.querySelector<HTMLElement>(".portfolio-hero-identity");
-      sampleTextElementPixels(identityEl, 2, isMobile ? 1250 : 2400, 0.84, 0.88, rand, points, offCanvas, offCtx, true);
+      sampleTextElementPixels(identityEl, 2, isMobile ? 1250 : 2400, 0.88, 0.9, rand, points, offCanvas, offCtx, true);
 
       const statementEl = rootEl.querySelector<HTMLElement>(".portfolio-hero-statement");
-      sampleTextElementPixels(statementEl, 2, isMobile ? 1500 : 2800, 0.72, 0.82, rand, points, offCanvas, offCtx);
+      sampleTextElementPixels(statementEl, 2, isMobile ? 1500 : 2800, 0.78, 0.84, rand, points, offCanvas, offCtx, true);
 
       // Group 3: CTA Buttons & Social Profile Links
       const btns = rootEl.querySelectorAll<HTMLElement>(".portfolio-hero-actions .portfolio-btn");

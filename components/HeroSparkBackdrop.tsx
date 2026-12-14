@@ -62,11 +62,13 @@ void main() {
     return;
   }
 
-  // Smooth, continuous 3D curved organic motion (zero falling-snow or starfield jumpiness)
+  // Smooth, clearly visible continuous 3D curved organic motion across depth layers
   float phase = seed * 6.283185;
-  float driftX = sin(uTime * (0.09 + 0.08 * depthW) + phase + aPos.y * 1.3) * (0.09 + 0.08 * depthW);
-  float driftY = cos(uTime * (0.08 + 0.07 * depthW) + phase * 1.17 + aPos.x * 1.1) * (0.07 + 0.07 * depthW);
-  float driftZ = sin(uTime * 0.11 + phase * 1.43) * 0.12;
+  float flowAngle = seed * 12.56637 + sin(uTime * 0.14 + phase) * 0.45;
+  float flowSpeed = (0.018 + 0.048 * depthW);
+  float driftX = cos(flowAngle) * uTime * flowSpeed + sin(uTime * (0.28 + 0.22 * depthW) + phase + aPos.y * 1.4) * (0.07 + 0.08 * depthW);
+  float driftY = sin(flowAngle) * uTime * flowSpeed * 0.72 + cos(uTime * (0.24 + 0.19 * depthW) + phase * 1.17 + aPos.x * 1.2) * (0.06 + 0.07 * depthW);
+  float driftZ = sin(uTime * (0.22 + 0.14 * depthW) + phase * 1.43) * (0.10 + 0.08 * depthW);
 
   // Seamless wrapping continuous parallax displacement during vertical website scrolling
   float parallaxShiftY = uScrollNorm * (0.28 + 0.72 * depthW) * 0.35;
@@ -101,14 +103,14 @@ void main() {
   // while keeping central text lanes restful and non-distracting.
   float centerBandDist = abs(projX);
   float verticalCenter = abs(projY);
-  float readingCalm = mix(0.44, 1.0, smoothstep(0.18, 0.76, centerBandDist) * 0.78 + smoothstep(0.32, 0.88, verticalCenter) * 0.22);
+  float readingCalm = mix(0.56, 1.0, smoothstep(0.16, 0.72, centerBandDist) * 0.78 + smoothstep(0.30, 0.86, verticalCenter) * 0.22);
 
-  float twinkle = 0.86 + 0.14 * sin(uTime * (0.65 + 0.45 * depthW) + phase * 2.0) * uMotionScale;
-  float wrapFade = 1.0 - smoothstep(1.12, 1.35, abs(wrappedY));
-  float alpha = lum * readingCalm * twinkle * wrapFade * uReveal * (0.62 + 0.38 * depthW);
+  float twinkle = 0.78 + 0.22 * sin(uTime * (0.85 + 0.55 * depthW) + phase * 2.0) * uMotionScale;
+  float wrapFade = (1.0 - smoothstep(1.12, 1.35, abs(wrappedY))) * (1.0 - smoothstep(1.24, 1.45, abs(wrappedX)));
+  float alpha = lum * readingCalm * twinkle * wrapFade * uReveal * (0.68 + 0.36 * depthW);
 
-  vAlpha = clamp(alpha, 0.0, 0.92);
-  vTone = 0.78 + 0.22 * lum;
+  vAlpha = clamp(alpha, 0.0, 0.96);
+  vTone = 0.80 + 0.20 * lum;
 }
 `;
 
@@ -124,9 +126,9 @@ void main() {
   if (r2 >= 1.0) discard;
 
   // High-definition 3-tier optical profile: sharp pinpoint core + silver disc + subtle halo
-  float pinpoint = exp(-r2 * 14.5) * 0.92;
-  float disc = exp(-r2 * 4.8) * 0.34;
-  float corona = exp(-r2 * 1.95) * 0.13;
+  float pinpoint = exp(-r2 * 15.5) * 0.96;
+  float disc = exp(-r2 * 4.8) * 0.36;
+  float corona = exp(-r2 * 1.8) * 0.16;
   float edge = 1.0 - smoothstep(0.72, 1.0, sqrt(r2));
   float a = (pinpoint + disc + corona) * edge * vAlpha;
   if (a < 0.006) discard;
