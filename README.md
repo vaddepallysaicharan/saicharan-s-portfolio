@@ -39,7 +39,7 @@ responsive interface.
 
 Explore the portfolio:
 
-**https://saicharan-s-portfolio.onrender.com/**
+**[https://saicharan-s-portfolio.onrender.com/](https://saicharan-s-portfolio-pearl.vercel.app/)**
 
 > The website is hosted on Render. The initial request may take
 > longer if the hosting instance is inactive.
